@@ -85,7 +85,7 @@ endif()
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Semagsoft")
 set(CPACK_DEBIAN_PACKAGE_SECTION "editors")
 set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
-set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://documenteditor.net/")
+set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/Semagsoft/Document.Editor")
 set(CPACK_DEBIAN_PACKAGE_DESCRIPTION
     "A cross-platform rich text document editor built with Qt6.\n\
  Supports XAML, DOCX, HTML, RTF and plain text, multi-tab editing,\n\

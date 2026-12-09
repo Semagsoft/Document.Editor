@@ -7,7 +7,8 @@
 #include <QUrl>
 #include <QVersionNumber>
 
-static const QString s_defaultUpdateUrl = QStringLiteral("https://documenteditor.net/version.txt");
+static const QString s_defaultUpdateUrl =
+    QStringLiteral("https://raw.githubusercontent.com/Semagsoft/Document.Editor/main/version.txt");
 constexpr int kUpdateTimeoutMs = 15000;
 
 NetworkUtils::NetworkUtils(QObject* parent)
@@ -117,7 +118,8 @@ void NetworkUtils::onVersionReply(QNetworkReply* reply, const QString& currentVe
     }
 
     if (latest > current)
-        emit updateAvailable(latestVersion, QStringLiteral("https://documenteditor.net/download/"));
+        emit updateAvailable(
+            latestVersion, QStringLiteral("https://github.com/Semagsoft/Document.Editor/releases"));
     else
         emit upToDate();
 }

@@ -8,7 +8,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
     setApplicationName(QStringLiteral("Document.Editor"));
     setOrganizationName(QStringLiteral("Semagsoft"));
     setApplicationVersion(QStringLiteral(APP_VERSION));
-    setOrganizationDomain(QStringLiteral("documenteditor.net"));
+    setOrganizationDomain(QStringLiteral("github.com"));
 
     QStyle* style = QStyleFactory::create(QStringLiteral("Fusion"));
     if (style)

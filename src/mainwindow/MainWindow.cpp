@@ -1118,10 +1118,12 @@ void MainWindow::connectHelpActions()
         dlg.exec();
     });
     connect(m_actionManager->onlineHelpAction(), &QAction::triggered, this, []() {
-        QDesktopServices::openUrl(QUrl(QStringLiteral("http://documenteditor.net/documentation/")));
+        QDesktopServices::openUrl(
+            QUrl(QStringLiteral("https://github.com/Semagsoft/Document.Editor/wiki")));
     });
     connect(m_actionManager->websiteAction(), &QAction::triggered, this, []() {
-        QDesktopServices::openUrl(QUrl(QStringLiteral("http://documenteditor.net")));
+        QDesktopServices::openUrl(
+            QUrl(QStringLiteral("https://github.com/Semagsoft/Document.Editor")));
     });
     connect(m_actionManager->checkUpdatesAction(), &QAction::triggered, this, [this]() {
         auto* netUtils = new NetworkUtils(this);
