@@ -16,10 +16,10 @@ class ExportService : public QObject
     Q_OBJECT
 
 public:
-    explicit ExportService(DocumentManager *docManager,
-                           ArchiveService *archiveService,
-                           QWidget *parentWidget,
-                           QObject *parent = nullptr);
+    explicit ExportService(DocumentManager* docManager,
+        ArchiveService* archiveService,
+        QWidget* parentWidget,
+        QObject* parent = nullptr);
     ~ExportService() override;
 
     void exportWordpress();
@@ -31,19 +31,18 @@ public:
     void exportSound();
 
 signals:
-    void statusMessage(const QString &message, int timeout);
+    void statusMessage(const QString& message, int timeout);
 
 private:
-    DocumentEditor *activeEditor() const;
+    DocumentEditor* activeEditor() const;
 
-    void runArchiveExportAsync(const QString &src, const QString &path,
-                               QTemporaryDir *tempDir);
-    void runSoundExportAsync(const QString &path, const QString &text);
+    void runArchiveExportAsync(const QString& src, const QString& path, QTemporaryDir* tempDir);
+    void runSoundExportAsync(const QString& path, const QString& text);
 
-    DocumentManager *m_docManager;
-    ArchiveService *m_archiveService;
-    QWidget *m_parentWidget;
+    DocumentManager* m_docManager;
+    ArchiveService* m_archiveService;
+    QWidget* m_parentWidget;
     // Temporary directories that back exported documents must outlive the
     // async archive job; deleted when the service is destroyed.
-    QTemporaryDir *m_exportTempDir = nullptr;
+    QTemporaryDir* m_exportTempDir = nullptr;
 };

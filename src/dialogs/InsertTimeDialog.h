@@ -9,10 +9,10 @@ class InsertTimeDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit InsertTimeDialog(QWidget *parent = nullptr);
+    explicit InsertTimeDialog(QWidget* parent = nullptr);
 
     QString timeFormat() const;
 
 private:
-    QListWidget *m_formatList = nullptr;
+    QListWidget* m_formatList = nullptr;
 };

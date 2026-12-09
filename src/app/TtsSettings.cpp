@@ -1,11 +1,8 @@
 #include "TtsSettings.h"
 
-TtsSettings::TtsSettings(QObject *parent)
-    : QObject(parent)
-{
-}
+TtsSettings::TtsSettings(QObject* parent) : QObject(parent) { }
 
-void TtsSettings::load(QSettings &settings)
+void TtsSettings::load(QSettings& settings)
 {
     settings.beginGroup(QStringLiteral("Options"));
     m_ttsVoice = settings.value(QStringLiteral("TTSVoice"), 0).toInt();
@@ -13,7 +10,7 @@ void TtsSettings::load(QSettings &settings)
     settings.endGroup();
 }
 
-void TtsSettings::save(QSettings &settings) const
+void TtsSettings::save(QSettings& settings) const
 {
     settings.beginGroup(QStringLiteral("Options"));
     settings.setValue(QStringLiteral("TTSVoice"), m_ttsVoice);

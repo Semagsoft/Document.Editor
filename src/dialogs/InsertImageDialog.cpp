@@ -1,28 +1,27 @@
 #include "InsertImageDialog.h"
 
-#include <QVBoxLayout>
+#include <QComboBox>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPushButton>
-#include <QComboBox>
-#include <QFileDialog>
 #include <QPixmap>
+#include <QPushButton>
+#include <QVBoxLayout>
 
-InsertImageDialog::InsertImageDialog(QWidget *parent)
-    : QDialog(parent)
+InsertImageDialog::InsertImageDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Insert Image"));
     setFixedSize(400, 320);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
-    auto *pathLayout = new QHBoxLayout();
+    auto* pathLayout = new QHBoxLayout();
     pathLayout->addWidget(new QLabel(tr("Image file:")));
     m_pathEdit = new QLineEdit();
     m_pathEdit->setReadOnly(true);
     pathLayout->addWidget(m_pathEdit);
-    auto *browseBtn = new QPushButton(tr("..."));
+    auto* browseBtn = new QPushButton(tr("..."));
     browseBtn->setFixedWidth(30);
     pathLayout->addWidget(browseBtn);
     layout->addLayout(pathLayout);
@@ -33,12 +32,15 @@ InsertImageDialog::InsertImageDialog(QWidget *parent)
     m_previewLabel->setStyleSheet(QStringLiteral("border: 1px solid #ccc;"));
     layout->addWidget(m_previewLabel);
 
-    auto *sizeLayout = new QHBoxLayout();
+    auto* sizeLayout = new QHBoxLayout();
     sizeLayout->addWidget(new QLabel(tr("Width:")));
     m_widthCombo = new QComboBox();
     m_widthCombo->setEditable(true);
-    QStringList sizes = {QStringLiteral("100"), QStringLiteral("200"), QStringLiteral("300"),
-                         QStringLiteral("400"), QStringLiteral("500")};
+    QStringList sizes = {QStringLiteral("100"),
+        QStringLiteral("200"),
+        QStringLiteral("300"),
+        QStringLiteral("400"),
+        QStringLiteral("500")};
     m_widthCombo->addItems(sizes);
     m_widthCombo->setCurrentText(QStringLiteral("200"));
     sizeLayout->addWidget(m_widthCombo);
@@ -50,9 +52,9 @@ InsertImageDialog::InsertImageDialog(QWidget *parent)
     sizeLayout->addWidget(m_heightCombo);
     layout->addLayout(sizeLayout);
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("Insert"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("Insert"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);
@@ -68,19 +70,24 @@ InsertImageDialog::InsertImageDialog(QWidget *parent)
 
 void InsertImageDialog::browseImage()
 {
-    QString path = QFileDialog::getOpenFileName(this, tr("Select Image"),
-        QString(), tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.svg);;All Files (*)"));
-    if (!path.isEmpty()) {
+    QString path = QFileDialog::getOpenFileName(this,
+        tr("Select Image"),
+        QString(),
+        tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.svg);;All Files (*)"));
+    if (!path.isEmpty())
+    {
         m_pathEdit->setText(path);
         updatePreview(path);
     }
 }
 
-void InsertImageDialog::updatePreview(const QString &path)
+void InsertImageDialog::updatePreview(const QString& path)
 {
     QPixmap pix(path);
-    if (!pix.isNull()) {
-        m_previewLabel->setPixmap(pix.scaled(200, 120, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    if (!pix.isNull())
+    {
+        m_previewLabel->setPixmap(
+            pix.scaled(200, 120, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         m_widthCombo->setCurrentText(QString::number(pix.width()));
         m_heightCombo->setCurrentText(QString::number(pix.height()));
     }

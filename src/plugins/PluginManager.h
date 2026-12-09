@@ -9,11 +9,13 @@
 class IPlugin;
 class PluginContext;
 
-class PluginManager : public QObject {
+class PluginManager : public QObject
+{
     Q_OBJECT
 
 public:
-    struct PluginInfo {
+    struct PluginInfo
+    {
         QString name;
         QString version;
         QString description;

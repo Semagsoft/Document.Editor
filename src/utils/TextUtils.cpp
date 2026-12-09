@@ -2,35 +2,40 @@
 
 #include <QRegularExpression>
 
-namespace TextUtils {
+namespace TextUtils
+{
 
-QString toUpperCase(const QString &text)
+QString toUpperCase(const QString& text)
 {
     return text.toUpper();
 }
 
-QString toLowerCase(const QString &text)
+QString toLowerCase(const QString& text)
 {
     return text.toLower();
 }
 
-QString titleCase(const QString &text)
+QString titleCase(const QString& text)
 {
     QStringList words = text.toLower().split(QLatin1Char(' '));
-    for (QString &word : words) {
+    for (QString& word : words)
+    {
         if (!word.isEmpty())
             word[0] = word[0].toUpper();
     }
     return words.join(QLatin1Char(' '));
 }
 
-QString sentenceCase(const QString &text)
+QString sentenceCase(const QString& text)
 {
     QString result = text.toLower();
     if (!result.isEmpty())
         result[0] = result[0].toUpper();
-    for (int i = 1; i < result.size() - 1; ++i) {
-        if (result[i] == QLatin1Char('.') || result[i] == QLatin1Char('!') || result[i] == QLatin1Char('?')) {
+    for (int i = 1; i < result.size() - 1; ++i)
+    {
+        if (result[i] == QLatin1Char('.') || result[i] == QLatin1Char('!') ||
+            result[i] == QLatin1Char('?'))
+        {
             int j = i + 1;
             while (j < result.size() && result[j] == QLatin1Char(' '))
                 ++j;
@@ -41,11 +46,12 @@ QString sentenceCase(const QString &text)
     return result;
 }
 
-QString toggleCase(const QString &text)
+QString toggleCase(const QString& text)
 {
     QString result;
     result.reserve(text.size());
-    for (const QChar &ch : text) {
+    for (const QChar& ch : text)
+    {
         if (ch.isUpper())
             result.append(ch.toLower());
         else if (ch.isLower())
@@ -56,20 +62,22 @@ QString toggleCase(const QString &text)
     return result;
 }
 
-int wordCount(const QString &text)
+int wordCount(const QString& text)
 {
     if (text.trimmed().isEmpty())
         return 0;
-    return text.trimmed().split(QRegularExpression(QStringLiteral("\\s+")),
-                                Qt::SkipEmptyParts).size();
+    return text.trimmed()
+        .split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts)
+        .size();
 }
 
-int characterCount(const QString &text, bool includeSpaces)
+int characterCount(const QString& text, bool includeSpaces)
 {
     if (includeSpaces)
         return text.size();
     int count = 0;
-    for (const QChar &ch : text) {
+    for (const QChar& ch : text)
+    {
         if (!ch.isSpace())
             ++count;
     }

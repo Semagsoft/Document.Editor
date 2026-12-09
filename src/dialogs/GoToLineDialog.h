@@ -10,10 +10,10 @@ class GoToLineDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit GoToLineDialog(int currentLine, int totalLines, QWidget *parent = nullptr);
+    explicit GoToLineDialog(int currentLine, int totalLines, QWidget* parent = nullptr);
 
     int lineNumber() const;
 
 private:
-    QSpinBox *m_lineSpin = nullptr;
+    QSpinBox* m_lineSpin = nullptr;
 };

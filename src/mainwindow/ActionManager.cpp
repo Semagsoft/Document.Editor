@@ -20,169 +20,538 @@ static QIcon icon(const QString& name)
     return QIcon(QStringLiteral(":/icons/%1.svg").arg(name));
 }
 
-ActionManager::ActionManager(QObject* parent)
-    : QObject(parent)
-{
-}
+ActionManager::ActionManager(QObject* parent) : QObject(parent) { }
 
 // ============================================================
 // Getter implementations
 // ============================================================
 
 // File actions
-QAction* ActionManager::newAction() const { return m_newAction; }
-QAction* ActionManager::openAction() const { return m_openAction; }
-QAction* ActionManager::closeAction() const { return m_closeAction; }
-QAction* ActionManager::closeAllAction() const { return m_closeAllAction; }
-QAction* ActionManager::closeAllButThisAction() const { return m_closeAllButThisAction; }
-QAction* ActionManager::saveAction() const { return m_saveAction; }
-QAction* ActionManager::saveAsAction() const { return m_saveAsAction; }
-QAction* ActionManager::saveCopyAction() const { return m_saveCopyAction; }
-QAction* ActionManager::saveAllAction() const { return m_saveAllAction; }
-QAction* ActionManager::revertAction() const { return m_revertAction; }
-QAction* ActionManager::printAction() const { return m_printAction; }
-QAction* ActionManager::pageSetupAction() const { return m_pageSetupAction; }
-QAction* ActionManager::exitAction() const { return m_exitAction; }
+QAction* ActionManager::newAction() const
+{
+    return m_newAction;
+}
+QAction* ActionManager::openAction() const
+{
+    return m_openAction;
+}
+QAction* ActionManager::closeAction() const
+{
+    return m_closeAction;
+}
+QAction* ActionManager::closeAllAction() const
+{
+    return m_closeAllAction;
+}
+QAction* ActionManager::closeAllButThisAction() const
+{
+    return m_closeAllButThisAction;
+}
+QAction* ActionManager::saveAction() const
+{
+    return m_saveAction;
+}
+QAction* ActionManager::saveAsAction() const
+{
+    return m_saveAsAction;
+}
+QAction* ActionManager::saveCopyAction() const
+{
+    return m_saveCopyAction;
+}
+QAction* ActionManager::saveAllAction() const
+{
+    return m_saveAllAction;
+}
+QAction* ActionManager::revertAction() const
+{
+    return m_revertAction;
+}
+QAction* ActionManager::printAction() const
+{
+    return m_printAction;
+}
+QAction* ActionManager::pageSetupAction() const
+{
+    return m_pageSetupAction;
+}
+QAction* ActionManager::exitAction() const
+{
+    return m_exitAction;
+}
 
 // Import/Export actions
-QAction* ActionManager::importFtpAction() const { return m_importFtpAction; }
-QAction* ActionManager::importArchiveAction() const { return m_importArchiveAction; }
-QAction* ActionManager::importImageAction() const { return m_importImageAction; }
-QAction* ActionManager::exportWordpressAction() const { return m_exportWordpressAction; }
-QAction* ActionManager::exportEmailAction() const { return m_exportEmailAction; }
-QAction* ActionManager::exportFtpAction() const { return m_exportFtpAction; }
-QAction* ActionManager::exportPdfAction() const { return m_exportPdfAction; }
-QAction* ActionManager::exportArchiveAction() const { return m_exportArchiveAction; }
-QAction* ActionManager::exportImageAction() const { return m_exportImageAction; }
-QAction* ActionManager::exportSoundAction() const { return m_exportSoundAction; }
+QAction* ActionManager::importFtpAction() const
+{
+    return m_importFtpAction;
+}
+QAction* ActionManager::importArchiveAction() const
+{
+    return m_importArchiveAction;
+}
+QAction* ActionManager::importImageAction() const
+{
+    return m_importImageAction;
+}
+QAction* ActionManager::exportWordpressAction() const
+{
+    return m_exportWordpressAction;
+}
+QAction* ActionManager::exportEmailAction() const
+{
+    return m_exportEmailAction;
+}
+QAction* ActionManager::exportFtpAction() const
+{
+    return m_exportFtpAction;
+}
+QAction* ActionManager::exportPdfAction() const
+{
+    return m_exportPdfAction;
+}
+QAction* ActionManager::exportArchiveAction() const
+{
+    return m_exportArchiveAction;
+}
+QAction* ActionManager::exportImageAction() const
+{
+    return m_exportImageAction;
+}
+QAction* ActionManager::exportSoundAction() const
+{
+    return m_exportSoundAction;
+}
 
 // Edit actions
-QAction* ActionManager::undoAction() const { return m_undoAction; }
-QAction* ActionManager::redoAction() const { return m_redoAction; }
-QAction* ActionManager::cutAction() const { return m_cutAction; }
-QAction* ActionManager::copyAction() const { return m_copyAction; }
-QAction* ActionManager::pasteAction() const { return m_pasteAction; }
-QAction* ActionManager::pasteTextAction() const { return m_pasteTextAction; }
-QAction* ActionManager::pasteImageAction() const { return m_pasteImageAction; }
-QAction* ActionManager::deleteAction() const { return m_deleteAction; }
-QAction* ActionManager::selectAllAction() const { return m_selectAllAction; }
-QAction* ActionManager::findAction() const { return m_findAction; }
-QAction* ActionManager::replaceAction() const { return m_replaceAction; }
-QAction* ActionManager::goToAction() const { return m_goToAction; }
+QAction* ActionManager::undoAction() const
+{
+    return m_undoAction;
+}
+QAction* ActionManager::redoAction() const
+{
+    return m_redoAction;
+}
+QAction* ActionManager::cutAction() const
+{
+    return m_cutAction;
+}
+QAction* ActionManager::copyAction() const
+{
+    return m_copyAction;
+}
+QAction* ActionManager::pasteAction() const
+{
+    return m_pasteAction;
+}
+QAction* ActionManager::pasteTextAction() const
+{
+    return m_pasteTextAction;
+}
+QAction* ActionManager::pasteImageAction() const
+{
+    return m_pasteImageAction;
+}
+QAction* ActionManager::deleteAction() const
+{
+    return m_deleteAction;
+}
+QAction* ActionManager::selectAllAction() const
+{
+    return m_selectAllAction;
+}
+QAction* ActionManager::findAction() const
+{
+    return m_findAction;
+}
+QAction* ActionManager::replaceAction() const
+{
+    return m_replaceAction;
+}
+QAction* ActionManager::goToAction() const
+{
+    return m_goToAction;
+}
 
 // Font actions
-QAction* ActionManager::boldAction() const { return m_boldAction; }
-QAction* ActionManager::italicAction() const { return m_italicAction; }
-QAction* ActionManager::underlineAction() const { return m_underlineAction; }
-QAction* ActionManager::strikethroughAction() const { return m_strikethroughAction; }
-QAction* ActionManager::subscriptAction() const { return m_subscriptAction; }
-QAction* ActionManager::superscriptAction() const { return m_superscriptAction; }
-QAction* ActionManager::clearFormattingAction() const { return m_clearFormattingAction; }
-QAction* ActionManager::fontFaceAction() const { return m_fontFaceAction; }
-QAction* ActionManager::fontSizeAction() const { return m_fontSizeAction; }
-QAction* ActionManager::fontColorAction() const { return m_fontColorAction; }
-QAction* ActionManager::highlightColorAction() const { return m_highlightColorAction; }
-QComboBox* ActionManager::fontCombo() const { return m_fontCombo; }
-QComboBox* ActionManager::fontSizeCombo() const { return m_fontSizeCombo; }
+QAction* ActionManager::boldAction() const
+{
+    return m_boldAction;
+}
+QAction* ActionManager::italicAction() const
+{
+    return m_italicAction;
+}
+QAction* ActionManager::underlineAction() const
+{
+    return m_underlineAction;
+}
+QAction* ActionManager::strikethroughAction() const
+{
+    return m_strikethroughAction;
+}
+QAction* ActionManager::subscriptAction() const
+{
+    return m_subscriptAction;
+}
+QAction* ActionManager::superscriptAction() const
+{
+    return m_superscriptAction;
+}
+QAction* ActionManager::clearFormattingAction() const
+{
+    return m_clearFormattingAction;
+}
+QAction* ActionManager::fontFaceAction() const
+{
+    return m_fontFaceAction;
+}
+QAction* ActionManager::fontSizeAction() const
+{
+    return m_fontSizeAction;
+}
+QAction* ActionManager::fontColorAction() const
+{
+    return m_fontColorAction;
+}
+QAction* ActionManager::highlightColorAction() const
+{
+    return m_highlightColorAction;
+}
+QComboBox* ActionManager::fontCombo() const
+{
+    return m_fontCombo;
+}
+QComboBox* ActionManager::fontSizeCombo() const
+{
+    return m_fontSizeCombo;
+}
 
 // Paragraph actions
-QAction* ActionManager::alignLeftAction() const { return m_alignLeftAction; }
-QAction* ActionManager::alignCenterAction() const { return m_alignCenterAction; }
-QAction* ActionManager::alignRightAction() const { return m_alignRightAction; }
-QAction* ActionManager::alignJustifyAction() const { return m_alignJustifyAction; }
-QAction* ActionManager::bulletListAction() const { return m_bulletListAction; }
-QAction* ActionManager::numberListAction() const { return m_numberListAction; }
-QAction* ActionManager::indentMoreAction() const { return m_indentMoreAction; }
-QAction* ActionManager::indentLessAction() const { return m_indentLessAction; }
-QAction* ActionManager::lineSpacingAction() const { return m_lineSpacingAction; }
-QAction* ActionManager::leftToRightAction() const { return m_leftToRightAction; }
-QAction* ActionManager::rightToLeftAction() const { return m_rightToLeftAction; }
+QAction* ActionManager::alignLeftAction() const
+{
+    return m_alignLeftAction;
+}
+QAction* ActionManager::alignCenterAction() const
+{
+    return m_alignCenterAction;
+}
+QAction* ActionManager::alignRightAction() const
+{
+    return m_alignRightAction;
+}
+QAction* ActionManager::alignJustifyAction() const
+{
+    return m_alignJustifyAction;
+}
+QAction* ActionManager::bulletListAction() const
+{
+    return m_bulletListAction;
+}
+QAction* ActionManager::numberListAction() const
+{
+    return m_numberListAction;
+}
+QAction* ActionManager::indentMoreAction() const
+{
+    return m_indentMoreAction;
+}
+QAction* ActionManager::indentLessAction() const
+{
+    return m_indentLessAction;
+}
+QAction* ActionManager::lineSpacingAction() const
+{
+    return m_lineSpacingAction;
+}
+QAction* ActionManager::leftToRightAction() const
+{
+    return m_leftToRightAction;
+}
+QAction* ActionManager::rightToLeftAction() const
+{
+    return m_rightToLeftAction;
+}
 
 // Insert actions
-QAction* ActionManager::insertTableAction() const { return m_insertTableAction; }
-QAction* ActionManager::insertImageAction() const { return m_insertImageAction; }
-QAction* ActionManager::insertShapeAction() const { return m_insertShapeAction; }
-QAction* ActionManager::insertChartAction() const { return m_insertChartAction; }
-QAction* ActionManager::insertLinkAction() const { return m_insertLinkAction; }
-QAction* ActionManager::insertSymbolAction() const { return m_insertSymbolAction; }
-QAction* ActionManager::insertHorizontalLineAction() const { return m_insertHorizontalLineAction; }
-QAction* ActionManager::insertDateAction() const { return m_insertDateAction; }
-QAction* ActionManager::insertTimeAction() const { return m_insertTimeAction; }
-QAction* ActionManager::insertVideoAction() const { return m_insertVideoAction; }
-QAction* ActionManager::insertHeaderAction() const { return m_insertHeaderAction; }
-QAction* ActionManager::insertFooterAction() const { return m_insertFooterAction; }
+QAction* ActionManager::insertTableAction() const
+{
+    return m_insertTableAction;
+}
+QAction* ActionManager::insertImageAction() const
+{
+    return m_insertImageAction;
+}
+QAction* ActionManager::insertShapeAction() const
+{
+    return m_insertShapeAction;
+}
+QAction* ActionManager::insertChartAction() const
+{
+    return m_insertChartAction;
+}
+QAction* ActionManager::insertLinkAction() const
+{
+    return m_insertLinkAction;
+}
+QAction* ActionManager::insertSymbolAction() const
+{
+    return m_insertSymbolAction;
+}
+QAction* ActionManager::insertHorizontalLineAction() const
+{
+    return m_insertHorizontalLineAction;
+}
+QAction* ActionManager::insertDateAction() const
+{
+    return m_insertDateAction;
+}
+QAction* ActionManager::insertTimeAction() const
+{
+    return m_insertTimeAction;
+}
+QAction* ActionManager::insertVideoAction() const
+{
+    return m_insertVideoAction;
+}
+QAction* ActionManager::insertHeaderAction() const
+{
+    return m_insertHeaderAction;
+}
+QAction* ActionManager::insertFooterAction() const
+{
+    return m_insertFooterAction;
+}
 
 // Page Layout actions
-QAction* ActionManager::pageSizeAction() const { return m_pageSizeAction; }
-QAction* ActionManager::pageMarginsAction() const { return m_pageMarginsAction; }
-QAction* ActionManager::pageOrientationAction() const { return m_pageOrientationAction; }
-QAction* ActionManager::pageBackgroundAction() const { return m_pageBackgroundAction; }
+QAction* ActionManager::pageSizeAction() const
+{
+    return m_pageSizeAction;
+}
+QAction* ActionManager::pageMarginsAction() const
+{
+    return m_pageMarginsAction;
+}
+QAction* ActionManager::pageOrientationAction() const
+{
+    return m_pageOrientationAction;
+}
+QAction* ActionManager::pageBackgroundAction() const
+{
+    return m_pageBackgroundAction;
+}
 
 // Review actions
-QAction* ActionManager::spellCheckAction() const { return m_spellCheckAction; }
-QAction* ActionManager::translateAction() const { return m_translateAction; }
-QAction* ActionManager::wordCountAction() const { return m_wordCountAction; }
-QAction* ActionManager::ttsAction() const { return m_ttsAction; }
+QAction* ActionManager::spellCheckAction() const
+{
+    return m_spellCheckAction;
+}
+QAction* ActionManager::translateAction() const
+{
+    return m_translateAction;
+}
+QAction* ActionManager::wordCountAction() const
+{
+    return m_wordCountAction;
+}
+QAction* ActionManager::ttsAction() const
+{
+    return m_ttsAction;
+}
 
 // Case actions
-QAction* ActionManager::changeCaseToUpperAction() const { return m_changeCaseToUpperAction; }
-QAction* ActionManager::changeCaseToLowerAction() const { return m_changeCaseToLowerAction; }
-QAction* ActionManager::changeCaseToTitleAction() const { return m_changeCaseToTitleAction; }
-QAction* ActionManager::changeCaseToSentenceAction() const { return m_changeCaseToSentenceAction; }
-QAction* ActionManager::changeCaseToggleAction() const { return m_changeCaseToggleAction; }
+QAction* ActionManager::changeCaseToUpperAction() const
+{
+    return m_changeCaseToUpperAction;
+}
+QAction* ActionManager::changeCaseToLowerAction() const
+{
+    return m_changeCaseToLowerAction;
+}
+QAction* ActionManager::changeCaseToTitleAction() const
+{
+    return m_changeCaseToTitleAction;
+}
+QAction* ActionManager::changeCaseToSentenceAction() const
+{
+    return m_changeCaseToSentenceAction;
+}
+QAction* ActionManager::changeCaseToggleAction() const
+{
+    return m_changeCaseToggleAction;
+}
 
 // Options action
-QAction* ActionManager::optionsAction() const { return m_optionsAction; }
+QAction* ActionManager::optionsAction() const
+{
+    return m_optionsAction;
+}
 
 // View actions
-QAction* ActionManager::zoomInAction() const { return m_zoomInAction; }
-QAction* ActionManager::zoomOutAction() const { return m_zoomOutAction; }
-QAction* ActionManager::zoomResetAction() const { return m_zoomResetAction; }
-QSlider* ActionManager::zoomSlider() const { return m_zoomSlider; }
-QLabel* ActionManager::zoomLabel() const { return m_zoomLabel; }
-QAction* ActionManager::showRulerAction() const { return m_showRulerAction; }
-QAction* ActionManager::showStatusBarAction() const { return m_showStatusBarAction; }
+QAction* ActionManager::zoomInAction() const
+{
+    return m_zoomInAction;
+}
+QAction* ActionManager::zoomOutAction() const
+{
+    return m_zoomOutAction;
+}
+QAction* ActionManager::zoomResetAction() const
+{
+    return m_zoomResetAction;
+}
+QSlider* ActionManager::zoomSlider() const
+{
+    return m_zoomSlider;
+}
+QLabel* ActionManager::zoomLabel() const
+{
+    return m_zoomLabel;
+}
+QAction* ActionManager::showRulerAction() const
+{
+    return m_showRulerAction;
+}
+QAction* ActionManager::showStatusBarAction() const
+{
+    return m_showStatusBarAction;
+}
 
 // Help actions
-QAction* ActionManager::aboutAction() const { return m_aboutAction; }
-QAction* ActionManager::checkUpdatesAction() const { return m_checkUpdatesAction; }
-QAction* ActionManager::onlineHelpAction() const { return m_onlineHelpAction; }
-QAction* ActionManager::websiteAction() const { return m_websiteAction; }
-QAction* ActionManager::pluginsAction() const { return m_pluginsAction; }
+QAction* ActionManager::aboutAction() const
+{
+    return m_aboutAction;
+}
+QAction* ActionManager::checkUpdatesAction() const
+{
+    return m_checkUpdatesAction;
+}
+QAction* ActionManager::onlineHelpAction() const
+{
+    return m_onlineHelpAction;
+}
+QAction* ActionManager::websiteAction() const
+{
+    return m_websiteAction;
+}
+QAction* ActionManager::pluginsAction() const
+{
+    return m_pluginsAction;
+}
 
 // Theme actions
-QAction* ActionManager::themeOffice2010Action() const { return m_themeOffice2010Action; }
-QAction* ActionManager::themeOffice2010SilverAction() const { return m_themeOffice2010SilverAction; }
-QAction* ActionManager::themeOffice2010BlackAction() const { return m_themeOffice2010BlackAction; }
-QAction* ActionManager::themeOffice2013Action() const { return m_themeOffice2013Action; }
-QAction* ActionManager::themeWindows8Action() const { return m_themeWindows8Action; }
-QAction* ActionManager::themeDarkAction() const { return m_themeDarkAction; }
+QAction* ActionManager::themeOffice2010Action() const
+{
+    return m_themeOffice2010Action;
+}
+QAction* ActionManager::themeOffice2010SilverAction() const
+{
+    return m_themeOffice2010SilverAction;
+}
+QAction* ActionManager::themeOffice2010BlackAction() const
+{
+    return m_themeOffice2010BlackAction;
+}
+QAction* ActionManager::themeOffice2013Action() const
+{
+    return m_themeOffice2013Action;
+}
+QAction* ActionManager::themeWindows8Action() const
+{
+    return m_themeWindows8Action;
+}
+QAction* ActionManager::themeDarkAction() const
+{
+    return m_themeDarkAction;
+}
 
 // Menus
-QMenu* ActionManager::fileMenu() const { return m_fileMenu; }
-QMenu* ActionManager::editMenu() const { return m_editMenu; }
-QMenu* ActionManager::insertMenu() const { return m_insertMenu; }
-QMenu* ActionManager::formatMenu() const { return m_formatMenu; }
-QMenu* ActionManager::viewMenu() const { return m_viewMenu; }
-QMenu* ActionManager::helpMenu() const { return m_helpMenu; }
-QMenu* ActionManager::recentFilesMenu() const { return m_recentFilesMenu; }
-QMenu* ActionManager::themeMenu() const { return m_themeMenu; }
-QMenu* ActionManager::importMenu() const { return m_importMenu; }
-QMenu* ActionManager::exportMenu() const { return m_exportMenu; }
+QMenu* ActionManager::fileMenu() const
+{
+    return m_fileMenu;
+}
+QMenu* ActionManager::editMenu() const
+{
+    return m_editMenu;
+}
+QMenu* ActionManager::insertMenu() const
+{
+    return m_insertMenu;
+}
+QMenu* ActionManager::formatMenu() const
+{
+    return m_formatMenu;
+}
+QMenu* ActionManager::viewMenu() const
+{
+    return m_viewMenu;
+}
+QMenu* ActionManager::helpMenu() const
+{
+    return m_helpMenu;
+}
+QMenu* ActionManager::recentFilesMenu() const
+{
+    return m_recentFilesMenu;
+}
+QMenu* ActionManager::themeMenu() const
+{
+    return m_themeMenu;
+}
+QMenu* ActionManager::importMenu() const
+{
+    return m_importMenu;
+}
+QMenu* ActionManager::exportMenu() const
+{
+    return m_exportMenu;
+}
 
 // Toolbars
-QToolBar* ActionManager::quickAccessToolBar() const { return m_quickAccessToolBar; }
-QToolBar* ActionManager::clipboardToolBar() const { return m_clipboardToolBar; }
-QToolBar* ActionManager::fontToolBar() const { return m_fontToolBar; }
-QToolBar* ActionManager::paragraphToolBar() const { return m_paragraphToolBar; }
-QToolBar* ActionManager::editingToolBar() const { return m_editingToolBar; }
-QToolBar* ActionManager::insertToolBar() const { return m_insertToolBar; }
-QToolBar* ActionManager::pageLayoutToolBar() const { return m_pageLayoutToolBar; }
-QToolBar* ActionManager::reviewToolBar() const { return m_reviewToolBar; }
-QToolBar* ActionManager::zoomToolBar() const { return m_zoomToolBar; }
+QToolBar* ActionManager::quickAccessToolBar() const
+{
+    return m_quickAccessToolBar;
+}
+QToolBar* ActionManager::clipboardToolBar() const
+{
+    return m_clipboardToolBar;
+}
+QToolBar* ActionManager::fontToolBar() const
+{
+    return m_fontToolBar;
+}
+QToolBar* ActionManager::paragraphToolBar() const
+{
+    return m_paragraphToolBar;
+}
+QToolBar* ActionManager::editingToolBar() const
+{
+    return m_editingToolBar;
+}
+QToolBar* ActionManager::insertToolBar() const
+{
+    return m_insertToolBar;
+}
+QToolBar* ActionManager::pageLayoutToolBar() const
+{
+    return m_pageLayoutToolBar;
+}
+QToolBar* ActionManager::reviewToolBar() const
+{
+    return m_reviewToolBar;
+}
+QToolBar* ActionManager::zoomToolBar() const
+{
+    return m_zoomToolBar;
+}
 
-bool ActionManager::isUpdatingFont() const { return m_updatingFont; }
-void ActionManager::setUpdatingFont(bool updating) { m_updatingFont = updating; }
+bool ActionManager::isUpdatingFont() const
+{
+    return m_updatingFont;
+}
+void ActionManager::setUpdatingFont(bool updating)
+{
+    m_updatingFont = updating;
+}
 
 void ActionManager::setupActions(QMainWindow* mainWindow)
 {
@@ -534,7 +903,7 @@ void ActionManager::setupToolBars(QMainWindow* mainWindow)
     m_fontSizeCombo = new QComboBox(m_fontToolBar);
     m_fontSizeCombo->setEditable(true);
     m_fontSizeCombo->setMinimumWidth(60);
-    const int sizes[] = { 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72 };
+    const int sizes[] = {8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72};
     for (int size : sizes)
         m_fontSizeCombo->addItem(QString::number(size));
     m_fontToolBar->addWidget(m_fontSizeCombo);
@@ -620,7 +989,8 @@ void ActionManager::setupToolBars(QMainWindow* mainWindow)
     m_zoomToolBar->addWidget(m_zoomLabel);
 }
 
-void ActionManager::updateEditorActions(DocumentEditor* editor, DocumentManager* docManager, StatusBarManager* statusBarManager)
+void ActionManager::updateEditorActions(
+    DocumentEditor* editor, DocumentManager* docManager, StatusBarManager* statusBarManager)
 {
     bool hasDoc = editor != nullptr;
 
@@ -705,7 +1075,8 @@ void ActionManager::updateEditorActions(DocumentEditor* editor, DocumentManager*
     m_zoomOutAction->setEnabled(hasDoc);
     m_zoomResetAction->setEnabled(hasDoc);
 
-    if (hasDoc) {
+    if (hasDoc)
+    {
         QTextCharFormat fmt = editor->textCursor().charFormat();
 
         m_updatingFont = true;
@@ -730,16 +1101,21 @@ void ActionManager::updateEditorActions(DocumentEditor* editor, DocumentManager*
         m_zoomLabel->setText(QStringLiteral(" %1%").arg(pct));
 
         const QString name = editor->documentName();
-        if (name.isEmpty()) {
+        if (name.isEmpty())
+        {
             statusBarManager->setFileSize(QStringLiteral("Unsaved"));
-        } else {
+        }
+        else
+        {
             const qint64 bytes = QFileInfo(name).size();
             if (bytes >= 1024)
                 statusBarManager->setFileSize(tr("%1 KB").arg(bytes / 1024));
             else
                 statusBarManager->setFileSize(tr("%1 B").arg(bytes));
         }
-    } else {
+    }
+    else
+    {
         statusBarManager->setLineColumn(0, 0, 0, 0);
         statusBarManager->setWordCount(0);
         statusBarManager->setFileSize(QString());

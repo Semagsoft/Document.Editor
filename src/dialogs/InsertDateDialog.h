@@ -9,10 +9,10 @@ class InsertDateDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit InsertDateDialog(QWidget *parent = nullptr);
+    explicit InsertDateDialog(QWidget* parent = nullptr);
 
     QString dateFormat() const;
 
 private:
-    QListWidget *m_formatList = nullptr;
+    QListWidget* m_formatList = nullptr;
 };

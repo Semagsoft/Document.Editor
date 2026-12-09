@@ -10,18 +10,16 @@
 static const QString s_defaultUpdateUrl = QStringLiteral("https://documenteditor.net/version.txt");
 constexpr int kUpdateTimeoutMs = 15000;
 
-NetworkUtils::NetworkUtils(QObject *parent)
-    : QObject(parent)
-    , m_nam(new QNetworkAccessManager(this))
-{
-}
+NetworkUtils::NetworkUtils(QObject* parent)
+    : QObject(parent), m_nam(new QNetworkAccessManager(this))
+{ }
 
 QString NetworkUtils::defaultUpdateUrl()
 {
     return s_defaultUpdateUrl;
 }
 
-void NetworkUtils::setUpdateUrl(const QString &url)
+void NetworkUtils::setUpdateUrl(const QString& url)
 {
     m_updateUrl = url;
 }
@@ -31,8 +29,7 @@ QString NetworkUtils::updateUrl() const
     return m_updateUrl.isEmpty() ? s_defaultUpdateUrl : m_updateUrl;
 }
 
-void NetworkUtils::checkForUpdates(const QString &currentVersion,
-                                   const QString &updateUrl)
+void NetworkUtils::checkForUpdates(const QString& currentVersion, const QString& updateUrl)
 {
     QString url = updateUrl.isEmpty() ? this->updateUrl() : updateUrl;
     if (url.isEmpty())
@@ -40,22 +37,24 @@ void NetworkUtils::checkForUpdates(const QString &currentVersion,
 
     // Refuse plaintext HTTP: an update list received in the clear can be
     // tampered with to push a malicious "new version".
-    if (QUrl(url).scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) != 0) {
+    if (QUrl(url).scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) != 0)
+    {
         emit updateCheckError(tr("The update URL must use HTTPS"));
         return;
     }
 
     QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("Document.Editor Update Checker"));
+    request.setHeader(
+        QNetworkRequest::UserAgentHeader, QStringLiteral("Document.Editor Update Checker"));
 
-    QNetworkReply *reply = m_nam->get(request);
+    QNetworkReply* reply = m_nam->get(request);
 
     // Bound the reply: absolute size cap and a hard timeout. An untrusted
     // server must not stream unbounded data or hang the check forever.
     constexpr qint64 kMaxVersionBytes = 64 * 1024;
     connect(reply, &QNetworkReply::readyRead, this, [reply]() {
-        if (reply->bytesAvailable() > kMaxVersionBytes) {
+        if (reply->bytesAvailable() > kMaxVersionBytes)
+        {
             reply->setProperty("oversized", true);
             reply->abort();
         }
@@ -64,7 +63,8 @@ void NetworkUtils::checkForUpdates(const QString &currentVersion,
     auto timeout = new QTimer(this);
     timeout->setSingleShot(true);
     connect(timeout, &QTimer::timeout, this, [reply, timeout]() {
-        if (reply->isRunning()) {
+        if (reply->isRunning())
+        {
             reply->setProperty("timedOut", true);
             reply->abort();
         }
@@ -78,25 +78,29 @@ void NetworkUtils::checkForUpdates(const QString &currentVersion,
     });
 }
 
-void NetworkUtils::onVersionReply(QNetworkReply *reply, const QString &currentVersion)
+void NetworkUtils::onVersionReply(QNetworkReply* reply, const QString& currentVersion)
 {
     reply->deleteLater();
 
-    if (reply->property("timedOut").toBool()) {
+    if (reply->property("timedOut").toBool())
+    {
         emit updateCheckError(tr("Update check timed out"));
         return;
     }
-    if (reply->property("oversized").toBool()) {
+    if (reply->property("oversized").toBool())
+    {
         emit updateCheckError(tr("Update server response was too large"));
         return;
     }
-    if (reply->error() != QNetworkReply::NoError) {
+    if (reply->error() != QNetworkReply::NoError)
+    {
         emit updateCheckError(reply->errorString());
         return;
     }
 
     QString latestVersion = QString::fromUtf8(reply->readAll()).trimmed();
-    if (latestVersion.isEmpty()) {
+    if (latestVersion.isEmpty())
+    {
         emit updateCheckError(tr("Empty response from update server"));
         return;
     }
@@ -104,7 +108,8 @@ void NetworkUtils::onVersionReply(QNetworkReply *reply, const QString &currentVe
     QVersionNumber current = QVersionNumber::fromString(currentVersion);
     QVersionNumber latest = QVersionNumber::fromString(latestVersion);
 
-    if (current.isNull() || latest.isNull()) {
+    if (current.isNull() || latest.isNull())
+    {
         // A response we can't parse is an error, not "up to date" — silently
         // claiming up-to-date hides broken/malicious update endpoints.
         emit updateCheckError(tr("Could not parse the version returned by the update server"));
@@ -112,8 +117,7 @@ void NetworkUtils::onVersionReply(QNetworkReply *reply, const QString &currentVe
     }
 
     if (latest > current)
-        emit updateAvailable(latestVersion,
-            QStringLiteral("https://documenteditor.net/download/"));
+        emit updateAvailable(latestVersion, QStringLiteral("https://documenteditor.net/download/"));
     else
         emit upToDate();
 }

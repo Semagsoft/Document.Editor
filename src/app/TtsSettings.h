@@ -8,10 +8,10 @@ class TtsSettings : public QObject
     Q_OBJECT
 
 public:
-    explicit TtsSettings(QObject *parent = nullptr);
+    explicit TtsSettings(QObject* parent = nullptr);
 
-    void load(QSettings &settings);
-    void save(QSettings &settings) const;
+    void load(QSettings& settings);
+    void save(QSettings& settings) const;
 
     // Text-to-Speech
     int ttsVoice() const { return m_ttsVoice; }

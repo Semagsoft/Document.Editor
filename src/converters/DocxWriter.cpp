@@ -1,52 +1,54 @@
-#include "DocxConverter.h"
 #include "DocxCommon.h"
+#include "DocxConverter.h"
 
 #include "miniz.h"
 
-#include <QXmlStreamWriter>
 #include <QBuffer>
-#include <QImage>
-#include <QUrl>
 #include <QColor>
+#include <QDebug>
 #include <QFileInfo>
-#include <QTextDocument>
-#include <QTextCharFormat>
-#include <QTextList>
-#include <QTextTable>
-#include <QTextImageFormat>
+#include <QImage>
 #include <QMap>
-#include <QVector>
 #include <QPair>
 #include <QSet>
-#include <QDebug>
+#include <QTextCharFormat>
+#include <QTextDocument>
+#include <QTextImageFormat>
+#include <QTextList>
+#include <QTextTable>
+#include <QUrl>
+#include <QVector>
+#include <QXmlStreamWriter>
 
 // Streams zip output into a QByteArray (the write target for the DOCX writer).
-static size_t zipAppendCallback(void *pOpaque, mz_uint64 fileOfs, const void *pBuf, size_t n)
+static size_t zipAppendCallback(void* pOpaque, mz_uint64 fileOfs, const void* pBuf, size_t n)
 {
-    QByteArray *buffer = static_cast<QByteArray *>(pOpaque);
+    QByteArray* buffer = static_cast<QByteArray*>(pOpaque);
     if (fileOfs > static_cast<mz_uint64>(buffer->size()))
         return 0;
     if (fileOfs < static_cast<mz_uint64>(buffer->size()))
         buffer->truncate(static_cast<int>(fileOfs));
-    buffer->append(static_cast<const char *>(pBuf), static_cast<int>(n));
+    buffer->append(static_cast<const char*>(pBuf), static_cast<int>(n));
     return n;
 }
 
-static bool addZipFile(mz_zip_archive *zip, const QString &name, const QByteArray &data)
+static bool addZipFile(mz_zip_archive* zip, const QString& name, const QByteArray& data)
 {
-    return mz_zip_writer_add_mem(zip, name.toUtf8().constData(),
-                                 data.constData(), data.size(), MZ_BEST_COMPRESSION);
+    return mz_zip_writer_add_mem(
+        zip, name.toUtf8().constData(), data.constData(), data.size(), MZ_BEST_COMPRESSION);
 }
 
 // Writes a run's text, splitting on soft line separators (U+2028) so that each
 // line break becomes a w:br element instead of a literal control character.
-static void writeTextWithBreaks(QXmlStreamWriter &w, const QString &text)
+static void writeTextWithBreaks(QXmlStreamWriter& w, const QString& text)
 {
     const QStringList parts = text.split(QChar::LineSeparator);
-    for (int i = 0; i < parts.size(); ++i) {
+    for (int i = 0; i < parts.size(); ++i)
+    {
         if (!parts.at(i).isEmpty())
             w.writeTextElement(QLatin1String("w:t"), parts.at(i));
-        if (i + 1 < parts.size()) {
+        if (i + 1 < parts.size())
+        {
             w.writeStartElement(QLatin1String("w:r"));
             w.writeEmptyElement(QLatin1String("w:br"));
             w.writeEndElement();
@@ -54,7 +56,7 @@ static void writeTextWithBreaks(QXmlStreamWriter &w, const QString &text)
     }
 }
 
-static QString imageFormatFromName(const QString &name)
+static QString imageFormatFromName(const QString& name)
 {
     QString ext = QFileInfo(name).suffix().toLower();
     if (ext == QLatin1String("jpg") || ext == QLatin1String("jpeg"))
@@ -66,17 +68,19 @@ static QString imageFormatFromName(const QString &name)
     return QStringLiteral("PNG");
 }
 
-
-static void writeTextRunXml(QXmlStreamWriter &w, const QTextCharFormat &cf,
-                            const QString &text,
-                            QMap<QString, QString> &hyperlinkUrlToRelId,
-                            QMap<QString, QString> &hyperlinkRelIdToUrl,
-                            int &relationCounter)
+static void writeTextRunXml(QXmlStreamWriter& w,
+    const QTextCharFormat& cf,
+    const QString& text,
+    QMap<QString, QString>& hyperlinkUrlToRelId,
+    QMap<QString, QString>& hyperlinkRelIdToUrl,
+    int& relationCounter)
 {
     bool isLink = cf.isAnchor() && !cf.anchorHref().isEmpty();
-    if (isLink) {
+    if (isLink)
+    {
         QString href = cf.anchorHref();
-        if (!hyperlinkUrlToRelId.contains(href)) {
+        if (!hyperlinkUrlToRelId.contains(href))
+        {
             ++relationCounter;
             QString rid = QStringLiteral("rId%1").arg(relationCounter);
             hyperlinkUrlToRelId[href] = rid;
@@ -92,27 +96,33 @@ static void writeTextRunXml(QXmlStreamWriter &w, const QTextCharFormat &cf,
         w.writeEmptyElement(QLatin1String("w:b"));
     if (cf.fontItalic())
         w.writeEmptyElement(QLatin1String("w:i"));
-    if (cf.fontUnderline()) {
+    if (cf.fontUnderline())
+    {
         w.writeStartElement(QLatin1String("w:u"));
         w.writeAttribute(QLatin1String("w:val"), QLatin1String("single"));
         w.writeEndElement();
     }
     if (cf.fontStrikeOut())
         w.writeEmptyElement(QLatin1String("w:strike"));
-    if (cf.verticalAlignment() == QTextCharFormat::AlignSubScript) {
+    if (cf.verticalAlignment() == QTextCharFormat::AlignSubScript)
+    {
         w.writeStartElement(QLatin1String("w:vertAlign"));
         w.writeAttribute(QLatin1String("w:val"), QLatin1String("subscript"));
         w.writeEndElement();
-    } else if (cf.verticalAlignment() == QTextCharFormat::AlignSuperScript) {
+    }
+    else if (cf.verticalAlignment() == QTextCharFormat::AlignSuperScript)
+    {
         w.writeStartElement(QLatin1String("w:vertAlign"));
         w.writeAttribute(QLatin1String("w:val"), QLatin1String("superscript"));
         w.writeEndElement();
     }
 
     QStringList families = cf.fontFamilies().toStringList();
-    if (!families.isEmpty()) {
+    if (!families.isEmpty())
+    {
         QString fam = families.first();
-        if (!fam.isEmpty() && fam != QLatin1String("Segoe UI")) {
+        if (!fam.isEmpty() && fam != QLatin1String("Segoe UI"))
+        {
             w.writeStartElement(QLatin1String("w:rFonts"));
             w.writeAttribute(QLatin1String("w:ascii"), fam);
             w.writeAttribute(QLatin1String("w:hAnsi"), fam);
@@ -124,7 +134,8 @@ static void writeTextRunXml(QXmlStreamWriter &w, const QTextCharFormat &cf,
         }
     }
 
-    if (cf.fontPointSize() > 0) {
+    if (cf.fontPointSize() > 0)
+    {
         int half = ptToHalfPt(cf.fontPointSize());
         w.writeStartElement(QLatin1String("w:sz"));
         w.writeAttribute(QLatin1String("w:val"), QString::number(half));
@@ -135,7 +146,8 @@ static void writeTextRunXml(QXmlStreamWriter &w, const QTextCharFormat &cf,
     }
 
     QColor fg = cf.foreground().color();
-    if (fg.isValid() && fg != QColor(Qt::black)) {
+    if (fg.isValid() && fg != QColor(Qt::black))
+    {
         w.writeStartElement(QLatin1String("w:color"));
         w.writeAttribute(QLatin1String("w:val"), fg.name().mid(1));
         w.writeEndElement();
@@ -148,14 +160,17 @@ static void writeTextRunXml(QXmlStreamWriter &w, const QTextCharFormat &cf,
         w.writeEndElement();
 }
 
-static void writeTableXml(QXmlStreamWriter &w, QTextTable *table,
-                          QTextDocument *doc,
-                          int &imageCounter, int &relationCounter,
-                          QStringList &imageRels, QStringList &imageTargets,
-                          mz_zip_archive &zip,
-                          QSet<QString> &usedStyles,
-                          QMap<QString, QString> &hyperlinkUrlToRelId,
-                          QMap<QString, QString> &hyperlinkRelIdToUrl)
+static void writeTableXml(QXmlStreamWriter& w,
+    QTextTable* table,
+    QTextDocument* doc,
+    int& imageCounter,
+    int& relationCounter,
+    QStringList& imageRels,
+    QStringList& imageTargets,
+    mz_zip_archive& zip,
+    QSet<QString>& usedStyles,
+    QMap<QString, QString>& hyperlinkUrlToRelId,
+    QMap<QString, QString>& hyperlinkRelIdToUrl)
 {
     w.writeStartElement(QLatin1String("w:tbl"));
     w.writeStartElement(QLatin1String("w:tblPr"));
@@ -165,26 +180,32 @@ static void writeTableXml(QXmlStreamWriter &w, QTextTable *table,
     w.writeEndElement();
     w.writeEndElement();
 
-    for (int row = 0; row < table->rows(); ++row) {
+    for (int row = 0; row < table->rows(); ++row)
+    {
         w.writeStartElement(QLatin1String("w:tr"));
-        for (int col = 0; col < table->columns();) {
+        for (int col = 0; col < table->columns();)
+        {
             QTextTableCell cell = table->cellAt(row, col);
             const int startRow = cell.row();
             const int startCol = cell.column();
             const int cSpan = cell.columnSpan();
             const int rSpan = cell.rowSpan();
 
-            if (startRow == row && startCol == col) {
+            if (startRow == row && startCol == col)
+            {
                 w.writeStartElement(QLatin1String("w:tc"));
 
-                if (cSpan > 1 || rSpan > 1) {
+                if (cSpan > 1 || rSpan > 1)
+                {
                     w.writeStartElement(QLatin1String("w:tcPr"));
-                    if (cSpan > 1) {
+                    if (cSpan > 1)
+                    {
                         w.writeStartElement(QLatin1String("w:gridSpan"));
                         w.writeAttribute(QLatin1String("w:val"), QString::number(cSpan));
                         w.writeEndElement();
                     }
-                    if (rSpan > 1) {
+                    if (rSpan > 1)
+                    {
                         w.writeStartElement(QLatin1String("w:vMerge"));
                         w.writeAttribute(QLatin1String("w:val"), QLatin1String("restart"));
                         w.writeEndElement();
@@ -192,158 +213,197 @@ static void writeTableXml(QXmlStreamWriter &w, QTextTable *table,
                     w.writeEndElement();
                 }
 
-            QTextCursor cellCursor = cell.firstCursorPosition();
-            QTextBlock block = cellCursor.block();
-            int cellEnd = cell.lastPosition();
+                QTextCursor cellCursor = cell.firstCursorPosition();
+                QTextBlock block = cellCursor.block();
+                int cellEnd = cell.lastPosition();
 
-            while (block.isValid() && block.position() <= cellEnd) {
-                QTextBlockFormat bf = block.blockFormat();
+                while (block.isValid() && block.position() <= cellEnd)
+                {
+                    QTextBlockFormat bf = block.blockFormat();
 
-                w.writeStartElement(QLatin1String("w:p"));
-                w.writeStartElement(QLatin1String("w:pPr"));
+                    w.writeStartElement(QLatin1String("w:p"));
+                    w.writeStartElement(QLatin1String("w:pPr"));
 
-                QString pStyle = bf.property(QTextFormat::UserProperty).toString();
-                if (!pStyle.isEmpty()) {
-                    w.writeStartElement(QLatin1String("w:pStyle"));
-                    w.writeAttribute(QLatin1String("w:val"), pStyle);
-                    w.writeEndElement();
-                    usedStyles.insert(pStyle);
-                }
-
-                Qt::Alignment align = bf.alignment();
-                if (align == Qt::AlignCenter) {
-                    w.writeStartElement(QLatin1String("w:jc"));
-                    w.writeAttribute(QLatin1String("w:val"), QLatin1String("center"));
-                    w.writeEndElement();
-                } else if (align == Qt::AlignRight) {
-                    w.writeStartElement(QLatin1String("w:jc"));
-                    w.writeAttribute(QLatin1String("w:val"), QLatin1String("right"));
-                    w.writeEndElement();
-                } else if (align == Qt::AlignJustify) {
-                    w.writeStartElement(QLatin1String("w:jc"));
-                    w.writeAttribute(QLatin1String("w:val"), QLatin1String("both"));
-                    w.writeEndElement();
-                }
-
-                if (bf.leftMargin() > 0 || bf.textIndent() != 0) {
-                    w.writeStartElement(QLatin1String("w:ind"));
-                    if (bf.leftMargin() > 0)
-                        w.writeAttribute(QLatin1String("w:left"), QString::number(pxToTwip(bf.leftMargin())));
-                    if (bf.textIndent() != 0) {
-                        if (bf.textIndent() > 0)
-                            w.writeAttribute(QLatin1String("w:firstLine"), QString::number(pxToTwip(bf.textIndent())));
-                        else
-                            w.writeAttribute(QLatin1String("w:hanging"), QString::number(pxToTwip(-bf.textIndent())));
+                    QString pStyle = bf.property(QTextFormat::UserProperty).toString();
+                    if (!pStyle.isEmpty())
+                    {
+                        w.writeStartElement(QLatin1String("w:pStyle"));
+                        w.writeAttribute(QLatin1String("w:val"), pStyle);
+                        w.writeEndElement();
+                        usedStyles.insert(pStyle);
                     }
-                    w.writeEndElement();
-                }
 
-                w.writeEndElement();
+                    Qt::Alignment align = bf.alignment();
+                    if (align == Qt::AlignCenter)
+                    {
+                        w.writeStartElement(QLatin1String("w:jc"));
+                        w.writeAttribute(QLatin1String("w:val"), QLatin1String("center"));
+                        w.writeEndElement();
+                    }
+                    else if (align == Qt::AlignRight)
+                    {
+                        w.writeStartElement(QLatin1String("w:jc"));
+                        w.writeAttribute(QLatin1String("w:val"), QLatin1String("right"));
+                        w.writeEndElement();
+                    }
+                    else if (align == Qt::AlignJustify)
+                    {
+                        w.writeStartElement(QLatin1String("w:jc"));
+                        w.writeAttribute(QLatin1String("w:val"), QLatin1String("both"));
+                        w.writeEndElement();
+                    }
 
-                for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
-                    QTextFragment fragment = it.fragment();
-                    if (!fragment.isValid()) continue;
-
-                    QTextCharFormat cf = fragment.charFormat();
-                    QString text = fragment.text();
-
-                    if (cf.isImageFormat()) {
-                        QTextImageFormat imgFmt = cf.toImageFormat();
-                        QVariant res = doc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
-                        if (res.isValid()) {
-                            QImage img = qvariant_cast<QImage>(res);
-                            if (!img.isNull()) {
-                                ++imageCounter;
-                                ++relationCounter;
-                                QString relId = QStringLiteral("rId%1").arg(relationCounter);
-                                QString fmt = imageFormatFromName(imgFmt.name());
-                                QString ext = fmt.toLower();
-                                if (ext == QLatin1String("jpeg")) ext = QStringLiteral("jpg");
-                                QString target = QStringLiteral("media/image%1.%2").arg(imageCounter).arg(ext);
-                                imageRels.append(relId);
-                                imageTargets.append(target);
-
-                                QByteArray imgData;
-                                QBuffer imgBuf(&imgData);
-                                if (!imgBuf.open(QIODevice::WriteOnly) || !img.save(&imgBuf, fmt.toLatin1().constData())) {
-                                    continue;
-                                }
-                                imgBuf.close();
-                                if (imgData.isEmpty()) {
-                                    continue;
-                                }
-                                if (!addZipFile(&zip, QLatin1String("word/") + target, imgData)) {
-                                    continue;
-                                }
-
-                                w.writeStartElement(QLatin1String("w:r"));
-                                w.writeStartElement(QLatin1String("w:rPr"));
-                                w.writeEndElement();
-                                w.writeStartElement(QLatin1String("w:drawing"));
-                                w.writeNamespace(NS_WP, QLatin1String("wp"));
-                                w.writeNamespace(NS_A, QLatin1String("a"));
-                                w.writeStartElement(QLatin1String("wp:inline"));
-                                w.writeStartElement(QLatin1String("wp:extent"));
-                                qreal iw = imgFmt.width() > 0 ? imgFmt.width() : img.width();
-                                qreal ih = imgFmt.height() > 0 ? imgFmt.height() : img.height();
-                                w.writeAttribute(QLatin1String("cx"), QString::number(pxToEmu(iw)));
-                                w.writeAttribute(QLatin1String("cy"), QString::number(pxToEmu(ih)));
-                                w.writeEndElement();
-                                w.writeStartElement(QLatin1String("wp:docPr"));
-                                w.writeAttribute(QLatin1String("id"), QString::number(imageCounter));
-                                w.writeAttribute(QLatin1String("name"), QStringLiteral("Image%1").arg(imageCounter));
-                                w.writeEndElement();
-                                w.writeStartElement(QLatin1String("a:graphic"));
-                                w.writeStartElement(QLatin1String("a:graphicData"));
-                                w.writeAttribute(QLatin1String("uri"), QLatin1String("http://schemas.openxmlformats.org/drawingml/2006/picture"));
-                                w.writeStartElement(QLatin1String("pic:pic"));
-                                w.writeNamespace(QLatin1String("http://schemas.openxmlformats.org/drawingml/2006/picture"), QLatin1String("pic"));
-                                w.writeStartElement(QLatin1String("pic:blipFill"));
-                                w.writeStartElement(QLatin1String("a:blip"));
-                                w.writeAttribute(QLatin1String("r:embed"), relId);
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeStartElement(QLatin1String("pic:spPr"));
-                                w.writeStartElement(QLatin1String("a:xfrm"));
-                                w.writeStartElement(QLatin1String("a:off"));
-                                w.writeAttribute(QLatin1String("x"), QLatin1String("0"));
-                                w.writeAttribute(QLatin1String("y"), QLatin1String("0"));
-                                w.writeEndElement();
-                                w.writeStartElement(QLatin1String("a:ext"));
-                                w.writeAttribute(QLatin1String("cx"), QString::number(pxToEmu(iw)));
-                                w.writeAttribute(QLatin1String("cy"), QString::number(pxToEmu(ih)));
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeStartElement(QLatin1String("a:prstGeom"));
-                                w.writeAttribute(QLatin1String("prst"), QLatin1String("rect"));
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeEndElement();
-                                w.writeEndElement();
-                            }
+                    if (bf.leftMargin() > 0 || bf.textIndent() != 0)
+                    {
+                        w.writeStartElement(QLatin1String("w:ind"));
+                        if (bf.leftMargin() > 0)
+                            w.writeAttribute(QLatin1String("w:left"),
+                                QString::number(pxToTwip(bf.leftMargin())));
+                        if (bf.textIndent() != 0)
+                        {
+                            if (bf.textIndent() > 0)
+                                w.writeAttribute(QLatin1String("w:firstLine"),
+                                    QString::number(pxToTwip(bf.textIndent())));
+                            else
+                                w.writeAttribute(QLatin1String("w:hanging"),
+                                    QString::number(pxToTwip(-bf.textIndent())));
                         }
-                        continue;
+                        w.writeEndElement();
                     }
 
-                    writeTextRunXml(w, cf, text, hyperlinkUrlToRelId,
-                                    hyperlinkRelIdToUrl, relationCounter);
-                }
+                    w.writeEndElement();
 
-                w.writeEndElement();
-                block = block.next();
-            }
+                    for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+                    {
+                        QTextFragment fragment = it.fragment();
+                        if (!fragment.isValid())
+                            continue;
+
+                        QTextCharFormat cf = fragment.charFormat();
+                        QString text = fragment.text();
+
+                        if (cf.isImageFormat())
+                        {
+                            QTextImageFormat imgFmt = cf.toImageFormat();
+                            QVariant res =
+                                doc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
+                            if (res.isValid())
+                            {
+                                QImage img = qvariant_cast<QImage>(res);
+                                if (!img.isNull())
+                                {
+                                    ++imageCounter;
+                                    ++relationCounter;
+                                    QString relId = QStringLiteral("rId%1").arg(relationCounter);
+                                    QString fmt = imageFormatFromName(imgFmt.name());
+                                    QString ext = fmt.toLower();
+                                    if (ext == QLatin1String("jpeg"))
+                                        ext = QStringLiteral("jpg");
+                                    QString target = QStringLiteral("media/image%1.%2")
+                                                         .arg(imageCounter)
+                                                         .arg(ext);
+                                    imageRels.append(relId);
+                                    imageTargets.append(target);
+
+                                    QByteArray imgData;
+                                    QBuffer imgBuf(&imgData);
+                                    if (!imgBuf.open(QIODevice::WriteOnly) ||
+                                        !img.save(&imgBuf, fmt.toLatin1().constData()))
+                                    {
+                                        continue;
+                                    }
+                                    imgBuf.close();
+                                    if (imgData.isEmpty())
+                                    {
+                                        continue;
+                                    }
+                                    if (!addZipFile(&zip, QLatin1String("word/") + target, imgData))
+                                    {
+                                        continue;
+                                    }
+
+                                    w.writeStartElement(QLatin1String("w:r"));
+                                    w.writeStartElement(QLatin1String("w:rPr"));
+                                    w.writeEndElement();
+                                    w.writeStartElement(QLatin1String("w:drawing"));
+                                    w.writeNamespace(NS_WP, QLatin1String("wp"));
+                                    w.writeNamespace(NS_A, QLatin1String("a"));
+                                    w.writeStartElement(QLatin1String("wp:inline"));
+                                    w.writeStartElement(QLatin1String("wp:extent"));
+                                    qreal iw = imgFmt.width() > 0 ? imgFmt.width() : img.width();
+                                    qreal ih = imgFmt.height() > 0 ? imgFmt.height() : img.height();
+                                    w.writeAttribute(
+                                        QLatin1String("cx"), QString::number(pxToEmu(iw)));
+                                    w.writeAttribute(
+                                        QLatin1String("cy"), QString::number(pxToEmu(ih)));
+                                    w.writeEndElement();
+                                    w.writeStartElement(QLatin1String("wp:docPr"));
+                                    w.writeAttribute(
+                                        QLatin1String("id"), QString::number(imageCounter));
+                                    w.writeAttribute(QLatin1String("name"),
+                                        QStringLiteral("Image%1").arg(imageCounter));
+                                    w.writeEndElement();
+                                    w.writeStartElement(QLatin1String("a:graphic"));
+                                    w.writeStartElement(QLatin1String("a:graphicData"));
+                                    w.writeAttribute(QLatin1String("uri"),
+                                        QLatin1String("http://schemas.openxmlformats.org/drawingml/"
+                                                      "2006/picture"));
+                                    w.writeStartElement(QLatin1String("pic:pic"));
+                                    w.writeNamespace(
+                                        QLatin1String("http://schemas.openxmlformats.org/drawingml/"
+                                                      "2006/picture"),
+                                        QLatin1String("pic"));
+                                    w.writeStartElement(QLatin1String("pic:blipFill"));
+                                    w.writeStartElement(QLatin1String("a:blip"));
+                                    w.writeAttribute(QLatin1String("r:embed"), relId);
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeStartElement(QLatin1String("pic:spPr"));
+                                    w.writeStartElement(QLatin1String("a:xfrm"));
+                                    w.writeStartElement(QLatin1String("a:off"));
+                                    w.writeAttribute(QLatin1String("x"), QLatin1String("0"));
+                                    w.writeAttribute(QLatin1String("y"), QLatin1String("0"));
+                                    w.writeEndElement();
+                                    w.writeStartElement(QLatin1String("a:ext"));
+                                    w.writeAttribute(
+                                        QLatin1String("cx"), QString::number(pxToEmu(iw)));
+                                    w.writeAttribute(
+                                        QLatin1String("cy"), QString::number(pxToEmu(ih)));
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeStartElement(QLatin1String("a:prstGeom"));
+                                    w.writeAttribute(QLatin1String("prst"), QLatin1String("rect"));
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                    w.writeEndElement();
+                                }
+                            }
+                            continue;
+                        }
+
+                        writeTextRunXml(
+                            w, cf, text, hyperlinkUrlToRelId, hyperlinkRelIdToUrl, relationCounter);
+                    }
+
+                    w.writeEndElement();
+                    block = block.next();
+                }
 
                 w.writeEndElement();
 
                 col += cSpan;
-            } else {
+            }
+            else
+            {
                 w.writeStartElement(QLatin1String("w:tc"));
                 w.writeStartElement(QLatin1String("w:tcPr"));
-                if (cSpan > 1) {
+                if (cSpan > 1)
+                {
                     w.writeStartElement(QLatin1String("w:gridSpan"));
                     w.writeAttribute(QLatin1String("w:val"), QString::number(cSpan));
                     w.writeEndElement();
@@ -361,9 +421,8 @@ static void writeTableXml(QXmlStreamWriter &w, QTextTable *table,
     w.writeEndElement();
 }
 
-QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
-                                      const QMarginsF &margins,
-                                      const QColor &pageBackground)
+QByteArray DocxConverter::saveToDocx(
+    const QTextDocument* doc, const QMarginsF& margins, const QColor& pageBackground)
 {
     QByteArray zipBuffer;
     mz_zip_archive zip;
@@ -382,7 +441,8 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeDefaultNamespace(NS_CT);
         w.writeStartElement(QLatin1String("Default"));
         w.writeAttribute(QLatin1String("Extension"), QLatin1String("rels"));
-        w.writeAttribute(QLatin1String("ContentType"), QLatin1String("application/vnd.openxmlformats-package.relationships+xml"));
+        w.writeAttribute(QLatin1String("ContentType"),
+            QLatin1String("application/vnd.openxmlformats-package.relationships+xml"));
         w.writeEndElement();
         w.writeStartElement(QLatin1String("Default"));
         w.writeAttribute(QLatin1String("Extension"), QLatin1String("xml"));
@@ -406,19 +466,26 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeEndElement();
         w.writeStartElement(QLatin1String("Override"));
         w.writeAttribute(QLatin1String("PartName"), QLatin1String("/word/document.xml"));
-        w.writeAttribute(QLatin1String("ContentType"), QLatin1String("application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"));
+        w.writeAttribute(QLatin1String("ContentType"),
+            QLatin1String("application/"
+                          "vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"));
         w.writeEndElement();
         w.writeStartElement(QLatin1String("Override"));
         w.writeAttribute(QLatin1String("PartName"), QLatin1String("/word/styles.xml"));
-        w.writeAttribute(QLatin1String("ContentType"), QLatin1String("application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"));
+        w.writeAttribute(QLatin1String("ContentType"),
+            QLatin1String(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"));
         w.writeEndElement();
         w.writeStartElement(QLatin1String("Override"));
         w.writeAttribute(QLatin1String("PartName"), QLatin1String("/word/numbering.xml"));
-        w.writeAttribute(QLatin1String("ContentType"), QLatin1String("application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"));
+        w.writeAttribute(QLatin1String("ContentType"),
+            QLatin1String(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"));
         w.writeEndElement();
         w.writeEndElement();
         w.writeEndDocument();
-        if (!addZipFile(&zip, QLatin1String("[Content_Types].xml"), xml.toUtf8())) {
+        if (!addZipFile(&zip, QLatin1String("[Content_Types].xml"), xml.toUtf8()))
+        {
             mz_zip_writer_end(&zip);
             return {};
         }
@@ -433,12 +500,15 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeDefaultNamespace(NS_REL);
         w.writeStartElement(QLatin1String("Relationship"));
         w.writeAttribute(QLatin1String("Id"), QLatin1String("rId1"));
-        w.writeAttribute(QLatin1String("Type"), QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"));
+        w.writeAttribute(QLatin1String("Type"),
+            QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+                          "officeDocument"));
         w.writeAttribute(QLatin1String("Target"), QLatin1String("word/document.xml"));
         w.writeEndElement();
         w.writeEndElement();
         w.writeEndDocument();
-        if (!addZipFile(&zip, QLatin1String("_rels/.rels"), xml.toUtf8())) {
+        if (!addZipFile(&zip, QLatin1String("_rels/.rels"), xml.toUtf8()))
+        {
             mz_zip_writer_end(&zip);
             return {};
         }
@@ -468,23 +538,34 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         // of first appearance, so document.xml and numbering.xml agree.
         QMap<quintptr, int> numIdByList;
 
-        while (block.isValid()) {
-            QTextFrame *blockFrame = doc->frameAt(block.position());
-            QTextTable *table = nullptr;
-            while (blockFrame) {
-                table = qobject_cast<QTextTable *>(blockFrame);
-                if (table) break;
+        while (block.isValid())
+        {
+            QTextFrame* blockFrame = doc->frameAt(block.position());
+            QTextTable* table = nullptr;
+            while (blockFrame)
+            {
+                table = qobject_cast<QTextTable*>(blockFrame);
+                if (table)
+                    break;
                 blockFrame = blockFrame->parentFrame();
             }
 
-            if (table) {
+            if (table)
+            {
                 quintptr tp = reinterpret_cast<quintptr>(table);
-                if (!writtenTables.contains(tp)) {
-                    writeTableXml(w, table, const_cast<QTextDocument*>(doc),
-                                  imageCounter, relationCounter,
-                                  imageRels, imageTargets, zip,
-                                  usedStyles,
-                                  hyperlinkUrlToRelId, hyperlinkRelIdToUrl);
+                if (!writtenTables.contains(tp))
+                {
+                    writeTableXml(w,
+                        table,
+                        const_cast<QTextDocument*>(doc),
+                        imageCounter,
+                        relationCounter,
+                        imageRels,
+                        imageTargets,
+                        zip,
+                        usedStyles,
+                        hyperlinkUrlToRelId,
+                        hyperlinkRelIdToUrl);
                     writtenTables.insert(tp);
                 }
                 int tableEnd = table->lastPosition();
@@ -494,13 +575,14 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
             }
 
             QTextBlockFormat bf = block.blockFormat();
-            QTextList *list = block.textList();
+            QTextList* list = block.textList();
 
             w.writeStartElement(QLatin1String("w:p"));
             w.writeStartElement(QLatin1String("w:pPr"));
 
             QString pStyle = bf.property(QTextFormat::UserProperty).toString();
-            if (!pStyle.isEmpty()) {
+            if (!pStyle.isEmpty())
+            {
                 w.writeStartElement(QLatin1String("w:pStyle"));
                 w.writeAttribute(QLatin1String("w:val"), pStyle);
                 w.writeEndElement();
@@ -508,45 +590,59 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
             }
 
             Qt::Alignment align = bf.alignment();
-            if (align == Qt::AlignCenter) {
+            if (align == Qt::AlignCenter)
+            {
                 w.writeStartElement(QLatin1String("w:jc"));
                 w.writeAttribute(QLatin1String("w:val"), QLatin1String("center"));
                 w.writeEndElement();
-            } else if (align == Qt::AlignRight) {
+            }
+            else if (align == Qt::AlignRight)
+            {
                 w.writeStartElement(QLatin1String("w:jc"));
                 w.writeAttribute(QLatin1String("w:val"), QLatin1String("right"));
                 w.writeEndElement();
-            } else if (align == Qt::AlignJustify) {
+            }
+            else if (align == Qt::AlignJustify)
+            {
                 w.writeStartElement(QLatin1String("w:jc"));
                 w.writeAttribute(QLatin1String("w:val"), QLatin1String("both"));
                 w.writeEndElement();
             }
 
-            if (bf.lineHeight() > 0 && bf.lineHeight() != 100) {
+            if (bf.lineHeight() > 0 && bf.lineHeight() != 100)
+            {
                 w.writeStartElement(QLatin1String("w:spacing"));
-                w.writeAttribute(QLatin1String("w:line"), QString::number(propToDocxLine(bf.lineHeight())));
+                w.writeAttribute(
+                    QLatin1String("w:line"), QString::number(propToDocxLine(bf.lineHeight())));
                 w.writeAttribute(QLatin1String("w:lineRule"), QLatin1String("auto"));
                 w.writeEndElement();
             }
 
-            if (bf.leftMargin() > 0 || bf.textIndent() != 0) {
+            if (bf.leftMargin() > 0 || bf.textIndent() != 0)
+            {
                 w.writeStartElement(QLatin1String("w:ind"));
                 if (bf.leftMargin() > 0)
-                    w.writeAttribute(QLatin1String("w:left"), QString::number(pxToTwip(bf.leftMargin())));
-                if (bf.textIndent() != 0) {
+                    w.writeAttribute(
+                        QLatin1String("w:left"), QString::number(pxToTwip(bf.leftMargin())));
+                if (bf.textIndent() != 0)
+                {
                     if (bf.textIndent() > 0)
-                        w.writeAttribute(QLatin1String("w:firstLine"), QString::number(pxToTwip(bf.textIndent())));
+                        w.writeAttribute(QLatin1String("w:firstLine"),
+                            QString::number(pxToTwip(bf.textIndent())));
                     else
-                        w.writeAttribute(QLatin1String("w:hanging"), QString::number(pxToTwip(-bf.textIndent())));
+                        w.writeAttribute(QLatin1String("w:hanging"),
+                            QString::number(pxToTwip(-bf.textIndent())));
                 }
                 w.writeEndElement();
             }
 
-            if (list) {
+            if (list)
+            {
                 QTextListFormat lf = list->format();
                 const quintptr key = reinterpret_cast<quintptr>(list);
                 int numId = numIdByList.value(key);
-                if (numId == 0) {
+                if (numId == 0)
+                {
                     numId = numIdByList.size() + 1;
                     numIdByList.insert(key, numId);
                 }
@@ -561,39 +657,50 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
 
             w.writeEndElement();
 
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 QTextFragment fragment = it.fragment();
-                if (!fragment.isValid()) continue;
+                if (!fragment.isValid())
+                    continue;
 
                 QTextCharFormat cf = fragment.charFormat();
                 QString text = fragment.text();
 
-                if (cf.isImageFormat()) {
+                if (cf.isImageFormat())
+                {
                     QTextImageFormat imgFmt = cf.toImageFormat();
                     QVariant res = doc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
-                    if (res.isValid()) {
+                    if (res.isValid())
+                    {
                         QImage img = qvariant_cast<QImage>(res);
-                        if (!img.isNull()) {
+                        if (!img.isNull())
+                        {
                             ++imageCounter;
                             ++relationCounter;
                             QString relId = QStringLiteral("rId%1").arg(relationCounter);
                             QString fmt = imageFormatFromName(imgFmt.name());
                             QString ext = fmt.toLower();
-                            if (ext == QLatin1String("jpeg")) ext = QStringLiteral("jpg");
-                            QString target = QStringLiteral("media/image%1.%2").arg(imageCounter).arg(ext);
+                            if (ext == QLatin1String("jpeg"))
+                                ext = QStringLiteral("jpg");
+                            QString target =
+                                QStringLiteral("media/image%1.%2").arg(imageCounter).arg(ext);
                             imageRels.append(relId);
                             imageTargets.append(target);
 
                             QByteArray imgData;
                             QBuffer imgBuf(&imgData);
-                            if (!imgBuf.open(QIODevice::WriteOnly) || !img.save(&imgBuf, fmt.toLatin1().constData())) {
+                            if (!imgBuf.open(QIODevice::WriteOnly) ||
+                                !img.save(&imgBuf, fmt.toLatin1().constData()))
+                            {
                                 continue;
                             }
                             imgBuf.close();
-                            if (imgData.isEmpty()) {
+                            if (imgData.isEmpty())
+                            {
                                 continue;
                             }
-                            if (!addZipFile(&zip, QLatin1String("word/") + target, imgData)) {
+                            if (!addZipFile(&zip, QLatin1String("word/") + target, imgData))
+                            {
                                 continue;
                             }
 
@@ -612,13 +719,19 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
                             w.writeEndElement();
                             w.writeStartElement(QLatin1String("wp:docPr"));
                             w.writeAttribute(QLatin1String("id"), QString::number(imageCounter));
-                            w.writeAttribute(QLatin1String("name"), QStringLiteral("Image%1").arg(imageCounter));
+                            w.writeAttribute(
+                                QLatin1String("name"), QStringLiteral("Image%1").arg(imageCounter));
                             w.writeEndElement();
                             w.writeStartElement(QLatin1String("a:graphic"));
                             w.writeStartElement(QLatin1String("a:graphicData"));
-                            w.writeAttribute(QLatin1String("uri"), QLatin1String("http://schemas.openxmlformats.org/drawingml/2006/picture"));
+                            w.writeAttribute(QLatin1String("uri"),
+                                QLatin1String(
+                                    "http://schemas.openxmlformats.org/drawingml/2006/picture"));
                             w.writeStartElement(QLatin1String("pic:pic"));
-                            w.writeNamespace(QLatin1String("http://schemas.openxmlformats.org/drawingml/2006/picture"), QLatin1String("pic"));
+                            w.writeNamespace(
+                                QLatin1String(
+                                    "http://schemas.openxmlformats.org/drawingml/2006/picture"),
+                                QLatin1String("pic"));
                             w.writeStartElement(QLatin1String("pic:blipFill"));
                             w.writeStartElement(QLatin1String("a:blip"));
                             w.writeAttribute(QLatin1String("r:embed"), relId);
@@ -650,8 +763,8 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
                     continue;
                 }
 
-                writeTextRunXml(w, cf, text, hyperlinkUrlToRelId,
-                                hyperlinkRelIdToUrl, relationCounter);
+                writeTextRunXml(
+                    w, cf, text, hyperlinkUrlToRelId, hyperlinkRelIdToUrl, relationCounter);
             }
 
             w.writeEndElement();
@@ -670,7 +783,8 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeAttribute(QLatin1String("w:bottom"), QString::number(pxToTwip(margins.bottom())));
         w.writeAttribute(QLatin1String("w:left"), QString::number(pxToTwip(margins.left())));
         w.writeEndElement();
-        if (pageBackground.isValid() && pageBackground != QColor(Qt::white)) {
+        if (pageBackground.isValid() && pageBackground != QColor(Qt::white))
+        {
             w.writeStartElement(QLatin1String("w:shd"));
             w.writeAttribute(QLatin1String("w:fill"), pageBackground.name().mid(1));
             w.writeAttribute(QLatin1String("w:val"), QLatin1String("clear"));
@@ -682,7 +796,8 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeEndElement();
         w.writeEndDocument();
 
-        if (!addZipFile(&zip, QLatin1String("word/document.xml"), xml.toUtf8())) {
+        if (!addZipFile(&zip, QLatin1String("word/document.xml"), xml.toUtf8()))
+        {
             mz_zip_writer_end(&zip);
             return {};
         }
@@ -697,48 +812,61 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeDefaultNamespace(NS_REL);
         w.writeStartElement(QLatin1String("Relationship"));
         w.writeAttribute(QLatin1String("Id"), QLatin1String("rId1"));
-        w.writeAttribute(QLatin1String("Type"), QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"));
+        w.writeAttribute(QLatin1String("Type"),
+            QLatin1String(
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"));
         w.writeAttribute(QLatin1String("Target"), QLatin1String("styles.xml"));
         w.writeEndElement();
-        for (int i = 0; i < imageRels.size(); ++i) {
+        for (int i = 0; i < imageRels.size(); ++i)
+        {
             w.writeStartElement(QLatin1String("Relationship"));
             w.writeAttribute(QLatin1String("Id"), imageRels[i]);
-            w.writeAttribute(QLatin1String("Type"), QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"));
+            w.writeAttribute(QLatin1String("Type"),
+                QLatin1String(
+                    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"));
             w.writeAttribute(QLatin1String("Target"), imageTargets[i]);
             w.writeEndElement();
         }
-        for (auto it = hyperlinkRelIdToUrl.constBegin(); it != hyperlinkRelIdToUrl.constEnd(); ++it) {
+        for (auto it = hyperlinkRelIdToUrl.constBegin(); it != hyperlinkRelIdToUrl.constEnd(); ++it)
+        {
             w.writeStartElement(QLatin1String("Relationship"));
             w.writeAttribute(QLatin1String("Id"), it.key());
-            w.writeAttribute(QLatin1String("Type"), QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"));
+            w.writeAttribute(QLatin1String("Type"),
+                QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+                              "hyperlink"));
             w.writeAttribute(QLatin1String("Target"), it.value());
             w.writeAttribute(QLatin1String("TargetMode"), QLatin1String("External"));
             w.writeEndElement();
         }
         w.writeEndElement();
         w.writeEndDocument();
-        if (!addZipFile(&zip, QLatin1String("word/_rels/document.xml.rels"), xml.toUtf8())) {
+        if (!addZipFile(&zip, QLatin1String("word/_rels/document.xml.rels"), xml.toUtf8()))
+        {
             mz_zip_writer_end(&zip);
             return {};
         }
     }
 
     {
-        struct ListEntry {
+        struct ListEntry
+        {
             QTextListFormat::Style style;
             int indent;
         };
         QSet<quintptr> seen;
         QList<QPair<quintptr, ListEntry>> uniqueLists; // document order = numId order
         QTextBlock b = doc->begin();
-        while (b.isValid()) {
-            QTextList *list = b.textList();
-            if (list) {
+        while (b.isValid())
+        {
+            QTextList* list = b.textList();
+            if (list)
+            {
                 quintptr ptr = reinterpret_cast<quintptr>(list);
-                if (!seen.contains(ptr)) {
+                if (!seen.contains(ptr))
+                {
                     seen.insert(ptr);
                     QTextListFormat lf = list->format();
-                    uniqueLists.append({ ptr, { lf.style(), lf.indent() } });
+                    uniqueLists.append({ptr, {lf.style(), lf.indent()}});
                 }
             }
             b = b.next();
@@ -752,8 +880,9 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeNamespace(NS_W, QLatin1String("w"));
 
         int abstractNumId = 0;
-        for (int listIdx = 0; listIdx < uniqueLists.size(); ++listIdx) {
-            const auto &entry = uniqueLists.at(listIdx);
+        for (int listIdx = 0; listIdx < uniqueLists.size(); ++listIdx)
+        {
+            const auto& entry = uniqueLists.at(listIdx);
             int numId = listIdx + 1; // matches the document.xml numId assignment
             ++abstractNumId;
 
@@ -761,7 +890,8 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
             w.writeAttribute(QLatin1String("w:abstractNumId"), QString::number(abstractNumId));
 
             int levels = qMax(1, entry.second.indent);
-            for (int lvl = 0; lvl < levels; ++lvl) {
+            for (int lvl = 0; lvl < levels; ++lvl)
+            {
                 w.writeStartElement(QLatin1String("w:lvl"));
                 w.writeAttribute(QLatin1String("w:ilvl"), QString::number(lvl));
                 w.writeStartElement(QLatin1String("w:start"));
@@ -769,13 +899,26 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
                 w.writeEndElement();
                 w.writeStartElement(QLatin1String("w:numFmt"));
                 QString fmtVal;
-                switch (entry.second.style) {
-                case QTextListFormat::ListDecimal:    fmtVal = QLatin1String("decimal"); break;
-                case QTextListFormat::ListLowerAlpha: fmtVal = QLatin1String("lowerLetter"); break;
-                case QTextListFormat::ListUpperAlpha: fmtVal = QLatin1String("upperLetter"); break;
-                case QTextListFormat::ListLowerRoman: fmtVal = QLatin1String("lowerRoman"); break;
-                case QTextListFormat::ListUpperRoman: fmtVal = QLatin1String("upperRoman"); break;
-                default:                              fmtVal = QLatin1String("bullet"); break;
+                switch (entry.second.style)
+                {
+                case QTextListFormat::ListDecimal:
+                    fmtVal = QLatin1String("decimal");
+                    break;
+                case QTextListFormat::ListLowerAlpha:
+                    fmtVal = QLatin1String("lowerLetter");
+                    break;
+                case QTextListFormat::ListUpperAlpha:
+                    fmtVal = QLatin1String("upperLetter");
+                    break;
+                case QTextListFormat::ListLowerRoman:
+                    fmtVal = QLatin1String("lowerRoman");
+                    break;
+                case QTextListFormat::ListUpperRoman:
+                    fmtVal = QLatin1String("upperRoman");
+                    break;
+                default:
+                    fmtVal = QLatin1String("bullet");
+                    break;
                 }
                 w.writeAttribute(QLatin1String("w:val"), fmtVal);
                 w.writeEndElement();
@@ -802,7 +945,8 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
 
         w.writeEndElement();
         w.writeEndDocument();
-        if (!addZipFile(&zip, QLatin1String("word/numbering.xml"), xml.toUtf8())) {
+        if (!addZipFile(&zip, QLatin1String("word/numbering.xml"), xml.toUtf8()))
+        {
             mz_zip_writer_end(&zip);
             return {};
         }
@@ -823,8 +967,10 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         w.writeAttribute(QLatin1String("w:val"), QLatin1String("Normal"));
         w.writeEndElement();
         w.writeEndElement();
-        for (const QString &sn : usedStyles) {
-            if (sn == QLatin1String("Normal")) continue;
+        for (const QString& sn : usedStyles)
+        {
+            if (sn == QLatin1String("Normal"))
+                continue;
             w.writeStartElement(QLatin1String("w:style"));
             w.writeAttribute(QLatin1String("w:type"), QLatin1String("paragraph"));
             w.writeAttribute(QLatin1String("w:styleId"), sn);
@@ -838,13 +984,15 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument *doc,
         }
         w.writeEndElement();
         w.writeEndDocument();
-        if (!addZipFile(&zip, QLatin1String("word/styles.xml"), xml.toUtf8())) {
+        if (!addZipFile(&zip, QLatin1String("word/styles.xml"), xml.toUtf8()))
+        {
             mz_zip_writer_end(&zip);
             return {};
         }
     }
 
-    if (!mz_zip_writer_finalize_archive(&zip)) {
+    if (!mz_zip_writer_finalize_archive(&zip))
+    {
         mz_zip_writer_end(&zip);
         return {};
     }

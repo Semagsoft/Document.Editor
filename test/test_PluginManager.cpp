@@ -1,19 +1,19 @@
-#include <QTest>
-#include <QSignalSpy>
+#include "plugins/IPlugin.h"
+#include "plugins/PluginContext.h"
+#include "plugins/PluginManager.h"
 #include <QDir>
 #include <QLibrary>
+#include <QSignalSpy>
 #include <QTemporaryDir>
-#include "plugins/PluginManager.h"
-#include "plugins/PluginContext.h"
-#include "plugins/IPlugin.h"
+#include <QTest>
 
 class TestPluginManager : public QObject
 {
     Q_OBJECT
 
 private:
-    PluginManager *m_manager = nullptr;
-    PluginContext *m_context = nullptr;
+    PluginManager* m_manager = nullptr;
+    PluginContext* m_context = nullptr;
 
 private slots:
     void initTestCase()
@@ -73,9 +73,10 @@ private slots:
         Q_UNUSED(errorSpy);
 
         // Verify signals are accessible
-        QVERIFY(connect(m_manager, &PluginManager::pluginLoaded, this, [](const QString &) {}));
-        QVERIFY(connect(m_manager, &PluginManager::pluginUnloaded, this, [](const QString &) {}));
-        QVERIFY(connect(m_manager, &PluginManager::pluginError, this, [](const QString &, const QString &) {}));
+        QVERIFY(connect(m_manager, &PluginManager::pluginLoaded, this, [](const QString&) { }));
+        QVERIFY(connect(m_manager, &PluginManager::pluginUnloaded, this, [](const QString&) { }));
+        QVERIFY(connect(
+            m_manager, &PluginManager::pluginError, this, [](const QString&, const QString&) { }));
     }
 
     void testMultipleLoadCalls()
@@ -93,7 +94,7 @@ private slots:
 
     void testContextIsAccessible()
     {
-        PluginContext *ctx = m_manager->context();
+        PluginContext* ctx = m_manager->context();
         QVERIFY(ctx != nullptr);
         QCOMPARE(ctx, m_context);
     }
@@ -102,7 +103,7 @@ private slots:
     {
         QDir pluginDir(QStringLiteral(PLUGIN_FIXTURE_DIR));
         QVERIFY2(pluginDir.exists(),
-                 qPrintable(QStringLiteral("Plugin dir missing: ") + pluginDir.absolutePath()));
+            qPrintable(QStringLiteral("Plugin dir missing: ") + pluginDir.absolutePath()));
 
         QSignalSpy loadedSpy(m_manager, &PluginManager::pluginLoaded);
         QSignalSpy errorSpy(m_manager, &PluginManager::pluginError);

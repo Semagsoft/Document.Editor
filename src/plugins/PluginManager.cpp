@@ -4,14 +4,11 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
-#include <QLibrary>
 #include <QJsonObject>
+#include <QLibrary>
 #include <QMetaObject>
 
-PluginManager::PluginManager(QObject* parent)
-    : QObject(parent)
-{
-}
+PluginManager::PluginManager(QObject* parent) : QObject(parent) { }
 
 void PluginManager::loadPlugins(const QString& directory)
 {
@@ -20,15 +17,17 @@ void PluginManager::loadPlugins(const QString& directory)
         : directory;
 
     QDir pluginsDir(m_directory);
-    if (!pluginsDir.exists()) {
+    if (!pluginsDir.exists())
+    {
         qDebug() << "Plugin directory does not exist:" << m_directory;
         return;
     }
 
     const QStringList entries = pluginsDir.entryList(QDir::Files | QDir::NoDotAndDotDot);
     qDebug() << "Found" << entries.size() << "plugin files in" << m_directory;
-    
-    for (const QString& entry : entries) {
+
+    for (const QString& entry : entries)
+    {
         QString filePath = pluginsDir.absoluteFilePath(entry);
         if (QLibrary::isLibrary(filePath))
             loadPlugin(filePath);
@@ -40,7 +39,7 @@ void PluginManager::loadPlugins(const QString& directory)
 void PluginManager::loadPlugin(const QString& filePath)
 {
     qDebug() << "Loading plugin from:" << filePath;
-    
+
     auto* loader = new QPluginLoader(filePath);
 
     // Verify the plugin declares the expected interface before executing any
@@ -48,12 +47,14 @@ void PluginManager::loadPlugin(const QString& filePath)
     // so this is the last checkpoint before running third-party code.
     const QJsonObject meta = loader->metaData();
     const QString iid = meta.value(QStringLiteral("IID")).toString();
-    if (iid != QLatin1String(IPlugin_IID)) {
+    if (iid != QLatin1String(IPlugin_IID))
+    {
         QString pluginName = QFileInfo(filePath).baseName();
-        qWarning() << "Plugin refused: IID mismatch or missing for" << pluginName
-                   << "(got" << (iid.isEmpty() ? QStringLiteral("<none>") : iid) << ")";
-        emit pluginError(pluginName, tr("Plugin does not declare the expected interface (%1)")
-                                         .arg(QLatin1String(IPlugin_IID)));
+        qWarning() << "Plugin refused: IID mismatch or missing for" << pluginName << "(got"
+                   << (iid.isEmpty() ? QStringLiteral("<none>") : iid) << ")";
+        emit pluginError(pluginName,
+            tr("Plugin does not declare the expected interface (%1)")
+                .arg(QLatin1String(IPlugin_IID)));
         delete loader;
         return;
     }
@@ -63,18 +64,21 @@ void PluginManager::loadPlugin(const QString& filePath)
     // but crash inside the editor; the metadata JSON never executes.
     const QJsonObject metaDataBlock = meta.value(QStringLiteral("MetaData")).toObject();
     const int apiVersion = metaDataBlock.value(QStringLiteral("apiVersion")).toInt(-1);
-    if (apiVersion != IPlugin::InterfaceVersion) {
+    if (apiVersion != IPlugin::InterfaceVersion)
+    {
         QString pluginName = QFileInfo(filePath).baseName();
-        qWarning() << "Plugin refused: apiVersion mismatch for" << pluginName
-                   << "(expected" << IPlugin::InterfaceVersion << ", got" << apiVersion << ")";
-        emit pluginError(pluginName, tr("Plugin is built for a different API version (expected %1)")
-                                         .arg(IPlugin::InterfaceVersion));
+        qWarning() << "Plugin refused: apiVersion mismatch for" << pluginName << "(expected"
+                   << IPlugin::InterfaceVersion << ", got" << apiVersion << ")";
+        emit pluginError(pluginName,
+            tr("Plugin is built for a different API version (expected %1)")
+                .arg(IPlugin::InterfaceVersion));
         delete loader;
         return;
     }
 
     QObject* instance = loader->instance();
-    if (!instance) {
+    if (!instance)
+    {
         QString pluginName = QFileInfo(filePath).baseName();
         qWarning() << "Failed to load plugin" << pluginName << ":" << loader->errorString();
         emit pluginError(pluginName, loader->errorString());
@@ -84,7 +88,8 @@ void PluginManager::loadPlugin(const QString& filePath)
     }
 
     IPlugin* plugin = qobject_cast<IPlugin*>(instance);
-    if (!plugin) {
+    if (!plugin)
+    {
         QString pluginName = QFileInfo(filePath).baseName();
         qWarning() << "Loaded object is not a valid plugin:" << pluginName;
         emit pluginError(pluginName, tr("Not a valid plugin"));
@@ -96,17 +101,20 @@ void PluginManager::loadPlugin(const QString& filePath)
     // Second line of defense: a plugin that was gated in above but reports
     // a different interface version is refused as well (covers builds that
     // set apiVersion correctly but were compiled against a different header).
-    if (plugin->interfaceVersion() != IPlugin::InterfaceVersion) {
+    if (plugin->interfaceVersion() != IPlugin::InterfaceVersion)
+    {
         QString pluginName = QFileInfo(filePath).baseName();
         qWarning() << "Plugin refused: interfaceVersion mismatch for" << pluginName;
-        emit pluginError(pluginName, tr("Plugin is built for a different API version (expected %1)")
-                                         .arg(IPlugin::InterfaceVersion));
+        emit pluginError(pluginName,
+            tr("Plugin is built for a different API version (expected %1)")
+                .arg(IPlugin::InterfaceVersion));
         loader->unload();
         delete loader;
         return;
     }
 
-    if (hasPlugin(plugin->name())) {
+    if (hasPlugin(plugin->name()))
+    {
         // Refuse duplicates — a second plugin with the same name would
         // double-register menus/shortcuts.
         qWarning() << "Plugin refused (duplicate name):" << plugin->name();
@@ -119,7 +127,8 @@ void PluginManager::loadPlugin(const QString& filePath)
     qDebug() << "Plugin metadata - Name:" << plugin->name() << "Version:" << plugin->version()
              << "Description:" << plugin->description();
 
-    if (!plugin->initialize(m_context)) {
+    if (!plugin->initialize(m_context))
+    {
         qWarning() << "Plugin initialization failed:" << plugin->name();
         emit pluginError(plugin->name(), tr("Plugin failed to initialize"));
         loader->unload();
@@ -157,11 +166,13 @@ void PluginManager::unloadPlugins()
     // dependencies.
     if (m_plugins.isEmpty())
         return;
-    for (auto it = m_plugins.end() - 1; it >= m_plugins.begin(); --it) {
+    for (auto it = m_plugins.end() - 1; it >= m_plugins.begin(); --it)
+    {
         if (it->instance)
             it->instance->shutdown();
         emit pluginUnloaded(it->name);
-        if (it->loader) {
+        if (it->loader)
+        {
             if (!it->loader->unload())
                 qWarning() << "Plugin could not be unloaded:" << it->name
                            << it->loader->errorString();
@@ -183,7 +194,8 @@ int PluginManager::pluginCount() const
 
 bool PluginManager::hasPlugin(const QString& name) const
 {
-    for (const auto& p : m_plugins) {
+    for (const auto& p : m_plugins)
+    {
         if (p.name == name)
             return true;
     }
@@ -201,7 +213,8 @@ QStringList PluginManager::pluginNames() const
 QStringList PluginManager::loadedPluginNames() const
 {
     QStringList names;
-    for (const auto& p : m_plugins) {
+    for (const auto& p : m_plugins)
+    {
         if (p.loaded)
             names.append(p.name);
     }

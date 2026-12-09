@@ -1,26 +1,26 @@
 #include "DocumentTab.h"
 #include "DocumentEditor.h"
-#include "widgets/RulerWidget.h"
 #include "services/InsertService.h"
+#include "widgets/RulerWidget.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QColorDialog>
-#include <QTextCursor>
 #include <QDate>
 #include <QFileInfo>
 #include <QFontDialog>
 #include <QInputDialog>
 #include <QMenu>
-#include <QUuid>
 #include <QScrollArea>
+#include <QTextCursor>
 #include <QTime>
+#include <QUuid>
 #include <QVBoxLayout>
 
 DocumentTab::DocumentTab(const QString& title, QWidget* parent)
-    : QWidget(parent)
-    , m_tabTitle(title.isEmpty() ? tr("Untitled") : title)
-    , m_recoveryId(QUuid::createUuid().toString(QUuid::WithoutBraces))
+    : QWidget(parent),
+      m_tabTitle(title.isEmpty() ? tr("Untitled") : title),
+      m_recoveryId(QUuid::createUuid().toString(QUuid::WithoutBraces))
 {
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -46,9 +46,7 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     createContextMenu();
     updateTitle();
 
-    connect(m_editor, &DocumentEditor::modifiedChanged, this, [this]() {
-        updateTitle();
-    });
+    connect(m_editor, &DocumentEditor::modifiedChanged, this, [this]() { updateTitle(); });
 
     connect(m_editor, &DocumentEditor::cursorPositionUpdated, this, [this]() {
         updateTitle();
@@ -113,88 +111,108 @@ void DocumentTab::createContextMenu()
 
     // Insert submenu (shows dialogs directly to avoid MainWindow coupling)
     QMenu* insertMenu = m_contextMenu->addMenu(tr("Insert"));
-    connect(insertMenu->addAction(tr("Table...")), &QAction::triggered,
-        this, [this]() { InsertService::insertTableInteractive(this, m_editor); });
+    connect(insertMenu->addAction(tr("Table...")), &QAction::triggered, this, [this]() {
+        InsertService::insertTableInteractive(this, m_editor);
+    });
     insertMenu->addSeparator();
-    connect(insertMenu->addAction(tr("Image...")), &QAction::triggered,
-        this, [this]() { InsertService::insertImageInteractive(this, m_editor); });
-    connect(insertMenu->addAction(tr("Shape...")), &QAction::triggered,
-        this, [this]() { InsertService::insertShapeInteractive(this, m_editor); });
-    connect(insertMenu->addAction(tr("Chart...")), &QAction::triggered,
-        this, [this]() { InsertService::insertChartInteractive(this, m_editor); });
+    connect(insertMenu->addAction(tr("Image...")), &QAction::triggered, this, [this]() {
+        InsertService::insertImageInteractive(this, m_editor);
+    });
+    connect(insertMenu->addAction(tr("Shape...")), &QAction::triggered, this, [this]() {
+        InsertService::insertShapeInteractive(this, m_editor);
+    });
+    connect(insertMenu->addAction(tr("Chart...")), &QAction::triggered, this, [this]() {
+        InsertService::insertChartInteractive(this, m_editor);
+    });
     insertMenu->addSeparator();
-    connect(insertMenu->addAction(tr("Link...")), &QAction::triggered,
-        this, [this]() { InsertService::insertLinkInteractive(this, m_editor); });
-    connect(insertMenu->addAction(tr("Symbol...")), &QAction::triggered,
-        this, [this]() { InsertService::insertSymbolInteractive(this, m_editor); });
-    connect(insertMenu->addAction(tr("Horizontal Line...")), &QAction::triggered,
-        this, [this]() { InsertService::insertHorizontalLineInteractive(m_editor); });
-    connect(insertMenu->addAction(tr("Date...")), &QAction::triggered,
-        this, [this]() { InsertService::insertDateInteractive(this, m_editor); });
-    connect(insertMenu->addAction(tr("Time...")), &QAction::triggered,
-        this, [this]() { InsertService::insertTimeInteractive(this, m_editor); });
-    connect(insertMenu->addAction(tr("Video...")), &QAction::triggered,
-        this, [this]() { InsertService::insertVideoInteractive(this, m_editor); });
+    connect(insertMenu->addAction(tr("Link...")), &QAction::triggered, this, [this]() {
+        InsertService::insertLinkInteractive(this, m_editor);
+    });
+    connect(insertMenu->addAction(tr("Symbol...")), &QAction::triggered, this, [this]() {
+        InsertService::insertSymbolInteractive(this, m_editor);
+    });
+    connect(insertMenu->addAction(tr("Horizontal Line...")), &QAction::triggered, this, [this]() {
+        InsertService::insertHorizontalLineInteractive(m_editor);
+    });
+    connect(insertMenu->addAction(tr("Date...")), &QAction::triggered, this, [this]() {
+        InsertService::insertDateInteractive(this, m_editor);
+    });
+    connect(insertMenu->addAction(tr("Time...")), &QAction::triggered, this, [this]() {
+        InsertService::insertTimeInteractive(this, m_editor);
+    });
+    connect(insertMenu->addAction(tr("Video...")), &QAction::triggered, this, [this]() {
+        InsertService::insertVideoInteractive(this, m_editor);
+    });
     insertMenu->addSeparator();
-    connect(insertMenu->addAction(tr("Header...")), &QAction::triggered,
-        this, [this]() { InsertService::insertHeader(m_editor); });
-    connect(insertMenu->addAction(tr("Footer...")), &QAction::triggered,
-        this, [this]() { InsertService::insertFooter(m_editor); });
+    connect(insertMenu->addAction(tr("Header...")), &QAction::triggered, this, [this]() {
+        InsertService::insertHeader(m_editor);
+    });
+    connect(insertMenu->addAction(tr("Footer...")), &QAction::triggered, this, [this]() {
+        InsertService::insertFooter(m_editor);
+    });
 
     // Format submenu
     QMenu* formatMenu = m_contextMenu->addMenu(tr("Format"));
-    connect(formatMenu->addAction(tr("Clear Formatting")), &QAction::triggered,
-        m_editor, &DocumentEditor::clearFormatting);
+    connect(formatMenu->addAction(tr("Clear Formatting")),
+        &QAction::triggered,
+        m_editor,
+        &DocumentEditor::clearFormatting);
 
     QMenu* fontMenu = formatMenu->addMenu(tr("Font"));
-    connect(fontMenu->addAction(tr("Font Face...")), &QAction::triggered,
-        this, [this]() {
-            bool ok;
-            QFont font = QFontDialog::getFont(&ok, m_editor->currentFont(), this);
-            if (ok) {
-                QTextCharFormat fmt;
-                fmt.setFont(font);
-                QTextCursor cursor = m_editor->textCursor();
-                cursor.mergeCharFormat(fmt);
-                m_editor->setTextCursor(cursor);
-            }
-        });
-    connect(fontMenu->addAction(tr("Font Size...")), &QAction::triggered,
-        this, [this]() {
-            bool ok;
-            int size = QInputDialog::getInt(this, tr("Font Size"), tr("Size:"),
-                qRound(m_editor->currentFont().pointSizeF()), 1, 999, 1, &ok);
-            if (ok) {
-                QTextCharFormat fmt;
-                fmt.setFontPointSize(size);
-                QTextCursor cursor = m_editor->textCursor();
-                cursor.mergeCharFormat(fmt);
-                m_editor->setTextCursor(cursor);
-            }
-        });
-    connect(fontMenu->addAction(tr("Font Color...")), &QAction::triggered,
-        this, [this]() {
-            QColor color = QColorDialog::getColor(m_editor->textColor(), this, tr("Font Color"));
-            if (color.isValid()) {
-                QTextCharFormat fmt;
-                fmt.setForeground(color);
-                QTextCursor cursor = m_editor->textCursor();
-                cursor.mergeCharFormat(fmt);
-                m_editor->setTextCursor(cursor);
-            }
-        });
-    connect(fontMenu->addAction(tr("Highlight Color...")), &QAction::triggered,
-        this, [this]() {
-            QColor color = QColorDialog::getColor(m_editor->textBackgroundColor(),
-                this, tr("Highlight Color"));
-            if (color.isValid()) {
-                QTextCharFormat fmt;
-                fmt.setBackground(color);
-                QTextCursor cursor = m_editor->textCursor();
-                cursor.mergeCharFormat(fmt);
-                m_editor->setTextCursor(cursor);
-            }
-        });
+    connect(fontMenu->addAction(tr("Font Face...")), &QAction::triggered, this, [this]() {
+        bool ok;
+        QFont font = QFontDialog::getFont(&ok, m_editor->currentFont(), this);
+        if (ok)
+        {
+            QTextCharFormat fmt;
+            fmt.setFont(font);
+            QTextCursor cursor = m_editor->textCursor();
+            cursor.mergeCharFormat(fmt);
+            m_editor->setTextCursor(cursor);
+        }
+    });
+    connect(fontMenu->addAction(tr("Font Size...")), &QAction::triggered, this, [this]() {
+        bool ok;
+        int size = QInputDialog::getInt(this,
+            tr("Font Size"),
+            tr("Size:"),
+            qRound(m_editor->currentFont().pointSizeF()),
+            1,
+            999,
+            1,
+            &ok);
+        if (ok)
+        {
+            QTextCharFormat fmt;
+            fmt.setFontPointSize(size);
+            QTextCursor cursor = m_editor->textCursor();
+            cursor.mergeCharFormat(fmt);
+            m_editor->setTextCursor(cursor);
+        }
+    });
+    connect(fontMenu->addAction(tr("Font Color...")), &QAction::triggered, this, [this]() {
+        QColor color = QColorDialog::getColor(m_editor->textColor(), this, tr("Font Color"));
+        if (color.isValid())
+        {
+            QTextCharFormat fmt;
+            fmt.setForeground(color);
+            QTextCursor cursor = m_editor->textCursor();
+            cursor.mergeCharFormat(fmt);
+            m_editor->setTextCursor(cursor);
+        }
+    });
+    connect(fontMenu->addAction(tr("Highlight Color...")), &QAction::triggered, this, [this]() {
+        QColor color =
+            QColorDialog::getColor(m_editor->textBackgroundColor(), this, tr("Highlight Color"));
+        if (color.isValid())
+        {
+            QTextCharFormat fmt;
+            fmt.setBackground(color);
+            QTextCursor cursor = m_editor->textCursor();
+            cursor.mergeCharFormat(fmt);
+            m_editor->setTextCursor(cursor);
+        }
+    });
 
     QMenu* styleMenu = formatMenu->addMenu(tr("Style"));
     QAction* boldAction = styleMenu->addAction(tr("Bold"));
@@ -255,22 +273,20 @@ void DocumentTab::createContextMenu()
 
     QAction* selectAllAction = m_contextMenu->addAction(tr("Select All"));
     m_contextMenu->addSeparator();
-    connect(m_contextMenu->addAction(tr("Find...")), &QAction::triggered,
-        this, [this]() {
-            bool ok;
-            QString text = QInputDialog::getText(this, tr("Find"),
-                tr("Find:"), QLineEdit::Normal, QString(), &ok);
-            if (ok && !text.isEmpty())
-                m_editor->find(text);
-        });
-    connect(m_contextMenu->addAction(tr("Go To...")), &QAction::triggered,
-        this, [this]() {
-            bool ok;
-            int line = QInputDialog::getInt(this, tr("Go To Line"),
-                tr("Line number:"), 1, 1, m_editor->lineCount(), 1, &ok);
-            if (ok)
-                m_editor->goToLine(line);
-        });
+    connect(m_contextMenu->addAction(tr("Find...")), &QAction::triggered, this, [this]() {
+        bool ok;
+        QString text =
+            QInputDialog::getText(this, tr("Find"), tr("Find:"), QLineEdit::Normal, QString(), &ok);
+        if (ok && !text.isEmpty())
+            m_editor->find(text);
+    });
+    connect(m_contextMenu->addAction(tr("Go To...")), &QAction::triggered, this, [this]() {
+        bool ok;
+        int line = QInputDialog::getInt(
+            this, tr("Go To Line"), tr("Line number:"), 1, 1, m_editor->lineCount(), 1, &ok);
+        if (ok)
+            m_editor->goToLine(line);
+    });
 
     // Connect format actions
     connect(boldAction, &QAction::triggered, m_editor, &DocumentEditor::toggleBold);
@@ -299,12 +315,14 @@ void DocumentTab::createContextMenu()
         const auto blockFmt = m_editor->textCursor().blockFormat();
         const qreal lh = blockFmt.lineHeight();
         // Qt reports an unset line height as 0, not 100 (single spacing).
-        const double current = (lh > 0 && blockFmt.lineHeightType() == QTextBlockFormat::ProportionalHeight)
-            ? lh / 100.0 : 1.0;
+        const double current =
+            (lh > 0 && blockFmt.lineHeightType() == QTextBlockFormat::ProportionalHeight)
+            ? lh / 100.0
+            : 1.0;
         QInputDialog dlg;
         bool ok;
-        double spacing = QInputDialog::getDouble(this, tr("Line Spacing"),
-            tr("Spacing (0.5 - 10.0):"), current, 0.5, 10.0, 1, &ok);
+        double spacing = QInputDialog::getDouble(
+            this, tr("Line Spacing"), tr("Spacing (0.5 - 10.0):"), current, 0.5, 10.0, 1, &ok);
         if (ok)
             m_editor->setLineSpacing(spacing);
     });
@@ -316,11 +334,11 @@ void DocumentTab::createContextMenu()
     });
     connect(pageSizeAction, &QAction::triggered, this, [this]() {
         bool ok;
-        QString result = QInputDialog::getText(this, tr("Page Size"),
-            tr("Width x Height (points):"), QLineEdit::Normal,
-            QStringLiteral("%1 x %2")
-                .arg(m_editor->pageWidth())
-                .arg(m_editor->pageHeight()),
+        QString result = QInputDialog::getText(this,
+            tr("Page Size"),
+            tr("Width x Height (points):"),
+            QLineEdit::Normal,
+            QStringLiteral("%1 x %2").arg(m_editor->pageWidth()).arg(m_editor->pageHeight()),
             &ok);
         if (!ok)
             return;
@@ -337,10 +355,15 @@ void DocumentTab::createContextMenu()
         QMarginsF m = m_editor->pageMargins();
         QInputDialog dlg;
         bool ok;
-        QString text = QInputDialog::getText(this, tr("Page Margins"),
-            tr("Left, Top, Right, Bottom (points):"), QLineEdit::Normal,
+        QString text = QInputDialog::getText(this,
+            tr("Page Margins"),
+            tr("Left, Top, Right, Bottom (points):"),
+            QLineEdit::Normal,
             QStringLiteral("%1, %2, %3, %4")
-                .arg(m.left()).arg(m.top()).arg(m.right()).arg(m.bottom()),
+                .arg(m.left())
+                .arg(m.top())
+                .arg(m.right())
+                .arg(m.bottom()),
             &ok);
         if (!ok)
             return;
@@ -348,7 +371,8 @@ void DocumentTab::createContextMenu()
         if (parts.size() != 4)
             return;
         QVector<qreal> vals;
-        for (const QString &p : parts) {
+        for (const QString& p : parts)
+        {
             bool vOk = false;
             qreal v = p.trimmed().toDouble(&vOk);
             if (!vOk || v < 0)
@@ -360,13 +384,14 @@ void DocumentTab::createContextMenu()
     connect(pageOrientationAction, &QAction::triggered, this, [this]() {
         bool ok;
         int cur = m_editor->pageWidth() >= m_editor->pageHeight() ? 1 : 0;
-        int idx = QInputDialog::getInt(this, tr("Orientation"),
-            tr("0 = Portrait, 1 = Landscape"), cur, 0, 1, 1, &ok);
+        int idx = QInputDialog::getInt(
+            this, tr("Orientation"), tr("0 = Portrait, 1 = Landscape"), cur, 0, 1, 1, &ok);
         if (!ok)
             return;
         qreal w = m_editor->pageWidth();
         qreal h = m_editor->pageHeight();
-        if ((idx == 1 && w < h) || (idx == 0 && w > h)) {
+        if ((idx == 1 && w < h) || (idx == 0 && w > h))
+        {
             m_editor->setPageWidth(h);
             m_editor->setPageHeight(w);
         }

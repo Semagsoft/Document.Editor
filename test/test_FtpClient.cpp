@@ -1,10 +1,10 @@
-#include <QTest>
-#include <QTcpServer>
-#include <QTcpSocket>
+#include "converters/FtpClient.h"
 #include <QHostAddress>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
-#include "converters/FtpClient.h"
+#include <QTest>
 
 // Minimal passive-mode FTP server sufficient to drive FtpClient through real
 // upload and download transfers. Runs inside the test's event loop.
@@ -16,8 +16,8 @@ public:
     QTcpServer controlServer;
     QTcpServer dataServer;
 
-    QTcpSocket *control = nullptr;
-    QTcpSocket *data = nullptr;
+    QTcpSocket* control = nullptr;
+    QTcpSocket* data = nullptr;
 
     QByteArray retrPayload = QByteArrayLiteral("hello ftp payload");
     QByteArray uploaded;
@@ -25,17 +25,14 @@ public:
     bool retrPending = false;
     int completedTransfers = 0;
 
-    bool listen()
-    {
-        return controlServer.listen(QHostAddress::LocalHost, 0);
-    }
+    bool listen() { return controlServer.listen(QHostAddress::LocalHost, 0); }
 
     quint16 port() const { return controlServer.serverPort(); }
 
     void start()
     {
         connect(&controlServer, &QTcpServer::newConnection, this, [this]() {
-            QTcpSocket *s = controlServer.nextPendingConnection();
+            QTcpSocket* s = controlServer.nextPendingConnection();
             s->setParent(this);
             connect(s, &QTcpSocket::readyRead, this, &FakeFtpServer::onControlReady);
             connect(s, &QTcpSocket::disconnected, this, [this, s]() {
@@ -47,7 +44,7 @@ public:
         });
 
         connect(&dataServer, &QTcpServer::newConnection, this, [this]() {
-            QTcpSocket *s = dataServer.nextPendingConnection();
+            QTcpSocket* s = dataServer.nextPendingConnection();
             s->setParent(this);
             data = s;
             // Accumulate any uploaded payload and complete the transfer when the
@@ -69,7 +66,7 @@ public:
         });
     }
 
-    void sendReply(const QString &reply)
+    void sendReply(const QString& reply)
     {
         if (control)
             control->write((reply + QStringLiteral("\r\n")).toUtf8());
@@ -89,37 +86,54 @@ private:
 
     void onControlReady()
     {
-        while (control && control->canReadLine()) {
+        while (control && control->canReadLine())
+        {
             const QByteArray line = control->readLine().trimmed().toUpper();
             handle(line);
         }
     }
 
-    void handle(const QByteArray &line)
+    void handle(const QByteArray& line)
     {
-        if (line == QByteArrayLiteral("USER ANONYMOUS")) {
+        if (line == QByteArrayLiteral("USER ANONYMOUS"))
+        {
             sendReply(QStringLiteral("331 need password"));
-        } else if (line.startsWith(QByteArrayLiteral("PASS"))) {
+        }
+        else if (line.startsWith(QByteArrayLiteral("PASS")))
+        {
             sendReply(QStringLiteral("230 logged in"));
-        } else if (line == QByteArrayLiteral("PASV")) {
+        }
+        else if (line == QByteArrayLiteral("PASV"))
+        {
             dataServer.close();
             dataServer.listen(QHostAddress::LocalHost, 0);
             const quint16 p = dataServer.serverPort();
             sendReply(QStringLiteral("227 Entering Passive Mode (127,0,0,1,%1,%2)")
-                          .arg(p / 256).arg(p % 256));
-        } else if (line.startsWith(QByteArrayLiteral("TYPE"))) {
+                    .arg(p / 256)
+                    .arg(p % 256));
+        }
+        else if (line.startsWith(QByteArrayLiteral("TYPE")))
+        {
             sendReply(QStringLiteral("200 type set"));
-        } else if (line.startsWith(QByteArrayLiteral("RETR"))) {
+        }
+        else if (line.startsWith(QByteArrayLiteral("RETR")))
+        {
             mode = QStringLiteral("retr");
             retrPending = true;
             sendReply(QStringLiteral("150 opening data"));
             tryRetr();
-        } else if (line.startsWith(QByteArrayLiteral("STOR"))) {
+        }
+        else if (line.startsWith(QByteArrayLiteral("STOR")))
+        {
             mode = QStringLiteral("stor");
             sendReply(QStringLiteral("150 opening data"));
-        } else if (line == QByteArrayLiteral("QUIT")) {
+        }
+        else if (line == QByteArrayLiteral("QUIT"))
+        {
             sendReply(QStringLiteral("221 goodbye"));
-        } else {
+        }
+        else
+        {
             sendReply(QStringLiteral("200 ok"));
         }
     }
@@ -143,10 +157,9 @@ private slots:
         m_server.dataServer.close();
     }
 
-    QString remoteUrl(const QString &file) const
+    QString remoteUrl(const QString& file) const
     {
-        return QStringLiteral("ftp://127.0.0.1:%1/%2")
-            .arg(m_server.port()).arg(file);
+        return QStringLiteral("ftp://127.0.0.1:%1/%2").arg(m_server.port()).arg(file);
     }
 
     void testInitialState()
@@ -167,7 +180,7 @@ private slots:
         FtpClient client;
         QSignalSpy failSpy(&client, &FtpClient::transferFailed);
         client.download(QStringLiteral("ftp://127.0.0.1/path%0D%0ADELE"),
-                        QStringLiteral("/tmp/ftp_crlf_test_out.bin"));
+            QStringLiteral("/tmp/ftp_crlf_test_out.bin"));
         QCOMPARE(failSpy.count(), 1);
         QVERIFY(!client.isBusy());
     }
@@ -177,7 +190,7 @@ private slots:
         FtpClient client;
         QSignalSpy failSpy(&client, &FtpClient::transferFailed);
         client.upload(QStringLiteral("/tmp/ftp_port_test_in.bin"),
-                      QStringLiteral("ftp://127.0.0.1:99999/remote.bin"));
+            QStringLiteral("ftp://127.0.0.1:99999/remote.bin"));
         QCOMPARE(failSpy.count(), 1);
         QVERIFY(!client.isBusy());
     }
@@ -185,7 +198,8 @@ private slots:
     void testDoubleUploadGetsIgnored()
     {
         FtpClient client;
-        client.upload(QStringLiteral("/tmp/does_not_exist.txt"), remoteUrl(QStringLiteral("x.txt")));
+        client.upload(
+            QStringLiteral("/tmp/does_not_exist.txt"), remoteUrl(QStringLiteral("x.txt")));
         QVERIFY(client.isBusy());
         client.upload(QStringLiteral("/tmp/test2.txt"), remoteUrl(QStringLiteral("x2.txt")));
         client.cancel();
@@ -195,10 +209,10 @@ private slots:
     void testSignalsExist()
     {
         FtpClient client;
-        QVERIFY(connect(&client, &FtpClient::uploadCompleted, this, []() {}));
-        QVERIFY(connect(&client, &FtpClient::downloadCompleted, this, []() {}));
-        QVERIFY(connect(&client, &FtpClient::transferFailed, this, [](const QString &) {}));
-        QVERIFY(connect(&client, &FtpClient::transferProgress, this, [](qint64, qint64) {}));
+        QVERIFY(connect(&client, &FtpClient::uploadCompleted, this, []() { }));
+        QVERIFY(connect(&client, &FtpClient::downloadCompleted, this, []() { }));
+        QVERIFY(connect(&client, &FtpClient::transferFailed, this, [](const QString&) { }));
+        QVERIFY(connect(&client, &FtpClient::transferProgress, this, [](qint64, qint64) { }));
     }
 
     void testDownloadAndReuse()
@@ -210,8 +224,8 @@ private slots:
         QSignalSpy doneSpy(&client, &FtpClient::downloadCompleted);
 
         // First transfer.
-        client.download(remoteUrl(QStringLiteral("a.bin")),
-                        dir.filePath(QStringLiteral("out1.bin")));
+        client.download(
+            remoteUrl(QStringLiteral("a.bin")), dir.filePath(QStringLiteral("out1.bin")));
         QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, 5000);
         QCOMPARE(doneSpy.count(), 1);
         // The data socket must have fully written the payload before the
@@ -223,8 +237,8 @@ private slots:
 
         // Second transfer on the same instance must not hang (regression test
         // for the old m_data->disconnect() that tore down the data wiring).
-        client.download(remoteUrl(QStringLiteral("b.bin")),
-                        dir.filePath(QStringLiteral("out2.bin")));
+        client.download(
+            remoteUrl(QStringLiteral("b.bin")), dir.filePath(QStringLiteral("out2.bin")));
         QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 2, 5000);
         QFile f2(dir.filePath(QStringLiteral("out2.bin")));
         QVERIFY(f2.open(QIODevice::ReadOnly));

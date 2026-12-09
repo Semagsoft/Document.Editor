@@ -10,9 +10,7 @@
 #include "services/DocumentService.h"
 #include "services/InsertService.h"
 
-#include <QMdiArea>
 #include <QClipboard>
-#include <QPointer>
 #include <QCloseEvent>
 #include <QColorDialog>
 #include <QComboBox>
@@ -24,8 +22,10 @@
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMdiArea>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPointer>
 #include <QSlider>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -41,16 +41,16 @@
 #include "dialogs/ReplaceDialog.h"
 #include "dialogs/SpellCheckDialog.h"
 
+#include "converters/XamlConverter.h"
 #include "plugins/PluginContext.h"
 #include "plugins/PluginManager.h"
 #include "utils/NetworkUtils.h"
 #include "utils/SpellChecker.h"
 #include "utils/TextUtils.h"
-#include "converters/XamlConverter.h"
 #include <QTextToSpeech>
 
-static QTextDocument::FindFlags buildFindFlags(bool matchCase, bool wholeWord = false,
-                                               bool backward = false)
+static QTextDocument::FindFlags buildFindFlags(
+    bool matchCase, bool wholeWord = false, bool backward = false)
 {
     QTextDocument::FindFlags flags;
     if (matchCase)
@@ -62,10 +62,9 @@ static QTextDocument::FindFlags buildFindFlags(bool matchCase, bool wholeWord = 
     return flags;
 }
 
-MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent)
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 {
-    auto *app = qobject_cast<Application*>(QApplication::instance());
+    auto* app = qobject_cast<Application*>(QApplication::instance());
     m_settings = app ? app->settings() : new Settings(this);
 
     m_themeManager = new ThemeManager(this);
@@ -86,7 +85,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     m_docService = new DocumentService(m_docManager, this);
 
-    connect(m_docService, &DocumentService::documentOpened, this, [this](const QString &path) {
+    connect(m_docService, &DocumentService::documentOpened, this, [this](const QString& path) {
         if (!path.isEmpty())
             m_settings->addRecentFile(path);
         connectEditorActionSignals(currentEditor());
@@ -94,9 +93,10 @@ MainWindow::MainWindow(QWidget* parent)
         applyEditorSettings(currentEditor());
         applyRulerToTabs();
     });
-    connect(m_docService, &DocumentService::statusMessage, this, [this](const QString &msg, int timeout) {
-        statusBar()->showMessage(msg, timeout);
-    });
+    connect(m_docService,
+        &DocumentService::statusMessage,
+        this,
+        [this](const QString& msg, int timeout) { statusBar()->showMessage(msg, timeout); });
 
     m_actionManager->showRulerAction()->setChecked(m_settings->showRuler());
 
@@ -104,24 +104,31 @@ MainWindow::MainWindow(QWidget* parent)
     loadSettings();
 
     // Startup dialog
-    if (m_settings->showStartupDialog()) {
+    if (m_settings->showStartupDialog())
+    {
         QStringList recent = m_settings->recentFiles();
-        if (!recent.isEmpty()) {
+        if (!recent.isEmpty())
+        {
             statusBar()->showMessage(
                 tr("Welcome back! Recent files are available under File > Recent Files"), 5000);
         }
     }
 
     // Check for updates on startup
-    if (m_settings->checkForUpdatesOnStartup()) {
+    if (m_settings->checkForUpdatesOnStartup())
+    {
         auto* netUtils = new NetworkUtils(this);
         QPointer<NetworkUtils> safeNet(netUtils);
-        connect(netUtils, &NetworkUtils::updateAvailable, this, [this, safeNet](const QString& version, const QString& /*url*/) {
-            if (safeNet)
-                safeNet->deleteLater();
-            statusBar()->showMessage(
-                tr("Version %1 is available. Go to Help > Check for Updates.").arg(version), 8000);
-        });
+        connect(netUtils,
+            &NetworkUtils::updateAvailable,
+            this,
+            [this, safeNet](const QString& version, const QString& /*url*/) {
+                if (safeNet)
+                    safeNet->deleteLater();
+                statusBar()->showMessage(
+                    tr("Version %1 is available. Go to Help > Check for Updates.").arg(version),
+                    8000);
+            });
         connect(netUtils, &NetworkUtils::upToDate, netUtils, &QObject::deleteLater);
         connect(netUtils, &NetworkUtils::updateCheckError, netUtils, &QObject::deleteLater);
         netUtils->checkForUpdates(QApplication::applicationVersion());
@@ -151,9 +158,9 @@ MainWindow::MainWindow(QWidget* parent)
     m_zoomDebounceTimer->setInterval(50);
     connect(m_zoomDebounceTimer, &QTimer::timeout, this, [this]() {
         int pct = qRound(m_zoomPendingLevel * 100.0);
-        if (auto *e = m_zoomPendingEditor.data())
+        if (auto* e = m_zoomPendingEditor.data())
             e->setZoomLevel(m_zoomPendingLevel);
-        auto *slider = m_actionManager->zoomSlider();
+        auto* slider = m_actionManager->zoomSlider();
         slider->blockSignals(true);
         slider->setValue(pct);
         slider->blockSignals(false);
@@ -174,10 +181,14 @@ MainWindow::MainWindow(QWidget* parent)
 
     // Startup behavior: create/open per settings (unless files were passed on the CLI)
     const bool hasStartupFiles = app && !app->startupFiles().isEmpty();
-    if (!hasStartupFiles) {
-        if (m_settings->startupMode() == 0) {
+    if (!hasStartupFiles)
+    {
+        if (m_settings->startupMode() == 0)
+        {
             QTimer::singleShot(0, this, [this]() { m_docService->newDocument(); });
-        } else if (m_settings->startupMode() == 1) {
+        }
+        else if (m_settings->startupMode() == 1)
+        {
             QTimer::singleShot(0, this, [this]() { m_docService->openDocument(); });
         }
     }
@@ -220,11 +231,11 @@ void MainWindow::openFile(const QString& filePath)
 
 void MainWindow::applyRulerToTabs()
 {
-    const RulerWidget::Unit unit = m_settings->rulerMeasurement() == 1
-        ? RulerWidget::Centimeters
-        : RulerWidget::Inches;
+    const RulerWidget::Unit unit =
+        m_settings->rulerMeasurement() == 1 ? RulerWidget::Centimeters : RulerWidget::Inches;
     const bool visible = m_actionManager->showRulerAction()->isChecked();
-    for (DocumentTab* tab : m_docManager->allTabs()) {
+    for (DocumentTab* tab : m_docManager->allTabs())
+    {
         tab->setRulerVisible(visible);
         tab->setRulerUnit(unit);
         tab->syncRuler();
@@ -237,7 +248,8 @@ void MainWindow::applyEditorSettings(DocumentEditor* editor)
         return;
     editor->setSpellChecker(m_spellChecker);
     editor->setSpellCheckEnabled(m_settings->spellCheckEnabled());
-    if (editor->document()->toPlainText().isEmpty()) {
+    if (editor->document()->toPlainText().isEmpty())
+    {
         QFont f = m_settings->defaultFont();
         if (f.family().isEmpty())
             f = QFont(QStringLiteral("Segoe UI"));
@@ -263,12 +275,12 @@ void MainWindow::applyTheme(ThemeManager::Theme theme)
     m_themeManager->setTheme(theme);
     m_settings->setTheme(static_cast<int>(theme));
     const QList<QPair<ThemeManager::Theme, QAction*>> themeActions = {
-        { ThemeManager::Office2010Blue,   m_actionManager->themeOffice2010Action() },
-        { ThemeManager::Office2010Silver, m_actionManager->themeOffice2010SilverAction() },
-        { ThemeManager::Office2010Black,  m_actionManager->themeOffice2010BlackAction() },
-        { ThemeManager::Office2013,       m_actionManager->themeOffice2013Action() },
-        { ThemeManager::Windows8,         m_actionManager->themeWindows8Action() },
-        { ThemeManager::Dark,             m_actionManager->themeDarkAction() },
+        {ThemeManager::Office2010Blue, m_actionManager->themeOffice2010Action()},
+        {ThemeManager::Office2010Silver, m_actionManager->themeOffice2010SilverAction()},
+        {ThemeManager::Office2010Black, m_actionManager->themeOffice2010BlackAction()},
+        {ThemeManager::Office2013, m_actionManager->themeOffice2013Action()},
+        {ThemeManager::Windows8, m_actionManager->themeWindows8Action()},
+        {ThemeManager::Dark, m_actionManager->themeDarkAction()},
     };
     for (const auto& pair : themeActions)
         pair.second->setChecked(pair.first == theme);
@@ -292,9 +304,8 @@ void MainWindow::createCentralArea()
 void MainWindow::applyTabSettings()
 {
     m_mdiArea->setTabPosition(static_cast<QTabWidget::TabPosition>(m_settings->tabPlacement()));
-    m_mdiArea->setTabShape(m_settings->tabSizeMode() == 0
-            ? QTabWidget::Rounded
-            : QTabWidget::Triangular);
+    m_mdiArea->setTabShape(
+        m_settings->tabSizeMode() == 0 ? QTabWidget::Rounded : QTabWidget::Triangular);
     // Close-button mode: 0 = all tabs, 1 = active tab, 2 = none.
     // QMdiArea has no per-tab close API, so "all" and "active" both enable them.
     m_mdiArea->setTabsClosable(m_settings->tabCloseButtonMode() != 2);
@@ -320,37 +331,99 @@ void MainWindow::connectActions()
 
 void MainWindow::connectFileActions()
 {
-    connect(m_actionManager->newAction(), &QAction::triggered, m_docService, &DocumentService::newDocument);
-    connect(m_actionManager->openAction(), &QAction::triggered, this, [this]() { m_docService->openDocument(); });
-    connect(m_actionManager->closeAction(), &QAction::triggered, this, &MainWindow::closeCurrentDocument);
-    connect(m_actionManager->closeAllAction(), &QAction::triggered, this, &MainWindow::closeAllDocuments);
-    connect(m_actionManager->closeAllButThisAction(), &QAction::triggered, this, &MainWindow::closeAllButCurrent);
-    connect(m_actionManager->saveAction(), &QAction::triggered, this, [this]() { m_docManager->saveDocument(); });
-    connect(m_actionManager->saveAsAction(), &QAction::triggered, this, [this]() { m_docManager->saveDocumentAs(); });
-    connect(m_actionManager->saveCopyAction(), &QAction::triggered, this, [this]() { m_docManager->saveDocumentCopy(); });
-    connect(m_actionManager->saveAllAction(), &QAction::triggered, this, [this]() { m_docManager->saveAllDocuments(); });
+    connect(m_actionManager->newAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::newDocument);
+    connect(m_actionManager->openAction(), &QAction::triggered, this, [this]() {
+        m_docService->openDocument();
+    });
+    connect(m_actionManager->closeAction(),
+        &QAction::triggered,
+        this,
+        &MainWindow::closeCurrentDocument);
+    connect(m_actionManager->closeAllAction(),
+        &QAction::triggered,
+        this,
+        &MainWindow::closeAllDocuments);
+    connect(m_actionManager->closeAllButThisAction(),
+        &QAction::triggered,
+        this,
+        &MainWindow::closeAllButCurrent);
+    connect(m_actionManager->saveAction(), &QAction::triggered, this, [this]() {
+        m_docManager->saveDocument();
+    });
+    connect(m_actionManager->saveAsAction(), &QAction::triggered, this, [this]() {
+        m_docManager->saveDocumentAs();
+    });
+    connect(m_actionManager->saveCopyAction(), &QAction::triggered, this, [this]() {
+        m_docManager->saveDocumentCopy();
+    });
+    connect(m_actionManager->saveAllAction(), &QAction::triggered, this, [this]() {
+        m_docManager->saveAllDocuments();
+    });
     connect(m_actionManager->exitAction(), &QAction::triggered, this, &QWidget::close);
 
-    connect(m_actionManager->importFtpAction(), &QAction::triggered, m_docService, &DocumentService::importFtp);
-    connect(m_actionManager->importArchiveAction(), &QAction::triggered, m_docService, &DocumentService::importArchive);
-    connect(m_actionManager->importImageAction(), &QAction::triggered, m_docService, &DocumentService::importImage);
+    connect(m_actionManager->importFtpAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::importFtp);
+    connect(m_actionManager->importArchiveAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::importArchive);
+    connect(m_actionManager->importImageAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::importImage);
 
-    connect(m_actionManager->exportWordpressAction(), &QAction::triggered, m_docService, &DocumentService::exportWordpress);
-    connect(m_actionManager->exportEmailAction(), &QAction::triggered, m_docService, &DocumentService::exportEmail);
-    connect(m_actionManager->exportFtpAction(), &QAction::triggered, m_docService, &DocumentService::exportFtp);
-    connect(m_actionManager->exportPdfAction(), &QAction::triggered, m_docService, &DocumentService::exportPdf);
-    connect(m_actionManager->exportArchiveAction(), &QAction::triggered, m_docService, &DocumentService::exportArchive);
-    connect(m_actionManager->exportImageAction(), &QAction::triggered, m_docService, &DocumentService::exportImage);
-    connect(m_actionManager->exportSoundAction(), &QAction::triggered, m_docService, &DocumentService::exportSound);
+    connect(m_actionManager->exportWordpressAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::exportWordpress);
+    connect(m_actionManager->exportEmailAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::exportEmail);
+    connect(m_actionManager->exportFtpAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::exportFtp);
+    connect(m_actionManager->exportPdfAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::exportPdf);
+    connect(m_actionManager->exportArchiveAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::exportArchive);
+    connect(m_actionManager->exportImageAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::exportImage);
+    connect(m_actionManager->exportSoundAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::exportSound);
 
-    connect(m_actionManager->printAction(), &QAction::triggered, m_docService, &DocumentService::printDocument);
-    connect(m_actionManager->pageSetupAction(), &QAction::triggered, m_docService, &DocumentService::pageSetup);
+    connect(m_actionManager->printAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::printDocument);
+    connect(m_actionManager->pageSetupAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::pageSetup);
 
-    connect(m_actionManager->revertAction(), &QAction::triggered, m_docService, &DocumentService::revertDocument);
+    connect(m_actionManager->revertAction(),
+        &QAction::triggered,
+        m_docService,
+        &DocumentService::revertDocument);
 
     connect(m_actionManager->optionsAction(), &QAction::triggered, this, [this]() {
         OptionsDialog dlg(m_settings, this);
-        if (dlg.exec() == QDialog::Accepted) {
+        if (dlg.exec() == QDialog::Accepted)
+        {
             m_settings->save();
             int themeIdx = m_settings->theme();
             if (themeIdx >= ThemeManager::Office2010Blue && themeIdx <= ThemeManager::Dark)
@@ -369,19 +442,31 @@ void MainWindow::connectFileActions()
 void MainWindow::connectEditActions()
 {
     connect(m_actionManager->undoAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->undo(); });
+        if (auto* e = currentEditor())
+            e->undo();
+    });
     connect(m_actionManager->redoAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->redo(); });
+        if (auto* e = currentEditor())
+            e->redo();
+    });
     connect(m_actionManager->cutAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->cut(); });
+        if (auto* e = currentEditor())
+            e->cut();
+    });
     connect(m_actionManager->copyAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->copy(); });
+        if (auto* e = currentEditor())
+            e->copy();
+    });
     connect(m_actionManager->pasteAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->paste(); });
+        if (auto* e = currentEditor())
+            e->paste();
+    });
     connect(m_actionManager->pasteTextAction(), &QAction::triggered, this, [this]() {
-        if (auto* e = currentEditor()) {
+        if (auto* e = currentEditor())
+        {
             QString text = QApplication::clipboard()->text();
-            if (!text.isEmpty()) {
+            if (!text.isEmpty())
+            {
                 QTextCursor cursor = e->textCursor();
                 cursor.insertText(text);
                 e->setTextCursor(cursor);
@@ -389,9 +474,11 @@ void MainWindow::connectEditActions()
         }
     });
     connect(m_actionManager->pasteImageAction(), &QAction::triggered, this, [this]() {
-        if (auto* e = currentEditor()) {
+        if (auto* e = currentEditor())
+        {
             QImage img = QApplication::clipboard()->image();
-            if (!img.isNull()) {
+            if (!img.isNull())
+            {
                 QTextCursor cursor = e->textCursor();
                 cursor.insertImage(img);
                 e->setTextCursor(cursor);
@@ -399,24 +486,33 @@ void MainWindow::connectEditActions()
         }
     });
     connect(m_actionManager->deleteAction(), &QAction::triggered, this, [this]() {
-        if (auto* e = currentEditor()) {
+        if (auto* e = currentEditor())
+        {
             QTextCursor c = e->textCursor();
             c.removeSelectedText();
             e->setTextCursor(c);
         }
     });
     connect(m_actionManager->selectAllAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->selectAll(); });
+        if (auto* e = currentEditor())
+            e->selectAll();
+    });
     connect(m_actionManager->findAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
         FindDialog dlg(this);
-        connect(&dlg, &FindDialog::findNext, this, [this](const QString& text, bool matchCase, bool wholeWord) {
-            currentEditor()->find(text, buildFindFlags(matchCase, wholeWord));
-        });
-        connect(&dlg, &FindDialog::findPrevious, this, [this](const QString& text, bool matchCase, bool wholeWord) {
-            currentEditor()->find(text, buildFindFlags(matchCase, wholeWord, true));
-        });
+        connect(&dlg,
+            &FindDialog::findNext,
+            this,
+            [this](const QString& text, bool matchCase, bool wholeWord) {
+                currentEditor()->find(text, buildFindFlags(matchCase, wholeWord));
+            });
+        connect(&dlg,
+            &FindDialog::findPrevious,
+            this,
+            [this](const QString& text, bool matchCase, bool wholeWord) {
+                currentEditor()->find(text, buildFindFlags(matchCase, wholeWord, true));
+            });
         dlg.exec();
     });
     connect(m_actionManager->replaceAction(), &QAction::triggered, this, [this]() {
@@ -426,43 +522,51 @@ void MainWindow::connectEditActions()
         connect(&dlg, &ReplaceDialog::findNext, this, [this](const QString& text, bool matchCase) {
             currentEditor()->find(text, buildFindFlags(matchCase));
         });
-        connect(&dlg, &ReplaceDialog::replace, this, [this](const QString& find, const QString& replace, bool matchCase) {
-            if (currentEditor()->find(find, buildFindFlags(matchCase))) {
-                QTextCursor cursor = currentEditor()->textCursor();
-                cursor.insertText(replace);
-                currentEditor()->setTextCursor(cursor);
-            }
-        });
-        connect(&dlg, &ReplaceDialog::replaceAll, this, [this](const QString& find, const QString& replace, bool matchCase) {
-            if (find.isEmpty())
-                return;
-            const QTextDocument::FindFlags flags = buildFindFlags(matchCase);
-            int count = 0;
-            // Search forward from a moving position; after each replacement the
-            // search continues at the end of the inserted text, so the replaced
-            // text is never re-scanned (and empty replacements terminate).
-            int pos = 0;
-            while (pos < currentEditor()->document()->characterCount()) {
-                QTextCursor cursor(currentEditor()->document());
-                cursor.setPosition(pos);
-                cursor = currentEditor()->document()->find(find, cursor, flags);
-                if (cursor.isNull())
-                    break;
-                const int matchStart = cursor.selectionStart();
-                cursor.insertText(replace);
-                pos = matchStart + replace.length();
-                ++count;
-                if (count > 100000)
-                    break;
-            }
-        });
+        connect(&dlg,
+            &ReplaceDialog::replace,
+            this,
+            [this](const QString& find, const QString& replace, bool matchCase) {
+                if (currentEditor()->find(find, buildFindFlags(matchCase)))
+                {
+                    QTextCursor cursor = currentEditor()->textCursor();
+                    cursor.insertText(replace);
+                    currentEditor()->setTextCursor(cursor);
+                }
+            });
+        connect(&dlg,
+            &ReplaceDialog::replaceAll,
+            this,
+            [this](const QString& find, const QString& replace, bool matchCase) {
+                if (find.isEmpty())
+                    return;
+                const QTextDocument::FindFlags flags = buildFindFlags(matchCase);
+                int count = 0;
+                // Search forward from a moving position; after each replacement the
+                // search continues at the end of the inserted text, so the replaced
+                // text is never re-scanned (and empty replacements terminate).
+                int pos = 0;
+                while (pos < currentEditor()->document()->characterCount())
+                {
+                    QTextCursor cursor(currentEditor()->document());
+                    cursor.setPosition(pos);
+                    cursor = currentEditor()->document()->find(find, cursor, flags);
+                    if (cursor.isNull())
+                        break;
+                    const int matchStart = cursor.selectionStart();
+                    cursor.insertText(replace);
+                    pos = matchStart + replace.length();
+                    ++count;
+                    if (count > 100000)
+                        break;
+                }
+            });
         dlg.exec();
     });
     connect(m_actionManager->goToAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
-        GoToLineDialog dlg(currentEditor()->selectedLineNumber(),
-            currentEditor()->lineCount(), this);
+        GoToLineDialog dlg(
+            currentEditor()->selectedLineNumber(), currentEditor()->lineCount(), this);
         if (dlg.exec() == QDialog::Accepted)
             currentEditor()->goToLine(dlg.lineNumber());
     });
@@ -471,24 +575,40 @@ void MainWindow::connectEditActions()
 void MainWindow::connectFormatActions()
 {
     connect(m_actionManager->boldAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleBold(); });
+        if (auto* e = currentEditor())
+            e->toggleBold();
+    });
     connect(m_actionManager->italicAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleItalic(); });
+        if (auto* e = currentEditor())
+            e->toggleItalic();
+    });
     connect(m_actionManager->underlineAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleUnderline(); });
+        if (auto* e = currentEditor())
+            e->toggleUnderline();
+    });
     connect(m_actionManager->strikethroughAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleStrikethrough(); });
+        if (auto* e = currentEditor())
+            e->toggleStrikethrough();
+    });
     connect(m_actionManager->subscriptAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleSubscript(); });
+        if (auto* e = currentEditor())
+            e->toggleSubscript();
+    });
     connect(m_actionManager->superscriptAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleSuperscript(); });
+        if (auto* e = currentEditor())
+            e->toggleSuperscript();
+    });
     connect(m_actionManager->clearFormattingAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->clearFormatting(); });
+        if (auto* e = currentEditor())
+            e->clearFormatting();
+    });
     connect(m_actionManager->fontFaceAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) {
+        if (auto* e = currentEditor())
+        {
             bool ok = false;
             QFont font = QFontDialog::getFont(&ok, e->currentFont(), this);
-            if (ok) {
+            if (ok)
+            {
                 QTextCharFormat fmt;
                 fmt.setFont(font);
                 QTextCursor cursor = e->textCursor();
@@ -498,11 +618,19 @@ void MainWindow::connectFormatActions()
         }
     });
     connect(m_actionManager->fontSizeAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) {
+        if (auto* e = currentEditor())
+        {
             bool ok = false;
-            int size = QInputDialog::getInt(this, tr("Font Size"), tr("Size:"),
-                qRound(e->currentFont().pointSizeF()), 1, 999, 1, &ok);
-            if (ok) {
+            int size = QInputDialog::getInt(this,
+                tr("Font Size"),
+                tr("Size:"),
+                qRound(e->currentFont().pointSizeF()),
+                1,
+                999,
+                1,
+                &ok);
+            if (ok)
+            {
                 QTextCharFormat fmt;
                 fmt.setFontPointSize(size);
                 QTextCursor cursor = e->textCursor();
@@ -512,9 +640,11 @@ void MainWindow::connectFormatActions()
         }
     });
     connect(m_actionManager->fontColorAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) {
+        if (auto* e = currentEditor())
+        {
             QColor color = QColorDialog::getColor(e->textColor(), this, tr("Font Color"));
-            if (color.isValid()) {
+            if (color.isValid())
+            {
                 QTextCharFormat fmt;
                 fmt.setForeground(color);
                 QTextCursor cursor = e->textCursor();
@@ -524,10 +654,12 @@ void MainWindow::connectFormatActions()
         }
     });
     connect(m_actionManager->highlightColorAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) {
-            QColor color = QColorDialog::getColor(e->textBackgroundColor(),
-                this, tr("Highlight Color"));
-            if (color.isValid()) {
+        if (auto* e = currentEditor())
+        {
+            QColor color =
+                QColorDialog::getColor(e->textBackgroundColor(), this, tr("Highlight Color"));
+            if (color.isValid())
+            {
                 QTextCharFormat fmt;
                 fmt.setBackground(color);
                 QTextCursor cursor = e->textCursor();
@@ -537,43 +669,71 @@ void MainWindow::connectFormatActions()
         }
     });
     connect(m_actionManager->alignLeftAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->setParagraphAlignment(Qt::AlignLeft); });
+        if (auto* e = currentEditor())
+            e->setParagraphAlignment(Qt::AlignLeft);
+    });
     connect(m_actionManager->alignCenterAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->setParagraphAlignment(Qt::AlignCenter); });
+        if (auto* e = currentEditor())
+            e->setParagraphAlignment(Qt::AlignCenter);
+    });
     connect(m_actionManager->alignRightAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->setParagraphAlignment(Qt::AlignRight); });
+        if (auto* e = currentEditor())
+            e->setParagraphAlignment(Qt::AlignRight);
+    });
     connect(m_actionManager->alignJustifyAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->setParagraphAlignment(Qt::AlignJustify); });
+        if (auto* e = currentEditor())
+            e->setParagraphAlignment(Qt::AlignJustify);
+    });
     connect(m_actionManager->bulletListAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleBulletList(); });
+        if (auto* e = currentEditor())
+            e->toggleBulletList();
+    });
     connect(m_actionManager->numberListAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toggleNumberList(); });
+        if (auto* e = currentEditor())
+            e->toggleNumberList();
+    });
     connect(m_actionManager->indentMoreAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->indentMore(); });
+        if (auto* e = currentEditor())
+            e->indentMore();
+    });
     connect(m_actionManager->indentLessAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->indentLess(); });
+        if (auto* e = currentEditor())
+            e->indentLess();
+    });
     connect(m_actionManager->lineSpacingAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
         const auto blockFmt = currentEditor()->textCursor().blockFormat();
         const qreal lh = blockFmt.lineHeight();
         // Qt reports an unset line height as 0, not 100 (single spacing).
-        const qreal current = (lh > 0 && blockFmt.lineHeightType() == QTextBlockFormat::ProportionalHeight)
-            ? lh / 100.0 : 1.0;
+        const qreal current =
+            (lh > 0 && blockFmt.lineHeightType() == QTextBlockFormat::ProportionalHeight)
+            ? lh / 100.0
+            : 1.0;
         LineSpacingDialog dlg(current, this);
         if (dlg.exec() == QDialog::Accepted)
             currentEditor()->setLineSpacing(dlg.lineSpacing());
     });
     connect(m_actionManager->changeCaseToUpperAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toUpperCase(); });
+        if (auto* e = currentEditor())
+            e->toUpperCase();
+    });
     connect(m_actionManager->changeCaseToLowerAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toLowerCase(); });
+        if (auto* e = currentEditor())
+            e->toLowerCase();
+    });
     connect(m_actionManager->changeCaseToTitleAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toTitleCase(); });
+        if (auto* e = currentEditor())
+            e->toTitleCase();
+    });
     connect(m_actionManager->changeCaseToSentenceAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toSentenceCase(); });
+        if (auto* e = currentEditor())
+            e->toSentenceCase();
+    });
     connect(m_actionManager->changeCaseToggleAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor()) e->toToggleCase(); });
+        if (auto* e = currentEditor())
+            e->toToggleCase();
+    });
     connect(m_actionManager->leftToRightAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())
             e->setTextDirection(Qt::LeftToRight);
@@ -583,78 +743,85 @@ void MainWindow::connectFormatActions()
             e->setTextDirection(Qt::RightToLeft);
     });
 
-    connect(m_actionManager->fontCombo(), &QComboBox::currentTextChanged, this, [this](const QString& family) {
-        if (m_actionManager->isUpdatingFont() || !currentEditor())
-            return;
-        QTextCharFormat fmt;
-        fmt.setFontFamilies({ family });
-        QTextCursor cursor = currentEditor()->textCursor();
-        cursor.mergeCharFormat(fmt);
-        currentEditor()->setTextCursor(cursor);
-    });
-    connect(m_actionManager->fontSizeCombo(), &QComboBox::currentTextChanged, this, [this](const QString& text) {
-        if (m_actionManager->isUpdatingFont() || !currentEditor())
-            return;
-        bool ok;
-        qreal size = text.toDouble(&ok);
-        if (ok && size > 0) {
+    connect(m_actionManager->fontCombo(),
+        &QComboBox::currentTextChanged,
+        this,
+        [this](const QString& family) {
+            if (m_actionManager->isUpdatingFont() || !currentEditor())
+                return;
             QTextCharFormat fmt;
-            fmt.setFontPointSize(size);
+            fmt.setFontFamilies({family});
             QTextCursor cursor = currentEditor()->textCursor();
             cursor.mergeCharFormat(fmt);
             currentEditor()->setTextCursor(cursor);
-        }
-    });
+        });
+    connect(m_actionManager->fontSizeCombo(),
+        &QComboBox::currentTextChanged,
+        this,
+        [this](const QString& text) {
+            if (m_actionManager->isUpdatingFont() || !currentEditor())
+                return;
+            bool ok;
+            qreal size = text.toDouble(&ok);
+            if (ok && size > 0)
+            {
+                QTextCharFormat fmt;
+                fmt.setFontPointSize(size);
+                QTextCursor cursor = currentEditor()->textCursor();
+                cursor.mergeCharFormat(fmt);
+                currentEditor()->setTextCursor(cursor);
+            }
+        });
 }
 
 void MainWindow::connectInsertActions()
 {
     connect(m_actionManager->insertTableAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertTableInteractive(this, e);
     });
     connect(m_actionManager->insertImageAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertImageInteractive(this, e);
     });
     connect(m_actionManager->insertShapeAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertShapeInteractive(this, e);
     });
     connect(m_actionManager->insertChartAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertChartInteractive(this, e);
     });
     connect(m_actionManager->insertLinkAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertLinkInteractive(this, e);
     });
     connect(m_actionManager->insertSymbolAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertSymbolInteractive(this, e);
     });
     connect(m_actionManager->insertHorizontalLineAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertHorizontalLineInteractive(e);
     });
     connect(m_actionManager->insertDateAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertDateInteractive(this, e);
     });
     connect(m_actionManager->insertTimeAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertTimeInteractive(this, e);
     });
     connect(m_actionManager->insertVideoAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertVideoInteractive(this, e);
     });
     connect(m_actionManager->insertHeaderAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertHeader(e);
     });
     connect(m_actionManager->insertFooterAction(), &QAction::triggered, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             InsertService::insertFooter(e);
     });
 }
@@ -667,22 +834,29 @@ void MainWindow::connectPageLayoutActions()
         qreal w = currentEditor()->pageWidth();
         qreal h = currentEditor()->pageHeight();
         bool ok;
-        QString result = QInputDialog::getText(this, tr("Page Size"),
-            tr("Width x Height (points):"), QLineEdit::Normal,
-            QStringLiteral("%1 x %2").arg(w).arg(h), &ok);
+        QString result = QInputDialog::getText(this,
+            tr("Page Size"),
+            tr("Width x Height (points):"),
+            QLineEdit::Normal,
+            QStringLiteral("%1 x %2").arg(w).arg(h),
+            &ok);
         if (!ok)
             return;
         QStringList parts = result.split(QStringLiteral("x"), Qt::SkipEmptyParts);
-        if (parts.size() == 2) {
+        if (parts.size() == 2)
+        {
             bool wOk = false, hOk = false;
             qreal w = parts[0].trimmed().toDouble(&wOk);
             qreal h = parts[1].trimmed().toDouble(&hOk);
-            if (wOk && hOk && w > 0 && h > 0) {
+            if (wOk && hOk && w > 0 && h > 0)
+            {
                 currentEditor()->setPageWidth(w);
                 currentEditor()->setPageHeight(h);
-            } else {
-                QMessageBox::warning(this, tr("Page Size"),
-                    tr("Invalid page size. Enter positive numbers."));
+            }
+            else
+            {
+                QMessageBox::warning(
+                    this, tr("Page Size"), tr("Invalid page size. Enter positive numbers."));
             }
         }
     });
@@ -691,37 +865,49 @@ void MainWindow::connectPageLayoutActions()
             return;
         QMarginsF m = currentEditor()->pageMargins();
         bool ok;
-        QString result = QInputDialog::getText(this, tr("Page Margins"),
-            tr("Left, Top, Right, Bottom (points):"), QLineEdit::Normal,
-            QStringLiteral("%1, %2, %3, %4").arg(m.left()).arg(m.top()).arg(m.right()).arg(m.bottom()), &ok);
+        QString result = QInputDialog::getText(this,
+            tr("Page Margins"),
+            tr("Left, Top, Right, Bottom (points):"),
+            QLineEdit::Normal,
+            QStringLiteral("%1, %2, %3, %4")
+                .arg(m.left())
+                .arg(m.top())
+                .arg(m.right())
+                .arg(m.bottom()),
+            &ok);
         if (!ok)
             return;
         QStringList parts = result.split(QStringLiteral(","), Qt::SkipEmptyParts);
-        if (parts.size() == 4) {
+        if (parts.size() == 4)
+        {
             bool ok = false;
             const qreal left = parts[0].trimmed().toDouble(&ok);
-            if (!ok || left < 0) {
-                QMessageBox::warning(this, tr("Page Margins"),
-                    tr("Invalid margins. Enter non-negative numbers."));
+            if (!ok || left < 0)
+            {
+                QMessageBox::warning(
+                    this, tr("Page Margins"), tr("Invalid margins. Enter non-negative numbers."));
                 return;
             }
             qreal top = 0, right = 0, bottom = 0;
             top = parts[1].trimmed().toDouble(&ok);
-            if (!ok || top < 0) {
-                QMessageBox::warning(this, tr("Page Margins"),
-                    tr("Invalid margins. Enter non-negative numbers."));
+            if (!ok || top < 0)
+            {
+                QMessageBox::warning(
+                    this, tr("Page Margins"), tr("Invalid margins. Enter non-negative numbers."));
                 return;
             }
             right = parts[2].trimmed().toDouble(&ok);
-            if (!ok || right < 0) {
-                QMessageBox::warning(this, tr("Page Margins"),
-                    tr("Invalid margins. Enter non-negative numbers."));
+            if (!ok || right < 0)
+            {
+                QMessageBox::warning(
+                    this, tr("Page Margins"), tr("Invalid margins. Enter non-negative numbers."));
                 return;
             }
             bottom = parts[3].trimmed().toDouble(&ok);
-            if (!ok || bottom < 0) {
-                QMessageBox::warning(this, tr("Page Margins"),
-                    tr("Invalid margins. Enter non-negative numbers."));
+            if (!ok || bottom < 0)
+            {
+                QMessageBox::warning(
+                    this, tr("Page Margins"), tr("Invalid margins. Enter non-negative numbers."));
                 return;
             }
             currentEditor()->setPageMargins(QMarginsF(left, top, right, bottom));
@@ -734,8 +920,8 @@ void MainWindow::connectPageLayoutActions()
     connect(m_actionManager->pageBackgroundAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
-        QColor color = QColorDialog::getColor(currentEditor()->pageBackground(), this,
-            tr("Page Background"));
+        QColor color =
+            QColorDialog::getColor(currentEditor()->pageBackground(), this, tr("Page Background"));
         if (color.isValid())
             currentEditor()->setPageBackground(color);
     });
@@ -746,27 +932,36 @@ void MainWindow::connectReviewActions()
     connect(m_actionManager->spellCheckAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
-        if (!m_settings->spellCheckEnabled()) {
-            QMessageBox::information(this, tr("Spell Check"),
+        if (!m_settings->spellCheckEnabled())
+        {
+            QMessageBox::information(this,
+                tr("Spell Check"),
                 tr("Spell check is disabled. Enable it in Options > Editing."));
             return;
         }
         DocumentEditor* e = currentEditor();
-        if (!m_spellChecker->hasDictionary()) {
-            QMessageBox::information(this, tr("Spell Check"),
+        if (!m_spellChecker->hasDictionary())
+        {
+            QMessageBox::information(this,
+                tr("Spell Check"),
                 tr("Spell check is unavailable because no system dictionary was found.\n\n"
                    "Install a dictionary (e.g., /usr/share/dict/words) to enable spell checking."));
             return;
         }
         QString text = e->toPlainText();
         QStringList misspelled = m_spellChecker->findMisspelled(text);
-        if (misspelled.isEmpty()) {
+        if (misspelled.isEmpty())
+        {
             QMessageBox::information(this, tr("Spell Check"), tr("No misspellings found."));
-        } else {
+        }
+        else
+        {
             SpellCheckDialog dlg(m_spellChecker.get(), misspelled, this);
-            if (dlg.exec() == QDialog::Accepted) {
+            if (dlg.exec() == QDialog::Accepted)
+            {
                 const auto reps = dlg.replacements();
-                for (const auto& rep : reps) {
+                for (const auto& rep : reps)
+                {
                     if (rep.original.isEmpty())
                         continue;
                     QTextCursor cursor(e->document());
@@ -776,7 +971,8 @@ void MainWindow::connectReviewActions()
                     const QTextDocument::FindFlags flags = QTextDocument::FindWholeWords;
                     cursor = e->document()->find(rep.original, cursor, flags);
                     int replaced = 0;
-                    while (!cursor.isNull() && replaced < 1000) {
+                    while (!cursor.isNull() && replaced < 1000)
+                    {
                         cursor.insertText(rep.replacement);
                         ++replaced;
                         int pos = cursor.position();
@@ -796,8 +992,8 @@ void MainWindow::connectReviewActions()
             text = currentEditor()->toPlainText().left(500);
         if (text.isEmpty())
             return;
-        QDesktopServices::openUrl(QUrl(QStringLiteral("https://translate.google.com/?text=")
-            + QUrl::toPercentEncoding(text)));
+        QDesktopServices::openUrl(QUrl(
+            QStringLiteral("https://translate.google.com/?text=") + QUrl::toPercentEncoding(text)));
     });
     connect(m_actionManager->wordCountAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
@@ -805,16 +1001,16 @@ void MainWindow::connectReviewActions()
         DocumentEditor* e = currentEditor();
         int wc = e->wordCount();
         int cc = e->toPlainText().size();
-        int selected = e->textCursor().hasSelection()
-            ? e->textCursor().selectedText().size()
-            : 0;
-        QMessageBox::information(this, tr("Word Count"),
+        int selected = e->textCursor().hasSelection() ? e->textCursor().selectedText().size() : 0;
+        QMessageBox::information(this,
+            tr("Word Count"),
             tr("Words: %1\nCharacters: %2\nSelected characters: %3").arg(wc).arg(cc).arg(selected));
     });
     connect(m_actionManager->ttsAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
-        if (m_tts->state() == QTextToSpeech::Speaking) {
+        if (m_tts->state() == QTextToSpeech::Speaking)
+        {
             m_tts->stop();
             m_actionManager->ttsAction()->setText(tr("Speak"));
             return;
@@ -822,7 +1018,8 @@ void MainWindow::connectReviewActions()
         QString text = currentEditor()->textCursor().selectedText();
         if (text.isEmpty())
             text = currentEditor()->toPlainText();
-        if (!text.isEmpty()) {
+        if (!text.isEmpty())
+        {
             m_tts->say(text);
             m_actionManager->ttsAction()->setText(tr("Stop"));
         }
@@ -865,7 +1062,7 @@ void MainWindow::connectViewActions()
     // Zoom connections
     auto updateZoomDisplay = [this](qreal level) {
         int pct = qRound(level * 100.0);
-        auto *slider = m_actionManager->zoomSlider();
+        auto* slider = m_actionManager->zoomSlider();
         slider->blockSignals(true);
         slider->setValue(pct);
         slider->blockSignals(false);
@@ -874,31 +1071,37 @@ void MainWindow::connectViewActions()
         applyRulerToTabs();
     };
 
-    connect(m_actionManager->zoomInAction(), &QAction::triggered, this, [this, updateZoomDisplay]() {
-        if (auto *e = currentEditor()) {
-            qreal level = qMin(e->zoomLevel() + 0.1, 5.0);
-            e->setZoomLevel(level);
-            updateZoomDisplay(level);
-        }
-    });
+    connect(
+        m_actionManager->zoomInAction(), &QAction::triggered, this, [this, updateZoomDisplay]() {
+            if (auto* e = currentEditor())
+            {
+                qreal level = qMin(e->zoomLevel() + 0.1, 5.0);
+                e->setZoomLevel(level);
+                updateZoomDisplay(level);
+            }
+        });
 
-    connect(m_actionManager->zoomOutAction(), &QAction::triggered, this, [this, updateZoomDisplay]() {
-        if (auto *e = currentEditor()) {
-            qreal level = qMax(e->zoomLevel() - 0.1, 0.1);
-            e->setZoomLevel(level);
-            updateZoomDisplay(level);
-        }
-    });
+    connect(
+        m_actionManager->zoomOutAction(), &QAction::triggered, this, [this, updateZoomDisplay]() {
+            if (auto* e = currentEditor())
+            {
+                qreal level = qMax(e->zoomLevel() - 0.1, 0.1);
+                e->setZoomLevel(level);
+                updateZoomDisplay(level);
+            }
+        });
 
-    connect(m_actionManager->zoomResetAction(), &QAction::triggered, this, [this, updateZoomDisplay]() {
-        if (auto *e = currentEditor()) {
-            e->setZoomLevel(1.0);
-            updateZoomDisplay(1.0);
-        }
-    });
+    connect(
+        m_actionManager->zoomResetAction(), &QAction::triggered, this, [this, updateZoomDisplay]() {
+            if (auto* e = currentEditor())
+            {
+                e->setZoomLevel(1.0);
+                updateZoomDisplay(1.0);
+            }
+        });
 
     connect(m_actionManager->zoomSlider(), &QSlider::valueChanged, this, [this](int value) {
-        DocumentEditor *e = currentEditor();
+        DocumentEditor* e = currentEditor();
         if (!e)
             return;
         m_zoomPendingLevel = value / 100.0;
@@ -922,33 +1125,49 @@ void MainWindow::connectHelpActions()
     });
     connect(m_actionManager->checkUpdatesAction(), &QAction::triggered, this, [this]() {
         auto* netUtils = new NetworkUtils(this);
-        connect(netUtils, &NetworkUtils::updateAvailable, this, [this, netUtils](const QString& version, const QString& url) {
-            QMessageBox::information(this, tr("Update Available"),
-                tr("Version %1 is available.\n%2").arg(version.toHtmlEscaped(), url.toHtmlEscaped()));
-            netUtils->deleteLater();
-        });
+        connect(netUtils,
+            &NetworkUtils::updateAvailable,
+            this,
+            [this, netUtils](const QString& version, const QString& url) {
+                QMessageBox::information(this,
+                    tr("Update Available"),
+                    tr("Version %1 is available.\n%2")
+                        .arg(version.toHtmlEscaped(), url.toHtmlEscaped()));
+                netUtils->deleteLater();
+            });
         connect(netUtils, &NetworkUtils::upToDate, this, [this, netUtils]() {
-            QMessageBox::information(this, tr("No Updates"),
-                tr("You are using the latest version."));
+            QMessageBox::information(
+                this, tr("No Updates"), tr("You are using the latest version."));
             netUtils->deleteLater();
         });
-        connect(netUtils, &NetworkUtils::updateCheckError, this, [this, netUtils](const QString& error) {
-            QMessageBox::warning(this, tr("Update Check Failed"),
-                tr("Could not check for updates:\n%1").arg(error.toHtmlEscaped()));
-            netUtils->deleteLater();
-        });
+        connect(netUtils,
+            &NetworkUtils::updateCheckError,
+            this,
+            [this, netUtils](const QString& error) {
+                QMessageBox::warning(this,
+                    tr("Update Check Failed"),
+                    tr("Could not check for updates:\n%1").arg(error.toHtmlEscaped()));
+                netUtils->deleteLater();
+            });
         netUtils->checkForUpdates(QApplication::applicationVersion());
     });
     connect(m_actionManager->pluginsAction(), &QAction::triggered, this, [this]() {
         QStringList names = m_pluginManager->loadedPluginNames();
-        if (names.isEmpty()) {
-            QMessageBox::information(this, tr("Plugins"),
+        if (names.isEmpty())
+        {
+            QMessageBox::information(this,
+                tr("Plugins"),
                 tr("No plugins are currently loaded.\n\n"
                    "Place plugin DLLs/shared libraries in the plugins folder\n"
                    "and enable plugins in Options to load them."));
-        } else {
-            QMessageBox::information(this, tr("Plugins"),
-                tr("Loaded plugins (%1):\n%2").arg(names.size()).arg(names.join(QStringLiteral("\n"))));
+        }
+        else
+        {
+            QMessageBox::information(this,
+                tr("Plugins"),
+                tr("Loaded plugins (%1):\n%2")
+                    .arg(names.size())
+                    .arg(names.join(QStringLiteral("\n"))));
         }
     });
 }
@@ -957,7 +1176,8 @@ void MainWindow::connectEditorActionSignals(DocumentEditor* editor)
 {
     if (m_actionSignalsEditor == editor)
         return;
-    if (m_actionSignalsEditor) {
+    if (m_actionSignalsEditor)
+    {
         disconnect(m_actionSignalsEditor, &QTextEdit::textChanged, this, nullptr);
         disconnect(m_actionSignalsEditor, &QTextEdit::cursorPositionChanged, this, nullptr);
     }
@@ -970,11 +1190,11 @@ void MainWindow::connectEditorActionSignals(DocumentEditor* editor)
             clearRecoveryFile(safeEditor);
     });
     connect(editor, &QTextEdit::textChanged, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             m_actionManager->updateEditorActions(e, m_docManager, m_statusBarManager);
     });
     connect(editor, &QTextEdit::cursorPositionChanged, this, [this]() {
-        if (auto *e = currentEditor())
+        if (auto* e = currentEditor())
             m_actionManager->updateEditorActions(e, m_docManager, m_statusBarManager);
     });
 }
@@ -993,15 +1213,20 @@ void MainWindow::connectDocumentSignals()
     connect(m_docManager, &DocumentManager::activeTabChanged, this, [this](DocumentTab* tab) {
         connectEditorActionSignals(tab ? tab->editor() : nullptr);
         m_actionManager->updateEditorActions(currentEditor(), m_docManager, m_statusBarManager);
-        if (tab) {
+        if (tab)
+        {
             applyEditorSettings(tab->editor());
             applyRulerToTabs();
         }
     });
-    connect(m_docManager, &DocumentManager::statusLineColumnChanged,
-        m_statusBarManager, &StatusBarManager::setLineColumn);
-    connect(m_docManager, &DocumentManager::statusWordCountChanged,
-        m_statusBarManager, &StatusBarManager::setWordCount);
+    connect(m_docManager,
+        &DocumentManager::statusLineColumnChanged,
+        m_statusBarManager,
+        &StatusBarManager::setLineColumn);
+    connect(m_docManager,
+        &DocumentManager::statusWordCountChanged,
+        m_statusBarManager,
+        &StatusBarManager::setWordCount);
 }
 
 void MainWindow::rebuildRecentFilesMenu()
@@ -1010,12 +1235,14 @@ void MainWindow::rebuildRecentFilesMenu()
     if (!m_settings->showRecentDocuments())
         return;
     QStringList recent = m_settings->recentFiles();
-    if (recent.isEmpty()) {
+    if (recent.isEmpty())
+    {
         QAction* emptyAction = m_actionManager->recentFilesMenu()->addAction(tr("No recent files"));
         emptyAction->setEnabled(false);
         return;
     }
-    for (const QString& file : recent) {
+    for (const QString& file : recent)
+    {
         QAction* action = m_actionManager->recentFilesMenu()->addAction(file);
         connect(action, &QAction::triggered, this, [this, file]() {
             m_docService->openDocument(file);
@@ -1024,7 +1251,7 @@ void MainWindow::rebuildRecentFilesMenu()
     m_actionManager->recentFilesMenu()->addSeparator();
     QAction* clearAction = m_actionManager->recentFilesMenu()->addAction(tr("Clear Recent Files"));
     connect(clearAction, &QAction::triggered, this, [this]() {
-        m_settings->setRecentFiles({ });
+        m_settings->setRecentFiles({});
         rebuildRecentFilesMenu();
     });
 }
@@ -1067,8 +1294,8 @@ void MainWindow::saveSettings()
 
 QString MainWindow::recoveryPath() const
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-           + QStringLiteral("/recovery");
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+        QStringLiteral("/recovery");
 }
 
 void MainWindow::saveRecoveryFile(DocumentEditor* editor)
@@ -1080,8 +1307,10 @@ void MainWindow::saveRecoveryFile(DocumentEditor* editor)
 
     // Find the owning tab so we can key the recovery file by its stable ID.
     DocumentTab* tab = nullptr;
-    for (DocumentTab* t : m_docManager->allTabs()) {
-        if (t->editor() == editor) {
+    for (DocumentTab* t : m_docManager->allTabs())
+    {
+        if (t->editor() == editor)
+        {
             tab = t;
             break;
         }
@@ -1097,8 +1326,8 @@ void MainWindow::saveRecoveryFile(DocumentEditor* editor)
     QFile file(recoveryFile);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return;
-    QString xaml = XamlConverter::saveToXaml(editor->document(), editor->pageMargins(),
-                                             editor->pageBackground());
+    QString xaml = XamlConverter::saveToXaml(
+        editor->document(), editor->pageMargins(), editor->pageBackground());
     file.write(xaml.toUtf8());
     file.close();
 }
@@ -1108,8 +1337,10 @@ void MainWindow::clearRecoveryFile(DocumentEditor* editor)
     if (!editor)
         return;
     DocumentTab* tab = nullptr;
-    for (DocumentTab* t : m_docManager->allTabs()) {
-        if (t->editor() == editor) {
+    for (DocumentTab* t : m_docManager->allTabs())
+    {
+        if (t->editor() == editor)
+        {
             tab = t;
             break;
         }
@@ -1122,7 +1353,8 @@ void MainWindow::clearRecoveryFile(DocumentEditor* editor)
 
 void MainWindow::saveAllRecoveryFiles()
 {
-    for (DocumentTab* tab : m_docManager->allTabs()) {
+    for (DocumentTab* tab : m_docManager->allTabs())
+    {
         if (tab && tab->editor() && tab->editor()->isModified())
             saveRecoveryFile(tab->editor());
     }
@@ -1143,21 +1375,24 @@ void MainWindow::checkRecoveryOnStartup()
     QStringList files = dir.entryList(QStringList(QStringLiteral("*.xaml")), QDir::Files);
     if (files.isEmpty())
         return;
-    QMessageBox::StandardButton btn = QMessageBox::question(
-        this, tr("Recover Documents"),
+    QMessageBox::StandardButton btn = QMessageBox::question(this,
+        tr("Recover Documents"),
         tr("Unsaved document recovery files were found (%1). Restore them?").arg(files.size()),
         QMessageBox::Yes | QMessageBox::No);
-    if (btn != QMessageBox::Yes) {
+    if (btn != QMessageBox::Yes)
+    {
         // Don't let stale recovery files accumulate forever — discard them.
         for (const QString& file : files)
             dir.remove(file);
         return;
     }
-    for (const QString& file : files) {
+    for (const QString& file : files)
+    {
         QString path = dir.absoluteFilePath(file);
         DocumentTab* tab = m_docManager->createDocument(tr("Recovered Document"));
         QString errorDetail;
-        if (!tab->editor()->loadFromFile(path, &errorDetail)) {
+        if (!tab->editor()->loadFromFile(path, &errorDetail))
+        {
             m_docManager->closeDocument(tab);
             continue;
         }
@@ -1191,7 +1426,8 @@ void MainWindow::closeAllButCurrent()
 void MainWindow::closeEvent(QCloseEvent* event)
 {
     m_docManager->closeAllDocuments();
-    if (m_docManager->tabCount() > 0) {
+    if (m_docManager->tabCount() > 0)
+    {
         event->ignore();
         return;
     }

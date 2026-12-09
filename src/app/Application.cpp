@@ -3,15 +3,14 @@
 
 #include <QStyleFactory>
 
-Application::Application(int &argc, char **argv)
-    : QApplication(argc, argv)
+Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 {
     setApplicationName(QStringLiteral("Document.Editor"));
     setOrganizationName(QStringLiteral("Semagsoft"));
     setApplicationVersion(QStringLiteral(APP_VERSION));
     setOrganizationDomain(QStringLiteral("documenteditor.net"));
 
-    QStyle *style = QStyleFactory::create(QStringLiteral("Fusion"));
+    QStyle* style = QStyleFactory::create(QStringLiteral("Fusion"));
     if (style)
         setStyle(style);
 
@@ -27,7 +26,7 @@ Application::~Application()
         m_settings->save();
 }
 
-Settings *Application::settings() const
+Settings* Application::settings() const
 {
     return m_settings;
 }

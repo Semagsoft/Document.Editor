@@ -31,19 +31,21 @@
 // image on the floor (and the next save loses them silently). Walk the
 // source document's frames — tables included — and copy the resources it
 // registered into the destination document.
-static void copyImageResourcesFromFrame(const QTextFrame *srcFrame,
-                                        const QTextDocument *srcDoc,
-                                        QTextDocument *dst)
+static void copyImageResourcesFromFrame(
+    const QTextFrame* srcFrame, const QTextDocument* srcDoc, QTextDocument* dst)
 {
-    for (QTextFrame::iterator it = srcFrame->begin(); !it.atEnd(); ++it) {
-        if (const QTextFrame *childFrame = it.currentFrame()) {
+    for (QTextFrame::iterator it = srcFrame->begin(); !it.atEnd(); ++it)
+    {
+        if (const QTextFrame* childFrame = it.currentFrame())
+        {
             copyImageResourcesFromFrame(childFrame, srcDoc, dst);
             continue;
         }
         const QTextBlock block = it.currentBlock();
         if (!block.isValid())
             continue;
-        for (QTextBlock::iterator fit = block.begin(); !fit.atEnd(); ++fit) {
+        for (QTextBlock::iterator fit = block.begin(); !fit.atEnd(); ++fit)
+        {
             const QTextFragment frag = fit.fragment();
             if (!frag.isValid())
                 continue;
@@ -51,8 +53,8 @@ static void copyImageResourcesFromFrame(const QTextFrame *srcFrame,
             if (!cf.isImageFormat())
                 continue;
             const QTextImageFormat imgFmt = cf.toImageFormat();
-            const QVariant res = srcDoc->resource(QTextDocument::ImageResource,
-                                                  QUrl(imgFmt.name()));
+            const QVariant res =
+                srcDoc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
             if (res.isValid())
                 dst->addResource(QTextDocument::ImageResource, QUrl(imgFmt.name()), res);
         }
@@ -72,9 +74,10 @@ bool DocumentEditor::isSafeFilePath(const QString& path, const QString& allowedR
     // Reject any ".." component — this is the core traversal guard. Check
     // the raw path first: QDir::cleanPath() would normalize ".." away and
     // defeat the check (e.g. "/tmp/../etc/passwd" would become "/etc/passwd").
-    const QStringList rawParts = path.split(QRegularExpression(QStringLiteral("[/\\\\]")),
-                                            Qt::SkipEmptyParts);
-    for (const QString& part : rawParts) {
+    const QStringList rawParts =
+        path.split(QRegularExpression(QStringLiteral("[/\\\\]")), Qt::SkipEmptyParts);
+    for (const QString& part : rawParts)
+    {
         if (part == QLatin1String(".."))
             return false;
     }
@@ -84,7 +87,8 @@ bool DocumentEditor::isSafeFilePath(const QString& path, const QString& allowedR
         return false;
 
     // If an allowed root is given, absolute paths must stay within it.
-    if (!allowedRoot.isEmpty() && QDir::isAbsolutePath(cleaned)) {
+    if (!allowedRoot.isEmpty() && QDir::isAbsolutePath(cleaned))
+    {
         QString root = QDir::cleanPath(allowedRoot);
         if (!cleaned.startsWith(root + QLatin1String("/")) && cleaned != root)
             return false;
@@ -93,8 +97,7 @@ bool DocumentEditor::isSafeFilePath(const QString& path, const QString& allowedR
     return true;
 }
 
-DocumentEditor::DocumentEditor(QWidget* parent)
-    : QTextEdit(parent)
+DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
 {
     setAcceptRichText(true);
     setTabChangesFocus(false);
@@ -136,7 +139,8 @@ DocumentEditor::DocumentEditor(QWidget* parent)
 void DocumentEditor::connectDocumentSignals()
 {
     connect(this, &QTextEdit::textChanged, this, [this]() {
-        if (!m_fileChanged) {
+        if (!m_fileChanged)
+        {
             m_fileChanged = true;
             emit modifiedChanged(true);
         }
@@ -164,7 +168,10 @@ void DocumentEditor::scheduleStatsUpdate()
 // Document State
 // ============================================================
 
-QString DocumentEditor::documentName() const { return m_documentName; }
+QString DocumentEditor::documentName() const
+{
+    return m_documentName;
+}
 void DocumentEditor::setDocumentName(const QString& name)
 {
     m_documentName = name;
@@ -173,23 +180,33 @@ void DocumentEditor::setDocumentName(const QString& name)
     setReadOnly(m_readOnlyFile);
 }
 
-bool DocumentEditor::isModified() const { return m_fileChanged; }
+bool DocumentEditor::isModified() const
+{
+    return m_fileChanged;
+}
 
 void DocumentEditor::setModified(bool changed)
 {
-    if (m_fileChanged != changed) {
+    if (m_fileChanged != changed)
+    {
         m_fileChanged = changed;
         emit modifiedChanged(changed);
     }
 }
 
-bool DocumentEditor::isReadOnlyFile() const { return m_readOnlyFile; }
+bool DocumentEditor::isReadOnlyFile() const
+{
+    return m_readOnlyFile;
+}
 
 // ============================================================
 // Page Setup
 // ============================================================
 
-QMarginsF DocumentEditor::pageMargins() const { return m_pageMargins; }
+QMarginsF DocumentEditor::pageMargins() const
+{
+    return m_pageMargins;
+}
 
 void DocumentEditor::setPageMargins(const QMarginsF& margins)
 {
@@ -202,7 +219,10 @@ void DocumentEditor::setPageMargins(const QMarginsF& margins)
     document()->rootFrame()->setFrameFormat(frameFmt);
 }
 
-qreal DocumentEditor::pageWidth() const { return document()->pageSize().width(); }
+qreal DocumentEditor::pageWidth() const
+{
+    return document()->pageSize().width();
+}
 
 void DocumentEditor::setPageWidth(qreal width)
 {
@@ -211,7 +231,10 @@ void DocumentEditor::setPageWidth(qreal width)
     document()->setPageSize(size);
 }
 
-qreal DocumentEditor::pageHeight() const { return document()->pageSize().height(); }
+qreal DocumentEditor::pageHeight() const
+{
+    return document()->pageSize().height();
+}
 
 void DocumentEditor::setPageHeight(qreal height)
 {
@@ -224,7 +247,10 @@ void DocumentEditor::setPageHeight(qreal height)
 // Zoom
 // ============================================================
 
-qreal DocumentEditor::zoomLevel() const { return m_zoomLevel; }
+qreal DocumentEditor::zoomLevel() const
+{
+    return m_zoomLevel;
+}
 
 void DocumentEditor::setZoomLevel(qreal level)
 {
@@ -243,22 +269,25 @@ void DocumentEditor::setZoomLevel(qreal level)
     if (!scaleContent)
         return;
 
-    QTextDocument *doc = document();
+    QTextDocument* doc = document();
     QTextCursor editCursor(doc);
     editCursor.beginEditBlock();
 
     // Walk every frame (root + table cells) so formatted runs inside tables
     // respond to zoom too. A rootFrame()-only iteration skips child frames.
-    auto scaleFragments = [factor, doc](auto &&self, QTextFrame *frame) -> void {
-        for (QTextFrame::iterator fit = frame->begin(); !fit.atEnd(); ++fit) {
-            if (QTextFrame *child = fit.currentFrame()) {
+    auto scaleFragments = [factor, doc](auto&& self, QTextFrame* frame) -> void {
+        for (QTextFrame::iterator fit = frame->begin(); !fit.atEnd(); ++fit)
+        {
+            if (QTextFrame* child = fit.currentFrame())
+            {
                 self(self, child);
                 continue;
             }
             const QTextBlock block = fit.currentBlock();
             if (!block.isValid())
                 continue;
-            for (QTextBlock::iterator bit = block.begin(); !bit.atEnd(); ++bit) {
+            for (QTextBlock::iterator bit = block.begin(); !bit.atEnd(); ++bit)
+            {
                 const QTextFragment fragment = bit.fragment();
                 if (!fragment.isValid() || fragment.charFormat().fontPointSize() <= 0)
                     continue;
@@ -324,18 +353,34 @@ void DocumentEditor::updateStats()
     text = text.replace(QRegularExpression(QStringLiteral("[\\r\\n]+")), QStringLiteral(" "));
     text = text.trimmed();
     m_wordCount = 0;
-    if (!text.isEmpty()) {
-        QStringList words = text.split(QRegularExpression(QStringLiteral("\\s+")),
-            Qt::SkipEmptyParts);
+    if (!text.isEmpty())
+    {
+        QStringList words =
+            text.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
         m_wordCount = words.size();
     }
 }
 
-int DocumentEditor::lineCount() const { return m_lineCount; }
-int DocumentEditor::columnCount() const { return m_columnCount; }
-int DocumentEditor::wordCount() const { return m_wordCount; }
-int DocumentEditor::selectedLineNumber() const { return m_selectedLine; }
-int DocumentEditor::selectedColumnNumber() const { return m_selectedColumn; }
+int DocumentEditor::lineCount() const
+{
+    return m_lineCount;
+}
+int DocumentEditor::columnCount() const
+{
+    return m_columnCount;
+}
+int DocumentEditor::wordCount() const
+{
+    return m_wordCount;
+}
+int DocumentEditor::selectedLineNumber() const
+{
+    return m_selectedLine;
+}
+int DocumentEditor::selectedColumnNumber() const
+{
+    return m_selectedColumn;
+}
 
 // ============================================================
 // Find
@@ -344,7 +389,8 @@ int DocumentEditor::selectedColumnNumber() const { return m_selectedColumn; }
 QTextCursor DocumentEditor::findWord(const QString& word, const QTextCursor& start)
 {
     QTextCursor cursor = document()->find(word, start.isNull() ? textCursor() : start);
-    if (!cursor.isNull()) {
+    if (!cursor.isNull())
+    {
         setTextCursor(cursor);
         ensureCursorVisible();
     }
@@ -372,9 +418,8 @@ void DocumentEditor::toggleBold()
     QTextCursor cursor = textCursor();
     cursor.beginEditBlock();
     QTextCharFormat fmt;
-    fmt.setFontWeight(cursor.charFormat().fontWeight() == QFont::Bold
-            ? QFont::Normal
-            : QFont::Bold);
+    fmt.setFontWeight(
+        cursor.charFormat().fontWeight() == QFont::Bold ? QFont::Normal : QFont::Bold);
     cursor.mergeCharFormat(fmt);
     cursor.endEditBlock();
     setTextCursor(cursor);
@@ -482,12 +527,15 @@ void DocumentEditor::toggleBulletList()
     QTextBlock block = cursor.block();
     QTextList* list = block.textList();
 
-    if (list && list->format().style() == QTextListFormat::ListDisc) {
+    if (list && list->format().style() == QTextListFormat::ListDisc)
+    {
         list->remove(block);
         QTextBlockFormat bfmt;
         bfmt.setIndent(0);
         cursor.setBlockFormat(bfmt);
-    } else {
+    }
+    else
+    {
         QTextListFormat listFmt;
         listFmt.setStyle(QTextListFormat::ListDisc);
         listFmt.setIndent(1);
@@ -502,12 +550,15 @@ void DocumentEditor::toggleNumberList()
     QTextBlock block = cursor.block();
     QTextList* list = block.textList();
 
-    if (list && list->format().style() == QTextListFormat::ListDecimal) {
+    if (list && list->format().style() == QTextListFormat::ListDecimal)
+    {
         list->remove(block);
         QTextBlockFormat bfmt;
         bfmt.setIndent(0);
         cursor.setBlockFormat(bfmt);
-    } else {
+    }
+    else
+    {
         QTextListFormat listFmt;
         listFmt.setStyle(QTextListFormat::ListDecimal);
         listFmt.setIndent(1);
@@ -533,7 +584,8 @@ void DocumentEditor::indentLess()
 {
     QTextCursor cursor = textCursor();
     int indent = cursor.blockFormat().indent();
-    if (indent > 0) {
+    if (indent > 0)
+    {
         QTextBlockFormat fmt;
         fmt.setIndent(indent - 1);
         cursor.mergeBlockFormat(fmt);
@@ -548,8 +600,7 @@ void DocumentEditor::indentLess()
 void DocumentEditor::setLineSpacing(qreal spacing)
 {
     QTextBlockFormat fmt;
-    fmt.setLineHeight(static_cast<int>(spacing * 100),
-        QTextBlockFormat::ProportionalHeight);
+    fmt.setLineHeight(static_cast<int>(spacing * 100), QTextBlockFormat::ProportionalHeight);
     QTextCursor cursor = textCursor();
     cursor.mergeBlockFormat(fmt);
     setTextCursor(cursor);
@@ -666,14 +717,15 @@ void DocumentEditor::setSpellChecker(std::shared_ptr<SpellChecker> checker)
     if (m_spellChecker == checker)
         return;
     m_spellChecker = std::move(checker);
-    if (m_spellCheckEnabled) {
-        if (m_spellHighlighter) {
+    if (m_spellCheckEnabled)
+    {
+        if (m_spellHighlighter)
+        {
             m_spellHighlighter->setDocument(nullptr);
             delete m_spellHighlighter;
         }
-        m_spellHighlighter = m_spellChecker
-            ? new SpellCheckHighlighter(document(), m_spellChecker)
-            : nullptr;
+        m_spellHighlighter =
+            m_spellChecker ? new SpellCheckHighlighter(document(), m_spellChecker) : nullptr;
     }
 }
 
@@ -687,9 +739,12 @@ void DocumentEditor::setSpellCheckEnabled(bool enabled)
     if (m_spellCheckEnabled == enabled)
         return;
     m_spellCheckEnabled = enabled;
-    if (enabled && m_spellChecker && !m_spellHighlighter) {
+    if (enabled && m_spellChecker && !m_spellHighlighter)
+    {
         m_spellHighlighter = new SpellCheckHighlighter(document(), m_spellChecker);
-    } else if (!enabled && m_spellHighlighter) {
+    }
+    else if (!enabled && m_spellHighlighter)
+    {
         m_spellHighlighter->setDocument(nullptr);
         delete m_spellHighlighter;
         m_spellHighlighter = nullptr;
@@ -703,14 +758,16 @@ void DocumentEditor::setSpellCheckEnabled(bool enabled)
 bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
 {
     // Validate input filename
-    if (filename.isEmpty()) {
+    if (filename.isEmpty())
+    {
         if (errorDetail)
             *errorDetail = tr("Filename cannot be empty.");
         return false;
     }
 
     // Check for path traversal attempts
-    if (!isSafeFilePath(filename)) {
+    if (!isSafeFilePath(filename))
+    {
         if (errorDetail)
             *errorDetail = tr("Invalid file path detected.");
         return false;
@@ -718,7 +775,8 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
 
     QFileInfo fi(filename);
     QFile file(filename);
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (!file.open(QIODevice::ReadOnly))
+    {
         if (errorDetail)
             *errorDetail = tr("The file could not be read: %1").arg(file.errorString());
         return false;
@@ -726,7 +784,8 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
 
     constexpr qint64 kMaxFileSize = 50 * 1024 * 1024;
     constexpr qint64 kMaxFileSizeMB = 50;
-    if (file.size() > kMaxFileSize) {
+    if (file.size() > kMaxFileSize)
+    {
         file.close();
         if (errorDetail)
             *errorDetail = tr("The file is too large to open (max %1 MB).").arg(kMaxFileSizeMB);
@@ -745,37 +804,53 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
     QString ext = fi.suffix().toLower();
 
     bool ok = false;
-    if (ext == QStringLiteral("xaml") || ext == QStringLiteral("dexml")) {
+    if (ext == QStringLiteral("xaml") || ext == QStringLiteral("dexml"))
+    {
         QString xml = QString::fromUtf8(data);
-        ok = XamlConverter::loadFromXaml(xml, &tempDoc, m_pageMargins, m_pageBackground,
-                                         fi.absolutePath());
+        ok = XamlConverter::loadFromXaml(
+            xml, &tempDoc, m_pageMargins, m_pageBackground, fi.absolutePath());
         if (!ok && errorDetail)
             *errorDetail = tr("The file could not be opened as an XAML document.");
-    } else if (ext == QStringLiteral("html") || ext == QStringLiteral("htm")) {
+    }
+    else if (ext == QStringLiteral("html") || ext == QStringLiteral("htm"))
+    {
         QString html = QString::fromUtf8(data);
         tempDoc.setHtml(html);
         ok = true;
-    } else if (ext == QStringLiteral("docx")) {
+    }
+    else if (ext == QStringLiteral("docx"))
+    {
         ok = DocxConverter::loadFromDocx(data, &tempDoc, m_pageMargins, m_pageBackground);
         if (!ok && errorDetail)
             *errorDetail = tr("The file could not be opened as a Word (.docx) document.");
-    } else if (ext == QStringLiteral("rtf")) {
+    }
+    else if (ext == QStringLiteral("rtf"))
+    {
         ok = RtfConverter::loadFromRtf(data, &tempDoc);
         if (!ok && errorDetail)
-            *errorDetail = tr("The file could not be opened as a Rich Text Format (.rtf) document.");
-    } else if (ext == QStringLiteral("txt")) {
+            *errorDetail =
+                tr("The file could not be opened as a Rich Text Format (.rtf) document.");
+    }
+    else if (ext == QStringLiteral("txt"))
+    {
         tempDoc.setPlainText(QString::fromUtf8(data));
         ok = true;
-    } else if (ext.isEmpty()) {
-        if (isLikelyBinary(data)) {
+    }
+    else if (ext.isEmpty())
+    {
+        if (isLikelyBinary(data))
+        {
             if (errorDetail)
                 *errorDetail = tr("The file appears to be a binary format that cannot be opened.");
             return false;
         }
         tempDoc.setPlainText(QString::fromUtf8(data));
         ok = true;
-    } else {
-        if (isLikelyBinary(data)) {
+    }
+    else
+    {
+        if (isLikelyBinary(data))
+        {
             if (errorDetail)
                 *errorDetail = tr("The file format \"%1\" is not supported.").arg(ext);
             return false;
@@ -784,7 +859,8 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
         ok = true;
     }
 
-    if (!ok) {
+    if (!ok)
+    {
         if (errorDetail && errorDetail->isEmpty())
             *errorDetail = tr("The file could not be read.");
         return false;
@@ -815,9 +891,9 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
     return true;
 }
 
-void DocumentEditor::restoreDocument(const QTextDocument *source)
+void DocumentEditor::restoreDocument(const QTextDocument* source)
 {
-    QTextDocument *doc = document();
+    QTextDocument* doc = document();
     const QSizeF pageSize = source->pageSize();
     const qreal margin = source->documentMargin();
 
@@ -835,7 +911,7 @@ void DocumentEditor::restoreDocument(const QTextDocument *source)
     doc->setModified(false);
 }
 
-bool DocumentEditor::isLikelyBinary(const QByteArray &data) const
+bool DocumentEditor::isLikelyBinary(const QByteArray& data) const
 {
     if (data.isEmpty())
         return false;
@@ -845,7 +921,8 @@ bool DocumentEditor::isLikelyBinary(const QByteArray &data) const
     int nonPrintableCount = 0;
     int sampleSize = qMin(total, 65536);
 
-    for (int i = 0; i < sampleSize; ++i) {
+    for (int i = 0; i < sampleSize; ++i)
+    {
         unsigned char c = static_cast<unsigned char>(data[i]);
         if (c == '\0')
             ++nullCount;
@@ -862,7 +939,8 @@ bool DocumentEditor::isLikelyBinary(const QByteArray &data) const
     return false;
 }
 
-bool DocumentEditor::saveToFile(const QString& filename, bool updateDocumentName, QString* errorDetail)
+bool DocumentEditor::saveToFile(
+    const QString& filename, bool updateDocumentName, QString* errorDetail)
 {
     auto fail = [&errorDetail](const QString& message) {
         if (errorDetail)
@@ -871,13 +949,15 @@ bool DocumentEditor::saveToFile(const QString& filename, bool updateDocumentName
     };
 
     // Validate input filename
-    if (filename.isEmpty()) {
+    if (filename.isEmpty())
+    {
         qWarning() << "Cannot save to empty filename";
         return fail(tr("Cannot save to an empty filename."));
     }
 
     // Check for path traversal attempts
-    if (!isSafeFilePath(filename)) {
+    if (!isSafeFilePath(filename))
+    {
         qWarning() << "Invalid file path detected in saveToFile:" << filename;
         return fail(tr("The file path is invalid."));
     }
@@ -889,21 +969,31 @@ bool DocumentEditor::saveToFile(const QString& filename, bool updateDocumentName
     // failure never truncates the user's previous file.
     QByteArray payload;
     bool allowEmptyPayload = false;
-    if (ext == QStringLiteral("xaml") || ext == QStringLiteral("dexml")) {
+    if (ext == QStringLiteral("xaml") || ext == QStringLiteral("dexml"))
+    {
         payload = XamlConverter::saveToXaml(document(), m_pageMargins, m_pageBackground).toUtf8();
-    } else if (ext == QStringLiteral("html") || ext == QStringLiteral("htm")) {
+    }
+    else if (ext == QStringLiteral("html") || ext == QStringLiteral("htm"))
+    {
         payload = toHtml().toUtf8();
         allowEmptyPayload = true;
-    } else if (ext == QStringLiteral("docx")) {
+    }
+    else if (ext == QStringLiteral("docx"))
+    {
         payload = DocxConverter::saveToDocx(document(), m_pageMargins, m_pageBackground);
-    } else if (ext == QStringLiteral("rtf")) {
+    }
+    else if (ext == QStringLiteral("rtf"))
+    {
         payload = RtfConverter::saveToRtf(document());
-    } else {
+    }
+    else
+    {
         payload = toPlainText().toUtf8();
         allowEmptyPayload = true;
     }
 
-    if (payload.isEmpty() && !allowEmptyPayload) {
+    if (payload.isEmpty() && !allowEmptyPayload)
+    {
         qWarning() << "Converter produced no output for" << filename;
         return fail(tr("The document could not be converted to the requested format."));
     }
@@ -911,17 +1001,21 @@ bool DocumentEditor::saveToFile(const QString& filename, bool updateDocumentName
     // QSaveFile writes to a sibling temp file and atomically renames on commit(),
     // so the destination is never left half-written.
     QSaveFile file(filename);
-    if (!file.open(QIODevice::WriteOnly)) {
-        qWarning() << "Failed to open file for writing:" << filename << "Error:" << file.errorString();
+    if (!file.open(QIODevice::WriteOnly))
+    {
+        qWarning() << "Failed to open file for writing:" << filename
+                   << "Error:" << file.errorString();
         return fail(tr("Could not open the file for writing:\n%1").arg(file.errorString()));
     }
 
-    if (file.write(payload) != payload.size() || !file.commit()) {
+    if (file.write(payload) != payload.size() || !file.commit())
+    {
         qWarning() << "Failed to write file:" << filename << "Error:" << file.errorString();
         return fail(tr("Could not write the file:\n%1").arg(file.errorString()));
     }
 
-    if (updateDocumentName) {
+    if (updateDocumentName)
+    {
         m_documentName = filename;
         m_fileChanged = false;
         emit modifiedChanged(false);
@@ -938,15 +1032,20 @@ bool DocumentEditor::saveToFile(const QString& filename, bool updateDocumentName
 
 void DocumentEditor::keyPressEvent(QKeyEvent* event)
 {
-    if (event->key() == Qt::Key_Tab) {
+    if (event->key() == Qt::Key_Tab)
+    {
         QTextCursor cursor = textCursor();
         QTextBlock block = cursor.block();
 
         // Inside a list — increase/decrease list indent
-        if (QTextList* list = block.textList()) {
-            if (event->modifiers() & Qt::ShiftModifier) {
+        if (QTextList* list = block.textList())
+        {
+            if (event->modifiers() & Qt::ShiftModifier)
+            {
                 indentLess();
-            } else {
+            }
+            else
+            {
                 QTextListFormat fmt = list->format();
                 fmt.setIndent(fmt.indent() + 1);
                 list->setFormat(fmt);
@@ -956,8 +1055,10 @@ void DocumentEditor::keyPressEvent(QKeyEvent* event)
 
         // Inside a table — move to next/previous cell
         QTextTable* table = cursor.currentTable();
-        if (table) {
-            if (event->modifiers() & Qt::ShiftModifier) {
+        if (table)
+        {
+            if (event->modifiers() & Qt::ShiftModifier)
+            {
                 QTextCursor prevCursor = cursor;
                 prevCursor.movePosition(QTextCursor::PreviousCell);
                 if (prevCursor.currentTable() == table)
@@ -967,7 +1068,8 @@ void DocumentEditor::keyPressEvent(QKeyEvent* event)
             // If at end of last cell, insert a new row
             int curRow = table->cellAt(cursor).row();
             int curCol = table->cellAt(cursor).column();
-            if (curRow == table->rows() - 1 && curCol == table->columns() - 1) {
+            if (curRow == table->rows() - 1 && curCol == table->columns() - 1)
+            {
                 table->appendRows(1);
                 cursor = table->cellAt(curRow + 1, 0).firstCursorPosition();
                 setTextCursor(cursor);
@@ -981,13 +1083,15 @@ void DocumentEditor::keyPressEvent(QKeyEvent* event)
         }
 
         // Default: increase block indent
-        if (event->modifiers() & Qt::ShiftModifier) {
+        if (event->modifiers() & Qt::ShiftModifier)
+        {
             indentLess();
-        } else {
+        }
+        else
+        {
             indentMore();
         }
         return;
     }
     QTextEdit::keyPressEvent(event);
 }
-

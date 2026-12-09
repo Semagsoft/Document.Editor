@@ -1,14 +1,13 @@
 #include "ThemeManager.h"
 
 #include <QApplication>
-#include <QPalette>
-#include <QStyleFactory>
-#include <QStyle>
 #include <QFile>
+#include <QPalette>
+#include <QStyle>
+#include <QStyleFactory>
 #include <QTextStream>
 
-ThemeManager::ThemeManager(QObject *parent)
-    : QObject(parent)
+ThemeManager::ThemeManager(QObject* parent) : QObject(parent)
 {
     setTheme(Office2010Blue);
 }
@@ -33,7 +32,8 @@ void ThemeManager::setTheme(Theme theme)
 void ThemeManager::setPalette(Theme theme) const
 {
     QPalette pal;
-    switch (theme) {
+    switch (theme)
+    {
     case Office2010Blue:
         pal.setColor(QPalette::Window, QColor(222, 234, 246));
         pal.setColor(QPalette::WindowText, Qt::black);
@@ -137,13 +137,26 @@ void ThemeManager::setPalette(Theme theme) const
 QString ThemeManager::loadStylesheet(Theme theme) const
 {
     QString path;
-    switch (theme) {
-    case Office2010Blue:   path = QStringLiteral(":/styles/office2010blue.qss"); break;
-    case Office2010Silver: path = QStringLiteral(":/styles/office2010silver.qss"); break;
-    case Office2010Black:  path = QStringLiteral(":/styles/office2010black.qss"); break;
-    case Office2013:       path = QStringLiteral(":/styles/office2013.qss"); break;
-    case Windows8:         path = QStringLiteral(":/styles/windows8.qss"); break;
-    case Dark:             path = QStringLiteral(":/styles/dark.qss"); break;
+    switch (theme)
+    {
+    case Office2010Blue:
+        path = QStringLiteral(":/styles/office2010blue.qss");
+        break;
+    case Office2010Silver:
+        path = QStringLiteral(":/styles/office2010silver.qss");
+        break;
+    case Office2010Black:
+        path = QStringLiteral(":/styles/office2010black.qss");
+        break;
+    case Office2013:
+        path = QStringLiteral(":/styles/office2013.qss");
+        break;
+    case Windows8:
+        path = QStringLiteral(":/styles/windows8.qss");
+        break;
+    case Dark:
+        path = QStringLiteral(":/styles/dark.qss");
+        break;
     }
 
     QFile file(path);

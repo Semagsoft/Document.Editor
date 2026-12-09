@@ -26,7 +26,7 @@ class Settings : public QObject
     Q_OBJECT
 
 public:
-    explicit Settings(QObject *parent = nullptr);
+    explicit Settings(QObject* parent = nullptr);
     ~Settings() override;
 
     void load();
@@ -34,7 +34,7 @@ public:
 
     // Window geometry
     QRect windowGeometry() const;
-    void setWindowGeometry(const QRect &rect);
+    void setWindowGeometry(const QRect& rect);
     bool windowMaximized() const;
     void setWindowMaximized(bool maximized);
     bool showRuler() const;
@@ -42,7 +42,7 @@ public:
     bool showStatusBar() const;
     void setShowStatusBar(bool show);
     QByteArray mainWindowState() const;
-    void setMainWindowState(const QByteArray &state);
+    void setMainWindowState(const QByteArray& state);
 
     // General options
     int startupMode() const;
@@ -60,7 +60,7 @@ public:
 
     // Font
     QFont defaultFont() const;
-    void setDefaultFont(const QFont &font);
+    void setDefaultFont(const QFont& font);
     int defaultFontSize() const;
     void setDefaultFontSize(int size);
 
@@ -78,8 +78,8 @@ public:
 
     // Recent files
     QStringList recentFiles() const;
-    void setRecentFiles(const QStringList &files);
-    void addRecentFile(const QString &file);
+    void setRecentFiles(const QStringList& files);
+    void addRecentFile(const QString& file);
     void clearRecentFiles();
     bool showRecentDocuments() const;
     void setShowRecentDocuments(bool show);
@@ -90,7 +90,7 @@ public:
 
     // Templates
     QString templatesFolder() const;
-    void setTemplatesFolder(const QString &folder);
+    void setTemplatesFolder(const QString& folder);
 
     // Text-to-Speech
     int ttsVoice() const;
@@ -117,11 +117,11 @@ private:
 
     QSettings m_settings;
 
-    WindowSettings *m_windowSettings = nullptr;
-    AppearanceSettings *m_appearanceSettings = nullptr;
-    EditingSettings *m_editingSettings = nullptr;
-    GeneralSettings *m_generalSettings = nullptr;
-    TtsSettings *m_ttsSettings = nullptr;
-    PluginsSettings *m_pluginsSettings = nullptr;
-    RecentFilesSettings *m_recentFilesSettings = nullptr;
+    WindowSettings* m_windowSettings = nullptr;
+    AppearanceSettings* m_appearanceSettings = nullptr;
+    EditingSettings* m_editingSettings = nullptr;
+    GeneralSettings* m_generalSettings = nullptr;
+    TtsSettings* m_ttsSettings = nullptr;
+    PluginsSettings* m_pluginsSettings = nullptr;
+    RecentFilesSettings* m_recentFilesSettings = nullptr;
 };

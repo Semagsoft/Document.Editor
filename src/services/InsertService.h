@@ -16,31 +16,31 @@ class InsertService : public QObject
     Q_OBJECT
 
 public:
-    explicit InsertService(QObject *parent = nullptr);
+    explicit InsertService(QObject* parent = nullptr);
 
-    static void insertTableInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertImageInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertShapeInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertChartInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertLinkInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertSymbolInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertHorizontalLineInteractive(DocumentEditor *editor);
-    static void insertDateInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertTimeInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertVideoInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertHeader(DocumentEditor *editor);
-    static void insertFooter(DocumentEditor *editor);
+    static void insertTableInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertImageInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertShapeInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertChartInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertLinkInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertSymbolInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertHorizontalLineInteractive(DocumentEditor* editor);
+    static void insertDateInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertTimeInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertVideoInteractive(QWidget* parent, DocumentEditor* editor);
+    static void insertHeader(DocumentEditor* editor);
+    static void insertFooter(DocumentEditor* editor);
 
     // Embed an image file into the editor's document as an image resource,
     // keyed by a hash of the path so same-basename files in different folders
     // do not collide.
-    static void embedImageInDocument(DocumentEditor *editor, const QString &path,
-                                     qreal width = 0, qreal height = 0);
+    static void embedImageInDocument(
+        DocumentEditor* editor, const QString& path, qreal width = 0, qreal height = 0);
 
 private:
     // Defense-in-depth for URLs that end up inside an href attribute: only
     // schemes the app supports may pass. A javascript:/data: href would
     // otherwise sail straight into exported HTML. An empty scheme is treated
     // as a relative/local link and allowed.
-    static QString sanitizedHref(const QString &url, const QStringList &allowedSchemes);
+    static QString sanitizedHref(const QString& url, const QStringList& allowedSchemes);
 };

@@ -1,27 +1,26 @@
 #include "ReplaceDialog.h"
 
-#include <QVBoxLayout>
+#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QCheckBox>
 #include <QPushButton>
+#include <QVBoxLayout>
 
-ReplaceDialog::ReplaceDialog(QWidget *parent)
-    : QDialog(parent)
+ReplaceDialog::ReplaceDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Replace"));
     setFixedSize(400, 220);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
-    auto *findLayout = new QHBoxLayout();
+    auto* findLayout = new QHBoxLayout();
     findLayout->addWidget(new QLabel(tr("Find what:")));
     m_findEdit = new QLineEdit();
     findLayout->addWidget(m_findEdit);
     layout->addLayout(findLayout);
 
-    auto *replaceLayout = new QHBoxLayout();
+    auto* replaceLayout = new QHBoxLayout();
     replaceLayout->addWidget(new QLabel(tr("Replace with:")));
     m_replaceEdit = new QLineEdit();
     replaceLayout->addWidget(m_replaceEdit);
@@ -32,11 +31,11 @@ ReplaceDialog::ReplaceDialog(QWidget *parent)
 
     layout->addStretch();
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *findNextBtn = new QPushButton(tr("Find Next"));
-    auto *replaceBtn = new QPushButton(tr("Replace"));
-    auto *replaceAllBtn = new QPushButton(tr("Replace All"));
-    auto *closeBtn = new QPushButton(tr("Close"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* findNextBtn = new QPushButton(tr("Find Next"));
+    auto* replaceBtn = new QPushButton(tr("Replace"));
+    auto* replaceAllBtn = new QPushButton(tr("Replace All"));
+    auto* closeBtn = new QPushButton(tr("Close"));
     btnLayout->addWidget(findNextBtn);
     btnLayout->addWidget(replaceBtn);
     btnLayout->addWidget(replaceAllBtn);

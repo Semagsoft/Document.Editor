@@ -1,10 +1,8 @@
 #include "RecentFilesSettings.h"
 
-RecentFilesSettings::RecentFilesSettings(QSettings *settings, QObject *parent)
-    : QObject(parent)
-    , m_settings(settings)
-{
-}
+RecentFilesSettings::RecentFilesSettings(QSettings* settings, QObject* parent)
+    : QObject(parent), m_settings(settings)
+{ }
 
 void RecentFilesSettings::load()
 {
@@ -30,14 +28,14 @@ void RecentFilesSettings::persist()
     m_settings->endGroup();
 }
 
-void RecentFilesSettings::setRecentFiles(const QStringList &files)
+void RecentFilesSettings::setRecentFiles(const QStringList& files)
 {
     m_recentFiles = files;
     persist();
     emit recentFilesChanged();
 }
 
-void RecentFilesSettings::addRecentFile(const QString &file)
+void RecentFilesSettings::addRecentFile(const QString& file)
 {
     m_recentFiles.removeAll(file);
     m_recentFiles.prepend(file);

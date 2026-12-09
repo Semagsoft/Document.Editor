@@ -1,29 +1,30 @@
 #pragma once
 
-#include <QWidget>
-#include <QString>
 #include <QList>
+#include <QString>
+#include <QWidget>
 
 class SymbolPicker : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit SymbolPicker(QWidget *parent = nullptr);
+    explicit SymbolPicker(QWidget* parent = nullptr);
 
     QSize sizeHint() const override;
 
 signals:
-    void symbolSelected(const QString &symbol);
+    void symbolSelected(const QString& symbol);
 
 protected:
-    void paintEvent(QPaintEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void leaveEvent(QEvent *event) override;
-    void mousePressEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
 
 private:
-    struct Symbol {
+    struct Symbol
+    {
         QString character;
         QString category;
     };

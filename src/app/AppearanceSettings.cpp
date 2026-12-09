@@ -1,11 +1,8 @@
 #include "AppearanceSettings.h"
 
-AppearanceSettings::AppearanceSettings(QObject *parent)
-    : QObject(parent)
-{
-}
+AppearanceSettings::AppearanceSettings(QObject* parent) : QObject(parent) { }
 
-void AppearanceSettings::load(QSettings &settings)
+void AppearanceSettings::load(QSettings& settings)
 {
     settings.beginGroup(QStringLiteral("Options"));
     m_theme = settings.value(QStringLiteral("Theme"), 0).toInt();
@@ -20,7 +17,7 @@ void AppearanceSettings::load(QSettings &settings)
     settings.endGroup();
 }
 
-void AppearanceSettings::save(QSettings &settings) const
+void AppearanceSettings::save(QSettings& settings) const
 {
     settings.beginGroup(QStringLiteral("Options"));
     settings.setValue(QStringLiteral("Theme"), m_theme);
@@ -42,7 +39,7 @@ void AppearanceSettings::setEnableGlass(bool enable)
     emit settingsChanged();
 }
 
-void AppearanceSettings::setDefaultFont(const QFont &font)
+void AppearanceSettings::setDefaultFont(const QFont& font)
 {
     m_defaultFont = font;
     emit settingsChanged();

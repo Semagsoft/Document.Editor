@@ -1,10 +1,10 @@
-#include <QTest>
-#include <QSignalSpy>
+#include "app/Settings.h"
 #include <QFont>
 #include <QRect>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QTemporaryDir>
-#include "app/Settings.h"
+#include <QTest>
 
 class TestSettings : public QObject
 {
@@ -16,8 +16,7 @@ private slots:
     {
         // Redirect QSettings so tests never touch the user's real config.
         QVERIFY(m_tempDir.isValid());
-        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
-                           m_tempDir.path());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_tempDir.path());
         QSettings::setDefaultFormat(QSettings::IniFormat);
     }
 

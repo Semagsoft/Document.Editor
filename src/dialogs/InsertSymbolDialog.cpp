@@ -1,18 +1,17 @@
 #include "InsertSymbolDialog.h"
 #include "widgets/SymbolPicker.h"
 
-#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QHBoxLayout>
+#include <QVBoxLayout>
 
-InsertSymbolDialog::InsertSymbolDialog(QWidget *parent)
-    : QDialog(parent)
+InsertSymbolDialog::InsertSymbolDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Insert Symbol"));
     setFixedSize(360, 320);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
     layout->addWidget(new QLabel(tr("Select a symbol:")));
 
@@ -21,15 +20,15 @@ InsertSymbolDialog::InsertSymbolDialog(QWidget *parent)
 
     layout->addStretch();
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("Insert"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("Insert"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);
     layout->addLayout(btnLayout);
 
-    connect(m_symbolPicker, &SymbolPicker::symbolSelected, this, [this](const QString &symbol) {
+    connect(m_symbolPicker, &SymbolPicker::symbolSelected, this, [this](const QString& symbol) {
         if (!symbol.isEmpty())
             m_symbol = symbol.at(0);
     });

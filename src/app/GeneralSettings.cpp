@@ -1,22 +1,21 @@
 #include "GeneralSettings.h"
 
-GeneralSettings::GeneralSettings(QObject *parent)
-    : QObject(parent)
-{
-}
+GeneralSettings::GeneralSettings(QObject* parent) : QObject(parent) { }
 
-void GeneralSettings::load(QSettings &settings)
+void GeneralSettings::load(QSettings& settings)
 {
     settings.beginGroup(QStringLiteral("Options"));
     m_startupMode = settings.value(QStringLiteral("StartupMode"), 0).toInt();
     m_showStartupDialog = settings.value(QStringLiteral("ShowStartupDialog"), true).toBool();
-    m_checkForUpdatesOnStartup = settings.value(QStringLiteral("CheckForUpdatesOnStartup"), true).toBool();
+    m_checkForUpdatesOnStartup =
+        settings.value(QStringLiteral("CheckForUpdatesOnStartup"), true).toBool();
     m_autosaveEnabled = settings.value(QStringLiteral("AutosaveEnabled"), true).toBool();
-    m_autosaveIntervalMinutes = settings.value(QStringLiteral("AutosaveIntervalMinutes"), 5).toInt();
+    m_autosaveIntervalMinutes =
+        settings.value(QStringLiteral("AutosaveIntervalMinutes"), 5).toInt();
     settings.endGroup();
 }
 
-void GeneralSettings::save(QSettings &settings) const
+void GeneralSettings::save(QSettings& settings) const
 {
     settings.beginGroup(QStringLiteral("Options"));
     settings.setValue(QStringLiteral("StartupMode"), m_startupMode);

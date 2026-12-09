@@ -11,8 +11,8 @@ class PrintService : public QObject
     Q_OBJECT
 
 public:
-    explicit PrintService(QObject *parent = nullptr);
+    explicit PrintService(QObject* parent = nullptr);
 
-    void printDocument(DocumentEditor *editor, QWidget *parentWidget);
-    void pageSetup(DocumentEditor *editor, QWidget *parentWidget);
+    void printDocument(DocumentEditor* editor, QWidget* parentWidget);
+    void pageSetup(DocumentEditor* editor, QWidget* parentWidget);
 };

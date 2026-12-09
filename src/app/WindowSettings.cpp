@@ -1,15 +1,12 @@
 #include "WindowSettings.h"
 
-WindowSettings::WindowSettings(QObject *parent)
-    : QObject(parent)
-{
-}
+WindowSettings::WindowSettings(QObject* parent) : QObject(parent) { }
 
-void WindowSettings::load(QSettings &settings)
+void WindowSettings::load(QSettings& settings)
 {
     settings.beginGroup(QStringLiteral("MainWindow"));
-    m_windowGeometry = settings.value(QStringLiteral("Geometry"),
-                                      QRect(100, 100, 1024, 720)).toRect();
+    m_windowGeometry =
+        settings.value(QStringLiteral("Geometry"), QRect(100, 100, 1024, 720)).toRect();
     m_windowMaximized = settings.value(QStringLiteral("Maximized"), false).toBool();
     m_showRuler = settings.value(QStringLiteral("ShowRuler"), true).toBool();
     m_showStatusBar = settings.value(QStringLiteral("ShowStatusBar"), true).toBool();
@@ -17,7 +14,7 @@ void WindowSettings::load(QSettings &settings)
     settings.endGroup();
 }
 
-void WindowSettings::save(QSettings &settings) const
+void WindowSettings::save(QSettings& settings) const
 {
     settings.beginGroup(QStringLiteral("MainWindow"));
     settings.setValue(QStringLiteral("Geometry"), m_windowGeometry);
@@ -28,7 +25,7 @@ void WindowSettings::save(QSettings &settings) const
     settings.endGroup();
 }
 
-void WindowSettings::setWindowGeometry(const QRect &rect)
+void WindowSettings::setWindowGeometry(const QRect& rect)
 {
     m_windowGeometry = rect;
     emit settingsChanged();
@@ -52,7 +49,7 @@ void WindowSettings::setShowStatusBar(bool show)
     emit settingsChanged();
 }
 
-void WindowSettings::setMainWindowState(const QByteArray &state)
+void WindowSettings::setMainWindowState(const QByteArray& state)
 {
     m_mainWindowState = state;
 }

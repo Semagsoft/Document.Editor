@@ -6,6 +6,6 @@
 class RtfConverter
 {
 public:
-    static bool loadFromRtf(const QByteArray &rtfData, QTextDocument *doc);
-    static QByteArray saveToRtf(const QTextDocument *doc);
+    static bool loadFromRtf(const QByteArray& rtfData, QTextDocument* doc);
+    static QByteArray saveToRtf(const QTextDocument* doc);
 };

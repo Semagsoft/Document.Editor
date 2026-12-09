@@ -7,22 +7,22 @@
 //
 // These tests exercise the security surface: DOCX parses untrusted ZIP + OOXML,
 // XAML parses untrusted XML, RTF parses untrusted control-word streams.
+#include <QByteArray>
+#include <QColor>
+#include <QMap>
+#include <QMarginsF>
 #include <QTest>
-#include <QTextDocument>
-#include <QTextCursor>
 #include <QTextBlock>
 #include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTextFrame>
 #include <QTextTable>
-#include <QMarginsF>
-#include <QColor>
-#include <QByteArray>
 #include <QXmlStreamWriter>
-#include <QMap>
 
 #include "converters/DocxConverter.h"
-#include "converters/XamlConverter.h"
 #include "converters/RtfConverter.h"
+#include "converters/XamlConverter.h"
 
 #include "miniz.h"
 
@@ -30,17 +30,16 @@
 // ZIP helpers (miniz is linked publicly via de_objects)
 // ---------------------------------------------------------------------------
 
-static size_t zipWriteCallback(void *pOpaque, mz_uint64 /*fileOfs*/,
-                               const void *pBuf, size_t n)
+static size_t zipWriteCallback(void* pOpaque, mz_uint64 /*fileOfs*/, const void* pBuf, size_t n)
 {
-    QByteArray *buffer = static_cast<QByteArray *>(pOpaque);
-    buffer->append(static_cast<const char *>(pBuf), static_cast<int>(n));
+    QByteArray* buffer = static_cast<QByteArray*>(pOpaque);
+    buffer->append(static_cast<const char*>(pBuf), static_cast<int>(n));
     return n;
 }
 
 // Build an in-memory ZIP containing the given files. Returns an empty
 // QByteArray if any step fails (callers should check !result.isEmpty()).
-static QByteArray makeZip(const QMap<QString, QByteArray> &files)
+static QByteArray makeZip(const QMap<QString, QByteArray>& files)
 {
     mz_zip_archive zip;
     mz_zip_zero_struct(&zip);
@@ -49,10 +48,13 @@ static QByteArray makeZip(const QMap<QString, QByteArray> &files)
     zip.m_pIO_opaque = &buffer;
     if (!mz_zip_writer_init_v2(&zip, 0, 0))
         return {};
-    for (auto it = files.cbegin(); it != files.cend(); ++it) {
-        if (!mz_zip_writer_add_mem(&zip, it.key().toUtf8().constData(),
-                                   it.value().constData(), it.value().size(),
-                                   MZ_BEST_COMPRESSION))
+    for (auto it = files.cbegin(); it != files.cend(); ++it)
+    {
+        if (!mz_zip_writer_add_mem(&zip,
+                it.key().toUtf8().constData(),
+                it.value().constData(),
+                it.value().size(),
+                MZ_BEST_COMPRESSION))
             return {};
     }
     if (!mz_zip_writer_finalize_archive(&zip))
@@ -70,7 +72,8 @@ static QByteArray minimalDocXml()
         "  <w:body>\n"
         "    <w:p><w:r><w:t>Hello</w:t></w:r></w:p>\n"
         "  </w:body>\n"
-        "</w:document>\n").toUtf8();
+        "</w:document>\n")
+        .toUtf8();
 }
 
 // A minimal _rels/document.xml.rels declaring one image relationship.
@@ -79,9 +82,14 @@ static QByteArray relsXml()
     return QStringLiteral(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
-        "  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image1.png\"/>\n"
-        "  <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"https://example.com\"/>\n"
-        "</Relationships>\n").toUtf8();
+        "  <Relationship Id=\"rId1\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
+        "Target=\"media/image1.png\"/>\n"
+        "  <Relationship Id=\"rId2\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" "
+        "Target=\"https://example.com\"/>\n"
+        "</Relationships>\n")
+        .toUtf8();
 }
 
 // A minimal [Content_Types].xml.
@@ -91,9 +99,11 @@ static QByteArray contentTypesXml()
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n"
         "  <Default Extension=\"xml\" ContentType=\"application/xml\"/>\n"
-        "  <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n"
+        "  <Default Extension=\"rels\" "
+        "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n"
         "  <Default Extension=\"png\" ContentType=\"image/png\"/>\n"
-        "</Types>\n").toUtf8();
+        "</Types>\n")
+        .toUtf8();
 }
 
 // A minimal valid DOCX (document.xml + content types + rels + a tiny PNG image).
@@ -104,10 +114,10 @@ static QByteArray validDocx()
     files["word/_rels/document.xml.rels"] = relsXml();
     files["[Content_Types].xml"] = contentTypesXml();
     // Tiny valid 1x1 PNG.
-    files["word/media/image1.png"] = QByteArray::fromHex(
-        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
-        "0000000c4944415408d7c3f9cf000000020001e221bc350000000049454e44ae42"
-        "6082");
+    files["word/media/image1.png"] =
+        QByteArray::fromHex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+                            "0000000c4944415408d7c3f9cf000000020001e221bc350000000049454e44ae42"
+                            "6082");
     return makeZip(files);
 }
 
@@ -116,7 +126,7 @@ class TestMalformedInput : public QObject
     Q_OBJECT
 
 private:
-    static bool loadDocx(const QByteArray &data)
+    static bool loadDocx(const QByteArray& data)
     {
         QTextDocument doc;
         QMarginsF margins;
@@ -124,7 +134,7 @@ private:
         return DocxConverter::loadFromDocx(data, &doc, margins, bg);
     }
 
-    static bool loadXaml(const QString &xml)
+    static bool loadXaml(const QString& xml)
     {
         QTextDocument doc;
         QMarginsF margins;
@@ -132,7 +142,7 @@ private:
         return XamlConverter::loadFromXaml(xml, &doc, margins, bg);
     }
 
-    static bool loadRtf(const QByteArray &rtf)
+    static bool loadRtf(const QByteArray& rtf)
     {
         QTextDocument doc;
         return RtfConverter::loadFromRtf(rtf, &doc);
@@ -142,10 +152,7 @@ private slots:
     // =====================================================================
     // DOCX: empty / non-ZIP / truncated
     // =====================================================================
-    void docxEmptyInput()
-    {
-        QVERIFY(!loadDocx(QByteArray()));
-    }
+    void docxEmptyInput() { QVERIFY(!loadDocx(QByteArray())); }
 
     void docxNotAZip()
     {
@@ -177,7 +184,8 @@ private slots:
     void docxZipWithInvalidXml()
     {
         QMap<QString, QByteArray> files;
-        files["word/document.xml"] = QByteArrayLiteral("<w:document><w:body><w:p><w:r><w:t>unclosed");
+        files["word/document.xml"] =
+            QByteArrayLiteral("<w:document><w:body><w:p><w:r><w:t>unclosed");
         files["[Content_Types].xml"] = contentTypesXml();
         QVERIFY(!loadDocx(makeZip(files)));
     }
@@ -188,7 +196,8 @@ private slots:
         // Mismatched tags, illegal characters, deep nesting.
         QString xml = QStringLiteral(
             "<?xml version=\"1.0\"?>\n"
-            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\n"
+            "<w:document "
+            "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\n"
             "<w:body>");
         for (int i = 0; i < 10000; ++i)
             xml += QStringLiteral("<w:p>");
@@ -208,36 +217,36 @@ private slots:
         // (it exceeds kMaxEntrySize) rather than allocate 4 GiB.
         QByteArray localHeader;
         localHeader.append(QByteArray::fromHex("504b0304")); // local file signature
-        localHeader.append(QByteArray::fromHex("1400"));     // version needed
-        localHeader.append(QByteArray::fromHex("0000"));     // general purpose bit flag
-        localHeader.append(QByteArray::fromHex("0000"));     // compression method (none)
+        localHeader.append(QByteArray::fromHex("1400")); // version needed
+        localHeader.append(QByteArray::fromHex("0000")); // general purpose bit flag
+        localHeader.append(QByteArray::fromHex("0000")); // compression method (none)
         localHeader.append(QByteArray::fromHex("5a4b184f")); // mod time/date (dummy)
         localHeader.append(QByteArray::fromHex("12345678")); // crc32 (dummy)
         localHeader.append(QByteArray::fromHex("ffffffff")); // compressed size (4 GiB)
         localHeader.append(QByteArray::fromHex("ffffffff")); // uncompressed size (4 GiB)
-        localHeader.append(QByteArray::fromHex("0500"));     // filename length
-        localHeader.append(QByteArray::fromHex("0000"));     // extra field length
+        localHeader.append(QByteArray::fromHex("0500")); // filename length
+        localHeader.append(QByteArray::fromHex("0000")); // extra field length
         localHeader.append("word/big.bin");
 
         QByteArray centralHeader;
         centralHeader.append(QByteArray::fromHex("504b0102")); // central dir signature
-        centralHeader.append(QByteArray::fromHex("3e00"));     // version made by
-        centralHeader.append(localHeader.mid(4, 26));          // version..extra length
-        centralHeader.append(QByteArray::fromHex("0000"));     // comment length
-        centralHeader.append(QByteArray::fromHex("0000"));     // disk start
-        centralHeader.append(QByteArray::fromHex("0000"));     // internal attr
-        centralHeader.append(QByteArray::fromHex("0000"));     // external attr
+        centralHeader.append(QByteArray::fromHex("3e00")); // version made by
+        centralHeader.append(localHeader.mid(4, 26)); // version..extra length
+        centralHeader.append(QByteArray::fromHex("0000")); // comment length
+        centralHeader.append(QByteArray::fromHex("0000")); // disk start
+        centralHeader.append(QByteArray::fromHex("0000")); // internal attr
+        centralHeader.append(QByteArray::fromHex("0000")); // external attr
         centralHeader.append(QByteArray::fromHex("32000000")); // local header offset (50)
         centralHeader.append("word/big.bin");
 
         quint32 cdSize = static_cast<quint32>(centralHeader.size());
         QByteArray endOfCentral;
         endOfCentral.append(QByteArray::fromHex("504b0506")); // end of central dir signature
-        endOfCentral.append(QByteArray::fromHex("0000"));     // disk number
-        endOfCentral.append(QByteArray::fromHex("0000"));     // dir disk
-        endOfCentral.append(QByteArray::fromHex("0100"));     // num entries this disk
-        endOfCentral.append(QByteArray::fromHex("0100"));     // num entries total
-        endOfCentral.append(QByteArray::fromHex("0000"));     // dir size (4 bytes, little-endian)
+        endOfCentral.append(QByteArray::fromHex("0000")); // disk number
+        endOfCentral.append(QByteArray::fromHex("0000")); // dir disk
+        endOfCentral.append(QByteArray::fromHex("0100")); // num entries this disk
+        endOfCentral.append(QByteArray::fromHex("0100")); // num entries total
+        endOfCentral.append(QByteArray::fromHex("0000")); // dir size (4 bytes, little-endian)
         endOfCentral.append(QByteArray::fromHex("0000"));
         endOfCentral.append(QByteArray::fromHex("0000"));
         endOfCentral.append(QByteArray::fromHex("0000"));
@@ -247,7 +256,7 @@ private slots:
         endOfCentral[14] = static_cast<char>((cdSize >> 16) & 0xff);
         endOfCentral[15] = static_cast<char>((cdSize >> 24) & 0xff);
         endOfCentral.append(QByteArray::fromHex("32000000")); // offset of central dir (50)
-        endOfCentral.append(QByteArray::fromHex("0000"));     // comment length
+        endOfCentral.append(QByteArray::fromHex("0000")); // comment length
 
         QByteArray zip = localHeader + centralHeader + endOfCentral;
         QVERIFY(!loadDocx(zip));
@@ -262,9 +271,13 @@ private slots:
         // the resulting document must not carry an anchor with that href.
         QString rels = QStringLiteral(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
-            "  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"javascript:alert(1)\"/>\n"
-            "</Relationships>\n").toUtf8();
+            "<Relationships "
+            "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
+            "  <Relationship Id=\"rId1\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+            "hyperlink\" Target=\"javascript:alert(1)\"/>\n"
+            "</Relationships>\n")
+                           .toUtf8();
 
         QMap<QString, QByteArray> files;
         files["word/document.xml"] = QStringLiteral(
@@ -274,7 +287,8 @@ private slots:
             "<w:body>\n"
             "  <w:p><w:r><w:hyperlink r:id=\"rId1\"><w:t>Click</w:t></w:hyperlink></w:r></w:p>\n"
             "</w:body>\n"
-            "</w:document>\n").toUtf8();
+            "</w:document>\n")
+                                         .toUtf8();
         files["word/_rels/document.xml.rels"] = rels.toUtf8();
         files["[Content_Types].xml"] = contentTypesXml();
 
@@ -284,8 +298,10 @@ private slots:
         QVERIFY(DocxConverter::loadFromDocx(makeZip(files), &doc, margins, bg));
 
         bool foundAnchor = false;
-        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 QTextCharFormat cf = it.fragment().charFormat();
                 if (cf.isAnchor() && cf.anchorHref().contains(QStringLiteral("javascript")))
                     foundAnchor = true;
@@ -299,9 +315,13 @@ private slots:
         // An image relationship whose target escapes word/ must be refused.
         QString rels = QStringLiteral(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
-            "  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../../../etc/passwd\"/>\n"
-            "</Relationships>\n").toUtf8();
+            "<Relationships "
+            "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n"
+            "  <Relationship Id=\"rId1\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
+            "Target=\"../../../etc/passwd\"/>\n"
+            "</Relationships>\n")
+                           .toUtf8();
 
         QMap<QString, QByteArray> files;
         files["word/document.xml"] = minimalDocXml();
@@ -315,8 +335,10 @@ private slots:
         // Document loads, but the image must not have been fetched: no image
         // fragments should exist in the document.
         int imageCount = 0;
-        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().isImageFormat())
                     ++imageCount;
             }
@@ -334,25 +356,29 @@ private slots:
         const int claimedRows = 600;
         const int claimedCols = 200;
 
-        QString tbl = QStringLiteral(
-            "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr>"
-            "<w:tblGrid>");
+        QString tbl = QStringLiteral("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr>"
+                                     "<w:tblGrid>");
         for (int c = 0; c < claimedCols; ++c)
             tbl += QStringLiteral("<w:gridCol w:w=\"1000\"/>");
         tbl += QStringLiteral("</w:tblGrid>");
         QString rowsXml;
-        for (int r = 0; r < claimedRows; ++r) {
+        for (int r = 0; r < claimedRows; ++r)
+        {
             rowsXml += QStringLiteral("<w:tr>");
             for (int c = 0; c < claimedCols; ++c)
-                rowsXml += QStringLiteral("<w:tc><w:tcPr/><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc>");
+                rowsXml +=
+                    QStringLiteral("<w:tc><w:tcPr/><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc>");
             rowsXml += QStringLiteral("</w:tr>");
         }
         tbl += rowsXml + QStringLiteral("</w:tbl>");
 
-        QString docXml = QStringLiteral(
-            "<?xml version=\"1.0\"?>\n"
-            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\n"
-            "<w:body>") + tbl + QStringLiteral("</w:body></w:document>");
+        QString docXml =
+            QStringLiteral(
+                "<?xml version=\"1.0\"?>\n"
+                "<w:document "
+                "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\n"
+                "<w:body>") +
+            tbl + QStringLiteral("</w:body></w:document>");
 
         QMap<QString, QByteArray> files;
         files["word/document.xml"] = docXml.toUtf8();
@@ -366,10 +392,13 @@ private slots:
         // The table must exist but be clamped to sane bounds (500 rows, 100 cols).
         int tableCount = 0;
         int loadedRows = 0, loadedCols = 0;
-        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
-            QTextFrame *frame = doc.frameAt(block.position());
-            while (frame) {
-                if (QTextTable *t = qobject_cast<QTextTable *>(frame)) {
+        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next())
+        {
+            QTextFrame* frame = doc.frameAt(block.position());
+            while (frame)
+            {
+                if (QTextTable* t = qobject_cast<QTextTable*>(frame))
+                {
                     ++tableCount;
                     loadedRows = qMax(loadedRows, t->rows());
                     loadedCols = qMax(loadedCols, t->columns());
@@ -434,7 +463,8 @@ private slots:
     void rtfTruncatedBraces()
     {
         QVERIFY(!loadRtf(QStringLiteral("{\\rtf1\\ansi\\deff0 \\b unclosed").toUtf8()));
-        QVERIFY(!loadRtf(QStringLiteral("{\\rtf1\\ansi\\deff0 {\\colortbl;\\red0\\green0\\blue0;}").toUtf8()));
+        QVERIFY(!loadRtf(
+            QStringLiteral("{\\rtf1\\ansi\\deff0 {\\colortbl;\\red0\\green0\\blue0;}").toUtf8()));
         // Extreme \fs values are handled gracefully (covered by rtfExtremeControlValues).
     }
 
@@ -455,16 +485,15 @@ private slots:
         // Extreme \fs, \u, \red, etc. values must not crash.
         QVERIFY(loadRtf(QStringLiteral("{\\rtf1\\ansi\\deff0 \\fs999999999 text}").toUtf8()));
         QVERIFY(loadRtf(QStringLiteral("{\\rtf1\\ansi\\deff0 \\u999999999?}").toUtf8()));
-        QVERIFY(loadRtf(QStringLiteral("{\\rtf1\\ansi\\deff0 {\\colortbl;\\red999999\\green999999\\blue999999;}\\cf1 text}").toUtf8()));
+        QVERIFY(loadRtf(QStringLiteral(
+            "{\\rtf1\\ansi\\deff0 {\\colortbl;\\red999999\\green999999\\blue999999;}\\cf1 text}")
+                .toUtf8()));
     }
 
     // =====================================================================
     // All converters: valid input still works (regression guard)
     // =====================================================================
-    void validDocxStillLoads()
-    {
-        QVERIFY(loadDocx(validDocx()));
-    }
+    void validDocxStillLoads() { QVERIFY(loadDocx(validDocx())); }
 
     void validXamlStillLoads()
     {

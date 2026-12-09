@@ -1,22 +1,22 @@
 #include "XamlConverter.h"
 
-#include <QXmlStreamReader>
-#include <QXmlStreamWriter>
-#include <QTextList>
-#include <QTextFrame>
-#include <QTextFrameFormat>
-#include <QTextImageFormat>
-#include <QRegularExpression>
 #include <QBuffer>
 #include <QDir>
 #include <QFileInfo>
 #include <QImage>
+#include <QRegularExpression>
+#include <QTextFrame>
+#include <QTextFrameFormat>
+#include <QTextImageFormat>
+#include <QTextList>
 #include <QUrl>
+#include <QXmlStreamReader>
+#include <QXmlStreamWriter>
 
 // Parses a <Run> element's attributes into a QTextCharFormat. Shared by all
 // three Run call sites (top-level paragraph, list item, table cell) so
 // character formatting round-trips everywhere, not just at the top level.
-static QTextCharFormat readXamlRunFormat(const QXmlStreamAttributes &attrs)
+static QTextCharFormat readXamlRunFormat(const QXmlStreamAttributes& attrs)
 {
     QTextCharFormat charFmt;
     if (attrs.hasAttribute(QStringLiteral("Bold")) &&
@@ -37,20 +37,22 @@ static QTextCharFormat readXamlRunFormat(const QXmlStreamAttributes &attrs)
     if (attrs.hasAttribute(QStringLiteral("Superscript")) &&
         attrs.value(QStringLiteral("Superscript")) == QStringLiteral("True"))
         charFmt.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
-    if (attrs.hasAttribute(QStringLiteral("FontFamily"))) {
+    if (attrs.hasAttribute(QStringLiteral("FontFamily")))
+    {
         // setFont() would overwrite the Bold/Italic/Underline flags
         // set above; setFontFamilies() only changes the family.
-        charFmt.setFontFamilies(
-            { attrs.value(QStringLiteral("FontFamily")).toString() });
+        charFmt.setFontFamilies({attrs.value(QStringLiteral("FontFamily")).toString()});
     }
     if (attrs.hasAttribute(QStringLiteral("FontSize")))
         charFmt.setFontPointSize(attrs.value(QStringLiteral("FontSize")).toDouble());
-    if (attrs.hasAttribute(QStringLiteral("Foreground"))) {
+    if (attrs.hasAttribute(QStringLiteral("Foreground")))
+    {
         QColor color(attrs.value(QStringLiteral("Foreground")).toString());
         if (color.isValid())
             charFmt.setForeground(color);
     }
-    if (attrs.hasAttribute(QStringLiteral("Background"))) {
+    if (attrs.hasAttribute(QStringLiteral("Background")))
+    {
         QColor color(attrs.value(QStringLiteral("Background")).toString());
         if (color.isValid())
             charFmt.setBackground(color);
@@ -60,11 +62,11 @@ static QTextCharFormat readXamlRunFormat(const QXmlStreamAttributes &attrs)
 
 // Writes a Run (splitting on soft line separators U+2028 into LineBreak
 // elements) with the character formatting of the source fragment.
-static void writeXamlRun(QXmlStreamWriter &writer, const QTextCharFormat &cf,
-                         const QString &text)
+static void writeXamlRun(QXmlStreamWriter& writer, const QTextCharFormat& cf, const QString& text)
 {
     const QStringList parts = text.split(QChar::LineSeparator);
-    for (int i = 0; i < parts.size(); ++i) {
+    for (int i = 0; i < parts.size(); ++i)
+    {
         if (i > 0)
             writer.writeEmptyElement(QStringLiteral("LineBreak"));
         if (parts.at(i).isEmpty())
@@ -85,8 +87,7 @@ static void writeXamlRun(QXmlStreamWriter &writer, const QTextCharFormat &cf,
             writer.writeAttribute(QStringLiteral("Superscript"), QStringLiteral("True"));
         writer.writeAttribute(QStringLiteral("FontFamily"), cf.font().family());
         if (cf.fontPointSize() > 0)
-            writer.writeAttribute(QStringLiteral("FontSize"),
-                                  QString::number(cf.fontPointSize()));
+            writer.writeAttribute(QStringLiteral("FontSize"), QString::number(cf.fontPointSize()));
         QColor fgColor = cf.foreground().color();
         if (fgColor.isValid() && fgColor != QColor(Qt::black))
             writer.writeAttribute(QStringLiteral("Foreground"), fgColor.name());
@@ -98,9 +99,11 @@ static void writeXamlRun(QXmlStreamWriter &writer, const QTextCharFormat &cf,
     }
 }
 
-bool XamlConverter::loadFromXaml(const QString &xml, QTextDocument *doc,
-                                  QMarginsF &outMargins, QColor &outPageBackground,
-                                  const QString &baseDir)
+bool XamlConverter::loadFromXaml(const QString& xml,
+    QTextDocument* doc,
+    QMarginsF& outMargins,
+    QColor& outPageBackground,
+    const QString& baseDir)
 {
     QXmlStreamReader reader(xml);
 
@@ -108,39 +111,48 @@ bool XamlConverter::loadFromXaml(const QString &xml, QTextDocument *doc,
     QTextCursor cursor(doc);
     bool firstParagraph = true;
 
-    while (!reader.atEnd() && !reader.hasError()) {
+    while (!reader.atEnd() && !reader.hasError())
+    {
         reader.readNext();
-        if (reader.isStartElement()) {
+        if (reader.isStartElement())
+        {
             QString name = reader.name().toString();
 
-            if (name == QStringLiteral("Document")) {
+            if (name == QStringLiteral("Document"))
+            {
                 QXmlStreamAttributes attrs = reader.attributes();
                 if (attrs.hasAttribute(QStringLiteral("Width")) &&
-                    attrs.hasAttribute(QStringLiteral("Height"))) {
+                    attrs.hasAttribute(QStringLiteral("Height")))
+                {
                     qreal w = attrs.value(QStringLiteral("Width")).toDouble();
                     qreal h = attrs.value(QStringLiteral("Height")).toDouble();
                     doc->setPageSize(QSizeF(w, h));
                 }
-                if (attrs.hasAttribute(QStringLiteral("Padding"))) {
-                    QStringList pads = attrs.value(QStringLiteral("Padding"))
-                                          .toString().split(QStringLiteral(","));
-                    if (pads.size() == 4) {
+                if (attrs.hasAttribute(QStringLiteral("Padding")))
+                {
+                    QStringList pads =
+                        attrs.value(QStringLiteral("Padding")).toString().split(QStringLiteral(","));
+                    if (pads.size() == 4)
+                    {
                         outMargins = QMarginsF(pads[0].toDouble(),
-                                               pads[1].toDouble(),
-                                               pads[2].toDouble(),
-                                               pads[3].toDouble());
+                            pads[1].toDouble(),
+                            pads[2].toDouble(),
+                            pads[3].toDouble());
                     }
                 }
-                if (attrs.hasAttribute(QStringLiteral("Background"))) {
+                if (attrs.hasAttribute(QStringLiteral("Background")))
+                {
                     QColor c(attrs.value(QStringLiteral("Background")).toString());
                     if (c.isValid())
                         outPageBackground = c;
                 }
-
-            } else if (name == QStringLiteral("Paragraph")) {
+            }
+            else if (name == QStringLiteral("Paragraph"))
+            {
                 QTextBlockFormat blockFmt;
                 QXmlStreamAttributes attrs = reader.attributes();
-                if (attrs.hasAttribute(QStringLiteral("Alignment"))) {
+                if (attrs.hasAttribute(QStringLiteral("Alignment")))
+                {
                     QString align = attrs.value(QStringLiteral("Alignment")).toString();
                     if (align == QStringLiteral("Center"))
                         blockFmt.setAlignment(Qt::AlignCenter);
@@ -151,33 +163,41 @@ bool XamlConverter::loadFromXaml(const QString &xml, QTextDocument *doc,
                     else
                         blockFmt.setAlignment(Qt::AlignLeft);
                 }
-                if (attrs.hasAttribute(QStringLiteral("LineHeight"))) {
+                if (attrs.hasAttribute(QStringLiteral("LineHeight")))
+                {
                     qreal lh = attrs.value(QStringLiteral("LineHeight")).toDouble();
                     if (lh > 0)
-                        blockFmt.setLineHeight(qRound(lh * 100),
-                                               QTextBlockFormat::ProportionalHeight);
+                        blockFmt.setLineHeight(
+                            qRound(lh * 100), QTextBlockFormat::ProportionalHeight);
                 }
                 if (attrs.hasAttribute(QStringLiteral("LeftMargin")))
                     blockFmt.setLeftMargin(attrs.value(QStringLiteral("LeftMargin")).toDouble());
                 if (attrs.hasAttribute(QStringLiteral("Indent")))
-                    blockFmt.setIndent(static_cast<int>(attrs.value(QStringLiteral("Indent")).toDouble()));
+                    blockFmt.setIndent(
+                        static_cast<int>(attrs.value(QStringLiteral("Indent")).toDouble()));
 
-                if (firstParagraph) {
+                if (firstParagraph)
+                {
                     cursor.setBlockFormat(blockFmt);
                     firstParagraph = false;
-                } else {
+                }
+                else
+                {
                     cursor.insertBlock(blockFmt);
                 }
-
-            } else if (name == QStringLiteral("Run")) {
+            }
+            else if (name == QStringLiteral("Run"))
+            {
                 QTextCharFormat charFmt = readXamlRunFormat(reader.attributes());
                 QString text = reader.readElementText();
                 cursor.insertText(text, charFmt);
-
-            } else if (name == QStringLiteral("LineBreak")) {
+            }
+            else if (name == QStringLiteral("LineBreak"))
+            {
                 cursor.insertText(QString(QChar::LineSeparator));
-
-            } else if (name == QStringLiteral("List")) {
+            }
+            else if (name == QStringLiteral("List"))
+            {
                 QXmlStreamAttributes attrs = reader.attributes();
                 QString style = attrs.value(QStringLiteral("Style")).toString();
                 QTextListFormat listFmt;
@@ -188,60 +208,81 @@ bool XamlConverter::loadFromXaml(const QString &xml, QTextDocument *doc,
                 listFmt.setIndent(1);
 
                 // Read list items
-                while (!reader.atEnd() && !reader.hasError()) {
+                while (!reader.atEnd() && !reader.hasError())
+                {
                     reader.readNext();
-                    if (reader.isStartElement()) {
-                        if (reader.name().toString() == QStringLiteral("ListItem")) {
+                    if (reader.isStartElement())
+                    {
+                        if (reader.name().toString() == QStringLiteral("ListItem"))
+                        {
                             QTextBlockFormat blockFmt;
-                            if (firstParagraph) {
+                            if (firstParagraph)
+                            {
                                 cursor.setBlockFormat(blockFmt);
                                 firstParagraph = false;
-                            } else {
+                            }
+                            else
+                            {
                                 cursor.insertBlock(blockFmt);
                             }
                             cursor.createList(listFmt);
 
                             // Read content inside list item
-                            while (!reader.atEnd() && !reader.hasError()) {
+                            while (!reader.atEnd() && !reader.hasError())
+                            {
                                 reader.readNext();
-                                if (reader.isStartElement()) {
-                                    if (reader.name().toString() == QStringLiteral("Run")) {
-                                        QTextCharFormat cf =
-                                            readXamlRunFormat(reader.attributes());
+                                if (reader.isStartElement())
+                                {
+                                    if (reader.name().toString() == QStringLiteral("Run"))
+                                    {
+                                        QTextCharFormat cf = readXamlRunFormat(reader.attributes());
                                         QString t = reader.readElementText();
                                         cursor.insertText(t, cf);
-                                    } else if (reader.name().toString() == QStringLiteral("LineBreak")) {
+                                    }
+                                    else if (reader.name().toString() ==
+                                        QStringLiteral("LineBreak"))
+                                    {
                                         cursor.insertText(QString(QChar::LineSeparator));
                                     }
-                                } else if (reader.isEndElement()) {
+                                }
+                                else if (reader.isEndElement())
+                                {
                                     if (reader.name().toString() == QStringLiteral("ListItem"))
                                         break;
                                 }
                             }
                         }
-                    } else if (reader.isEndElement()) {
+                    }
+                    else if (reader.isEndElement())
+                    {
                         if (reader.name().toString() == QStringLiteral("List"))
                             break;
                     }
                 }
-
-            } else if (name == QStringLiteral("Table")) {
+            }
+            else if (name == QStringLiteral("Table"))
+            {
                 QXmlStreamAttributes attrs = reader.attributes();
                 int rows = qBound(1, attrs.value(QStringLiteral("Rows")).toInt(), 500);
                 int cols = qBound(1, attrs.value(QStringLiteral("Cols")).toInt(), 100);
-                QTextTable *table = cursor.insertTable(rows, cols);
+                QTextTable* table = cursor.insertTable(rows, cols);
                 if (firstParagraph)
                     firstParagraph = false;
 
                 int row = -1;
                 int col = -1;
-                while (!reader.atEnd() && !reader.hasError()) {
+                while (!reader.atEnd() && !reader.hasError())
+                {
                     reader.readNext();
-                    if (reader.isStartElement()) {
-                        if (reader.name() == QStringLiteral("TableRow")) {
+                    if (reader.isStartElement())
+                    {
+                        if (reader.name() == QStringLiteral("TableRow"))
+                        {
                             ++row;
                             col = -1;
-                        } else if (reader.name() == QStringLiteral("TableCell")) {
+                        }
+                        else if (reader.name() == QStringLiteral("TableCell"))
+                        {
                             ++col;
                             if (row < 0 || col < 0 || row >= rows || col >= cols)
                                 continue;
@@ -249,15 +290,19 @@ bool XamlConverter::loadFromXaml(const QString &xml, QTextDocument *doc,
                             QTextCursor cellCursor = cell.firstCursorPosition();
 
                             bool cellFirstParagraph = true;
-                            while (!reader.atEnd() && !reader.hasError()) {
+                            while (!reader.atEnd() && !reader.hasError())
+                            {
                                 reader.readNext();
-                                if (reader.isStartElement()) {
-                                    if (reader.name() == QStringLiteral("Paragraph")) {
+                                if (reader.isStartElement())
+                                {
+                                    if (reader.name() == QStringLiteral("Paragraph"))
+                                    {
                                         QTextBlockFormat blockFmt;
                                         QXmlStreamAttributes pattr = reader.attributes();
-                                        if (pattr.hasAttribute(QStringLiteral("Alignment"))) {
-                                            QString align = pattr.value(
-                                                QStringLiteral("Alignment")).toString();
+                                        if (pattr.hasAttribute(QStringLiteral("Alignment")))
+                                        {
+                                            QString align =
+                                                pattr.value(QStringLiteral("Alignment")).toString();
                                             if (align == QStringLiteral("Center"))
                                                 blockFmt.setAlignment(Qt::AlignCenter);
                                             else if (align == QStringLiteral("Right"))
@@ -265,41 +310,53 @@ bool XamlConverter::loadFromXaml(const QString &xml, QTextDocument *doc,
                                             else
                                                 blockFmt.setAlignment(Qt::AlignLeft);
                                         }
-                                        if (cellFirstParagraph) {
+                                        if (cellFirstParagraph)
+                                        {
                                             cellCursor.setBlockFormat(blockFmt);
                                             cellFirstParagraph = false;
-                                        } else {
+                                        }
+                                        else
+                                        {
                                             cellCursor.insertBlock(blockFmt);
                                         }
 
-                                        while (!reader.atEnd() && !reader.hasError()) {
+                                        while (!reader.atEnd() && !reader.hasError())
+                                        {
                                             reader.readNext();
-                                            if (reader.isStartElement()) {
-                                                if (reader.name() == QStringLiteral("Run")) {
+                                            if (reader.isStartElement())
+                                            {
+                                                if (reader.name() == QStringLiteral("Run"))
+                                                {
                                                     QTextCharFormat cf =
                                                         readXamlRunFormat(reader.attributes());
                                                     QString text = reader.readElementText();
                                                     cellCursor.insertText(text, cf);
-                                                } else if (reader.name()
-                                                           == QStringLiteral("LineBreak")) {
+                                                }
+                                                else if (reader.name() ==
+                                                    QStringLiteral("LineBreak"))
+                                                {
                                                     cellCursor.insertText(
                                                         QString(QChar::LineSeparator));
                                                 }
-                                            } else if (reader.isEndElement()
-                                                       && reader.name()
-                                                           == QStringLiteral("Paragraph")) {
+                                            }
+                                            else if (reader.isEndElement() &&
+                                                reader.name() == QStringLiteral("Paragraph"))
+                                            {
                                                 break;
                                             }
                                         }
                                     }
-                                } else if (reader.isEndElement()
-                                           && reader.name() == QStringLiteral("TableCell")) {
+                                }
+                                else if (reader.isEndElement() &&
+                                    reader.name() == QStringLiteral("TableCell"))
+                                {
                                     break;
                                 }
                             }
                         }
-                    } else if (reader.isEndElement()
-                               && reader.name() == QStringLiteral("Table")) {
+                    }
+                    else if (reader.isEndElement() && reader.name() == QStringLiteral("Table"))
+                    {
                         break;
                     }
                 }
@@ -307,87 +364,102 @@ bool XamlConverter::loadFromXaml(const QString &xml, QTextDocument *doc,
                 // Continue appending after the table.
                 cursor = QTextCursor(doc);
                 cursor.setPosition(table->lastPosition());
-
-            } else if (name == QStringLiteral("Image")) {
+            }
+            else if (name == QStringLiteral("Image"))
+            {
                 QXmlStreamAttributes attrs = reader.attributes();
                 QString source = attrs.value(QStringLiteral("Source")).toString();
                 qreal width = attrs.value(QStringLiteral("Width")).toDouble();
                 qreal height = attrs.value(QStringLiteral("Height")).toDouble();
 
                 QImage img;
-                if (source.startsWith(QStringLiteral("base64:"), Qt::CaseInsensitive)) {
+                if (source.startsWith(QStringLiteral("base64:"), Qt::CaseInsensitive))
+                {
                     // Cap the embedded payload so a crafted document can't
                     // force a huge allocation.
                     if (source.size() > 64 * 1024 * 1024)
                         continue;
-                    QByteArray data = QByteArray::fromBase64(
-                        source.mid(7).toUtf8());
+                    QByteArray data = QByteArray::fromBase64(source.mid(7).toUtf8());
                     img.loadFromData(data);
-                } else {
+                }
+                else
+                {
                     QString resolved;
-                    if (QFileInfo(source).isAbsolute()) {
+                    if (QFileInfo(source).isAbsolute())
+                    {
                         resolved = source;
-                    } else if (!baseDir.isEmpty()) {
+                    }
+                    else if (!baseDir.isEmpty())
+                    {
                         resolved = QDir(baseDir).absoluteFilePath(source);
-                    } else {
+                    }
+                    else
+                    {
                         // Relative path with no document base directory:
                         // refuse rather than reading from the cwd.
                         continue;
                     }
                     QString cleanPath = QDir::cleanPath(resolved);
-                    if (baseDir.isEmpty()) {
+                    if (baseDir.isEmpty())
+                    {
                         // Absolute path outside any document base directory:
                         // refuse to read arbitrary local files.
                         continue;
                     }
                     // The image must live under the document's base directory
                     // (canonicalized, to defeat symlink escapes).
-                    const QString baseCanonical = QFileInfo(QDir::cleanPath(baseDir)).canonicalFilePath();
+                    const QString baseCanonical =
+                        QFileInfo(QDir::cleanPath(baseDir)).canonicalFilePath();
                     const QString canonical = QFileInfo(cleanPath).canonicalFilePath();
                     if (baseCanonical.isEmpty() || canonical.isEmpty())
                         continue;
-                    if (canonical != baseCanonical
-                        && !canonical.startsWith(baseCanonical + QLatin1String("/"))) {
+                    if (canonical != baseCanonical &&
+                        !canonical.startsWith(baseCanonical + QLatin1String("/")))
+                    {
                         continue;
                     }
                     img.load(canonical);
                 }
 
-                if (!img.isNull()) {
+                if (!img.isNull())
+                {
                     static quint64 s_embeddedImageSeq = 0;
                     QString name = QStringLiteral("xaml_embed_%1").arg(++s_embeddedImageSeq);
-                    doc->addResource(QTextDocument::ImageResource,
-                        QUrl(name), img);
+                    doc->addResource(QTextDocument::ImageResource, QUrl(name), img);
                     QTextImageFormat imgFmt;
                     imgFmt.setName(name);
-                    if (width > 0) imgFmt.setWidth(width);
-                    if (height > 0) imgFmt.setHeight(height);
+                    if (width > 0)
+                        imgFmt.setWidth(width);
+                    if (height > 0)
+                        imgFmt.setHeight(height);
                     cursor.insertImage(imgFmt);
                 }
             }
         }
     }
 
-    if (reader.hasError()) {
+    if (reader.hasError())
+    {
         doc->clear();
-        qDebug() << "XML parsing error in XAML:" << reader.errorString() << "at line" << reader.lineNumber();
+        qDebug() << "XML parsing error in XAML:" << reader.errorString() << "at line"
+                 << reader.lineNumber();
         return false;
     }
 
     return true;
 }
 
-static void writeTable(QXmlStreamWriter &writer, QTextTable *table)
+static void writeTable(QXmlStreamWriter& writer, QTextTable* table)
 {
     writer.writeStartElement(QStringLiteral("Table"));
-    writer.writeAttribute(QStringLiteral("Rows"),
-        QString::number(table->rows()));
-    writer.writeAttribute(QStringLiteral("Cols"),
-        QString::number(table->columns()));
+    writer.writeAttribute(QStringLiteral("Rows"), QString::number(table->rows()));
+    writer.writeAttribute(QStringLiteral("Cols"), QString::number(table->columns()));
 
-    for (int row = 0; row < table->rows(); ++row) {
+    for (int row = 0; row < table->rows(); ++row)
+    {
         writer.writeStartElement(QStringLiteral("TableRow"));
-        for (int col = 0; col < table->columns(); ++col) {
+        for (int col = 0; col < table->columns(); ++col)
+        {
             QTextTableCell cell = table->cellAt(row, col);
             if (cell.row() != row || cell.column() != col)
                 continue; // skip merged cells already handled
@@ -396,7 +468,8 @@ static void writeTable(QXmlStreamWriter &writer, QTextTable *table)
             QTextCursor cellCursor = cell.firstCursorPosition();
             QTextBlock block = cellCursor.block();
             const int cellEnd = cell.lastPosition();
-            while (block.isValid() && block.position() <= cellEnd) {
+            while (block.isValid() && block.position() <= cellEnd)
+            {
                 QTextBlockFormat bf = block.blockFormat();
                 writer.writeStartElement(QStringLiteral("Paragraph"));
                 if (bf.alignment() == Qt::AlignCenter)
@@ -404,9 +477,11 @@ static void writeTable(QXmlStreamWriter &writer, QTextTable *table)
                 else if (bf.alignment() == Qt::AlignRight)
                     writer.writeAttribute(QStringLiteral("Alignment"), QStringLiteral("Right"));
 
-                for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+                for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+                {
                     QTextFragment fragment = it.fragment();
-                    if (!fragment.isValid()) continue;
+                    if (!fragment.isValid())
+                        continue;
                     QTextCharFormat cf = fragment.charFormat();
                     QString text = fragment.text();
 
@@ -422,9 +497,8 @@ static void writeTable(QXmlStreamWriter &writer, QTextTable *table)
     writer.writeEndElement();
 }
 
-QString XamlConverter::saveToXaml(const QTextDocument *doc,
-                                   const QMarginsF &margins,
-                                   const QColor &pageBackground)
+QString XamlConverter::saveToXaml(
+    const QTextDocument* doc, const QMarginsF& margins, const QColor& pageBackground)
 {
     QString xml;
     QXmlStreamWriter writer(&xml);
@@ -432,28 +506,29 @@ QString XamlConverter::saveToXaml(const QTextDocument *doc,
 
     writer.writeStartDocument();
     writer.writeStartElement(QStringLiteral("Document"));
-    writer.writeAttribute(QStringLiteral("Width"),
-                          QString::number(doc->pageSize().width()));
-    writer.writeAttribute(QStringLiteral("Height"),
-                          QString::number(doc->pageSize().height()));
+    writer.writeAttribute(QStringLiteral("Width"), QString::number(doc->pageSize().width()));
+    writer.writeAttribute(QStringLiteral("Height"), QString::number(doc->pageSize().height()));
     writer.writeAttribute(QStringLiteral("Padding"),
-                          QStringLiteral("%1,%2,%3,%4")
-                              .arg(margins.left())
-                              .arg(margins.top())
-                              .arg(margins.right())
-                              .arg(margins.bottom()));
+        QStringLiteral("%1,%2,%3,%4")
+            .arg(margins.left())
+            .arg(margins.top())
+            .arg(margins.right())
+            .arg(margins.bottom()));
     if (pageBackground.isValid())
         writer.writeAttribute(QStringLiteral("Background"), pageBackground.name());
 
     QTextBlock block = doc->begin();
-    while (block.isValid()) {
+    while (block.isValid())
+    {
         QTextBlockFormat blockFmt = block.blockFormat();
 
         // Check if this block is part of a list
-        QTextList *list = block.textList();
-        if (list) {
+        QTextList* list = block.textList();
+        if (list)
+        {
             // Only write the list once (at first block)
-            if (list->itemNumber(block) == 0) {
+            if (list->itemNumber(block) == 0)
+            {
                 QTextListFormat listFmt = list->format();
                 writer.writeStartElement(QStringLiteral("List"));
                 if (listFmt.style() == QTextListFormat::ListDecimal)
@@ -462,7 +537,8 @@ QString XamlConverter::saveToXaml(const QTextDocument *doc,
                     writer.writeAttribute(QStringLiteral("Style"), QStringLiteral("Bullet"));
 
                 // Write all list items
-                for (int i = 0; i < list->count(); ++i) {
+                for (int i = 0; i < list->count(); ++i)
+                {
                     QTextBlock itemBlock = list->item(i);
                     writer.writeStartElement(QStringLiteral("ListItem"));
 
@@ -477,9 +553,11 @@ QString XamlConverter::saveToXaml(const QTextDocument *doc,
                     if (!align.isEmpty())
                         writer.writeAttribute(QStringLiteral("Alignment"), align);
 
-                    for (QTextBlock::iterator it = itemBlock.begin(); !it.atEnd(); ++it) {
+                    for (QTextBlock::iterator it = itemBlock.begin(); !it.atEnd(); ++it)
+                    {
                         QTextFragment fragment = it.fragment();
-                        if (!fragment.isValid()) continue;
+                        if (!fragment.isValid())
+                            continue;
                         QTextCharFormat charFmt = fragment.charFormat();
                         QString text = fragment.text();
 
@@ -495,14 +573,17 @@ QString XamlConverter::saveToXaml(const QTextDocument *doc,
         }
 
         // Check if this block is inside a table
-        QTextFrame *blockFrame = doc->frameAt(block.position());
-        QTextTable *table = nullptr;
-        while (blockFrame) {
-            table = qobject_cast<QTextTable *>(blockFrame);
-            if (table) break;
+        QTextFrame* blockFrame = doc->frameAt(block.position());
+        QTextTable* table = nullptr;
+        while (blockFrame)
+        {
+            table = qobject_cast<QTextTable*>(blockFrame);
+            if (table)
+                break;
             blockFrame = blockFrame->parentFrame();
         }
-        if (table) {
+        if (table)
+        {
             writeTable(writer, table);
             // Skip all blocks in this table
             int tableEnd = table->lastPosition();
@@ -530,13 +611,13 @@ QString XamlConverter::saveToXaml(const QTextDocument *doc,
             writer.writeAttribute(QStringLiteral("LineHeight"), QString::number(lh / 100.0));
 
         if (blockFmt.leftMargin() > 0)
-            writer.writeAttribute(QStringLiteral("LeftMargin"),
-                                  QString::number(blockFmt.leftMargin()));
+            writer.writeAttribute(
+                QStringLiteral("LeftMargin"), QString::number(blockFmt.leftMargin()));
         if (blockFmt.indent() > 0)
-            writer.writeAttribute(QStringLiteral("Indent"),
-                                  QString::number(blockFmt.indent()));
+            writer.writeAttribute(QStringLiteral("Indent"), QString::number(blockFmt.indent()));
 
-        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+        {
             QTextFragment fragment = it.fragment();
             if (!fragment.isValid())
                 continue;
@@ -545,13 +626,16 @@ QString XamlConverter::saveToXaml(const QTextDocument *doc,
             QString text = fragment.text();
 
             // Check for image
-            if (charFmt.isImageFormat()) {
+            if (charFmt.isImageFormat())
+            {
                 QTextImageFormat imgFmt = charFmt.toImageFormat();
-                QVariant resource = doc->resource(QTextDocument::ImageResource,
-                    QUrl(imgFmt.name()));
-                if (resource.isValid()) {
+                QVariant resource =
+                    doc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
+                if (resource.isValid())
+                {
                     QImage img = resource.value<QImage>();
-                    if (!img.isNull()) {
+                    if (!img.isNull())
+                    {
                         QByteArray ba;
                         QBuffer buf(&ba);
                         buf.open(QIODevice::WriteOnly);

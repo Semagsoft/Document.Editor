@@ -1,29 +1,28 @@
 #include "InsertLinkDialog.h"
 
-#include <QMessageBox>
-#include <QUrl>
-#include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
+#include <QUrl>
+#include <QVBoxLayout>
 
-InsertLinkDialog::InsertLinkDialog(QWidget *parent)
-    : QDialog(parent)
+InsertLinkDialog::InsertLinkDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Insert Link"));
     setFixedSize(400, 160);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
-    auto *urlLayout = new QHBoxLayout();
+    auto* urlLayout = new QHBoxLayout();
     urlLayout->addWidget(new QLabel(tr("URL:")));
     m_urlEdit = new QLineEdit();
     m_urlEdit->setPlaceholderText(tr("https://example.com"));
     urlLayout->addWidget(m_urlEdit);
     layout->addLayout(urlLayout);
 
-    auto *textLayout = new QHBoxLayout();
+    auto* textLayout = new QHBoxLayout();
     textLayout->addWidget(new QLabel(tr("Display text:")));
     m_textEdit = new QLineEdit();
     m_textEdit->setPlaceholderText(tr("Link text"));
@@ -32,9 +31,9 @@ InsertLinkDialog::InsertLinkDialog(QWidget *parent)
 
     layout->addStretch();
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("Insert"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("Insert"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);
@@ -56,12 +55,13 @@ void InsertLinkDialog::accept()
     // A schemeless input ("example.com") would be inserted as a relative
     // link that goes nowhere; assume https. Local-looking paths are left
     // alone.
-    if (QUrl(input).scheme().isEmpty()) {
-        const bool looksLocal = input.startsWith(QStringLiteral("/"))
-            || input.startsWith(QStringLiteral("./"))
-            || input.startsWith(QStringLiteral("../"))
-            || (input.size() > 1 && input[1] == QLatin1Char(':')); // C:\...
-        if (!looksLocal) {
+    if (QUrl(input).scheme().isEmpty())
+    {
+        const bool looksLocal = input.startsWith(QStringLiteral("/")) ||
+            input.startsWith(QStringLiteral("./")) || input.startsWith(QStringLiteral("../")) ||
+            (input.size() > 1 && input[1] == QLatin1Char(':')); // C:\...
+        if (!looksLocal)
+        {
             input = QStringLiteral("https://") + input;
             m_urlEdit->setText(input);
         }
@@ -69,15 +69,15 @@ void InsertLinkDialog::accept()
 
     QUrl parsed(input);
     QString scheme = parsed.scheme().toLower();
-    QStringList allowedSchemes = {
-        QStringLiteral("http"),
+    QStringList allowedSchemes = {QStringLiteral("http"),
         QStringLiteral("https"),
         QStringLiteral("ftp"),
-        QStringLiteral("mailto")
-    };
+        QStringLiteral("mailto")};
 
-    if (!scheme.isEmpty() && !allowedSchemes.contains(scheme)) {
-        QMessageBox::warning(this, tr("Invalid URL"),
+    if (!scheme.isEmpty() && !allowedSchemes.contains(scheme))
+    {
+        QMessageBox::warning(this,
+            tr("Invalid URL"),
             tr("URL scheme '%1' is not allowed. Only http, https, ftp, and mailto are supported.")
                 .arg(scheme));
         return;

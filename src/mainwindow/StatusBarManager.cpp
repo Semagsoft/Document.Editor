@@ -1,11 +1,10 @@
 #include "StatusBarManager.h"
 
-#include <QStatusBar>
 #include <QLabel>
+#include <QStatusBar>
 
-StatusBarManager::StatusBarManager(QStatusBar *statusBar, QObject *parent)
-    : QObject(parent)
-    , m_statusBar(statusBar)
+StatusBarManager::StatusBarManager(QStatusBar* statusBar, QObject* parent)
+    : QObject(parent), m_statusBar(statusBar)
 {
     m_lineColLabel = new QLabel(QStringLiteral(" Line: 1 of 1 | Col: 1 of 1 "));
     m_lineColLabel->setMinimumWidth(200);
@@ -27,7 +26,10 @@ StatusBarManager::StatusBarManager(QStatusBar *statusBar, QObject *parent)
 void StatusBarManager::setLineColumn(int line, int column, int totalLines, int totalColumns)
 {
     m_lineColLabel->setText(QStringLiteral(" Line: %1 of %2 | Col: %3 of %4 ")
-        .arg(line).arg(totalLines).arg(column).arg(totalColumns));
+            .arg(line)
+            .arg(totalLines)
+            .arg(column)
+            .arg(totalColumns));
 }
 
 void StatusBarManager::setWordCount(int count)
@@ -35,7 +37,7 @@ void StatusBarManager::setWordCount(int count)
     m_wordCountLabel->setText(QStringLiteral(" Words: %1 ").arg(count));
 }
 
-void StatusBarManager::setFileSize(const QString &size)
+void StatusBarManager::setFileSize(const QString& size)
 {
     m_fileSizeLabel->setText(QStringLiteral(" Size: %1 ").arg(size));
 }

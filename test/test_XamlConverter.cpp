@@ -1,11 +1,11 @@
-#include <QTest>
-#include <QTextDocument>
-#include <QTextCursor>
-#include <QTextImageFormat>
+#include "converters/XamlConverter.h"
+#include <QColor>
 #include <QImage>
 #include <QMarginsF>
-#include <QColor>
-#include "converters/XamlConverter.h"
+#include <QTest>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextImageFormat>
 
 class TestXamlConverter : public QObject
 {
@@ -99,7 +99,7 @@ private slots:
         QTextCharFormat fmt;
         fmt.setFontWeight(QFont::Bold);
         fmt.setFontItalic(true);
-        fmt.setFontFamilies({ QStringLiteral("Comic Sans MS") });
+        fmt.setFontFamilies({QStringLiteral("Comic Sans MS")});
         cursor.insertText(QStringLiteral("styled text"), fmt);
 
         QString xaml = XamlConverter::saveToXaml(&doc, QMarginsF());
@@ -114,10 +114,13 @@ private slots:
         QVERIFY(ok);
 
         QTextCharFormat loaded;
-        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 QTextFragment f = it.fragment();
-                if (f.text().contains(QStringLiteral("styled"))) {
+                if (f.text().contains(QStringLiteral("styled")))
+                {
                     loaded = f.charFormat();
                     break;
                 }
@@ -164,8 +167,10 @@ private slots:
         QVERIFY(ok);
 
         int imageCount = 0;
-        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().isImageFormat())
                     ++imageCount;
             }
@@ -198,9 +203,11 @@ private slots:
 
         int srcInList = 0, dstInList = 0;
         for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
-            if (b.textList()) ++srcInList;
+            if (b.textList())
+                ++srcInList;
         for (QTextBlock b = doc2.begin(); b.isValid(); b = b.next())
-            if (b.textList()) ++dstInList;
+            if (b.textList())
+                ++dstInList;
         QCOMPARE(dstInList, srcInList);
     }
 
@@ -208,14 +215,14 @@ private slots:
     {
         // A hostile document could ask for billions of cells; the loader must
         // clamp the table size instead of allocating until OOM.
-        const QString xaml = QStringLiteral(
-            "<Document>\n"
-            "  <Table Rows=\"2000000000\" Cols=\"2000000000\">\n"
-            "    <TableRow>\n"
-            "      <TableCell><Paragraph><Run>x</Run></Paragraph></TableCell>\n"
-            "    </TableRow>\n"
-            "  </Table>\n"
-            "</Document>");
+        const QString xaml =
+            QStringLiteral("<Document>\n"
+                           "  <Table Rows=\"2000000000\" Cols=\"2000000000\">\n"
+                           "    <TableRow>\n"
+                           "      <TableCell><Paragraph><Run>x</Run></Paragraph></TableCell>\n"
+                           "    </TableRow>\n"
+                           "  </Table>\n"
+                           "</Document>");
         QTextDocument doc;
         QMarginsF margins;
         QColor bg;
@@ -230,7 +237,7 @@ private slots:
         QTextCursor cursor(&doc);
         cursor.insertText(QStringLiteral("Before table"));
 
-        QTextTable *table = cursor.insertTable(2, 2);
+        QTextTable* table = cursor.insertTable(2, 2);
 
         QTextTableCell cell00 = table->cellAt(0, 0);
         QTextCursor c00 = cell00.firstCursorPosition();
@@ -269,11 +276,15 @@ private slots:
         QVERIFY(text.contains(QStringLiteral("After table")));
 
         // The table structure must survive the round trip.
-        QTextTable *loaded = nullptr;
-        for (QTextFrame *frame = doc2.rootFrame(); frame; frame = frame->parentFrame()) {
-            for (QTextFrame::iterator it = frame->begin(); !it.atEnd(); ++it) {
-                if (QTextFrame *child = it.currentFrame()) {
-                    if (QTextTable *t = qobject_cast<QTextTable *>(child)) {
+        QTextTable* loaded = nullptr;
+        for (QTextFrame* frame = doc2.rootFrame(); frame; frame = frame->parentFrame())
+        {
+            for (QTextFrame::iterator it = frame->begin(); !it.atEnd(); ++it)
+            {
+                if (QTextFrame* child = it.currentFrame())
+                {
+                    if (QTextTable* t = qobject_cast<QTextTable*>(child))
+                    {
                         loaded = t;
                         break;
                     }
@@ -293,12 +304,12 @@ private slots:
         block = block.next();
         QVERIFY(block.isValid());
         QCOMPARE(block.text(), QStringLiteral("Second para"));
-        QCOMPARE(loaded->cellAt(0, 1).firstCursorPosition().block().text(),
-                 QStringLiteral("Cell A"));
-        QCOMPARE(loaded->cellAt(1, 0).firstCursorPosition().block().text(),
-                 QStringLiteral("Cell B"));
-        QCOMPARE(loaded->cellAt(1, 1).firstCursorPosition().block().text(),
-                 QStringLiteral("Cell C"));
+        QCOMPARE(
+            loaded->cellAt(0, 1).firstCursorPosition().block().text(), QStringLiteral("Cell A"));
+        QCOMPARE(
+            loaded->cellAt(1, 0).firstCursorPosition().block().text(), QStringLiteral("Cell B"));
+        QCOMPARE(
+            loaded->cellAt(1, 1).firstCursorPosition().block().text(), QStringLiteral("Cell C"));
     }
 };
 

@@ -1,14 +1,14 @@
-#include <QTest>
-#include <QSignalSpy>
-#include <QTextDocument>
-#include <QTextCursor>
-#include <QTextCharFormat>
-#include <QTextBlock>
-#include <QTextTable>
-#include <QFont>
-#include <QTemporaryFile>
-#include <QFile>
 #include "editor/DocumentEditor.h"
+#include <QFile>
+#include <QFont>
+#include <QSignalSpy>
+#include <QTemporaryFile>
+#include <QTest>
+#include <QTextBlock>
+#include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextTable>
 
 class TestDocumentEditor : public QObject
 {
@@ -113,12 +113,12 @@ private slots:
         editor.setTextCursor(cursor);
 
         editor.toggleSubscript();
-        QCOMPARE(editor.textCursor().charFormat().verticalAlignment(),
-                 QTextCharFormat::AlignSubScript);
+        QCOMPARE(
+            editor.textCursor().charFormat().verticalAlignment(), QTextCharFormat::AlignSubScript);
 
         editor.toggleSubscript();
-        QCOMPARE(editor.textCursor().charFormat().verticalAlignment(),
-                 QTextCharFormat::AlignNormal);
+        QCOMPARE(
+            editor.textCursor().charFormat().verticalAlignment(), QTextCharFormat::AlignNormal);
     }
 
     void testToggleSuperscript()
@@ -131,11 +131,11 @@ private slots:
 
         editor.toggleSuperscript();
         QCOMPARE(editor.textCursor().charFormat().verticalAlignment(),
-                 QTextCharFormat::AlignSuperScript);
+            QTextCharFormat::AlignSuperScript);
 
         editor.toggleSuperscript();
-        QCOMPARE(editor.textCursor().charFormat().verticalAlignment(),
-                 QTextCharFormat::AlignNormal);
+        QCOMPARE(
+            editor.textCursor().charFormat().verticalAlignment(), QTextCharFormat::AlignNormal);
     }
 
     void testSubscriptClearsSuperscript()
@@ -148,8 +148,8 @@ private slots:
 
         editor.toggleSuperscript();
         editor.toggleSubscript();
-        QCOMPARE(editor.textCursor().charFormat().verticalAlignment(),
-                 QTextCharFormat::AlignSubScript);
+        QCOMPARE(
+            editor.textCursor().charFormat().verticalAlignment(), QTextCharFormat::AlignSubScript);
     }
 
     void testSuperscriptClearsSubscript()
@@ -163,7 +163,7 @@ private slots:
         editor.toggleSubscript();
         editor.toggleSuperscript();
         QCOMPARE(editor.textCursor().charFormat().verticalAlignment(),
-                 QTextCharFormat::AlignSuperScript);
+            QTextCharFormat::AlignSuperScript);
     }
 
     void testClearFormatting()
@@ -332,8 +332,9 @@ private slots:
         QCOMPARE(editor.toPlainText(), QStringLiteral("unsaved edits that must survive"));
 
         // Corrupt .docx bytes: the converter fails and the prior content stays.
-        const QString path = QDir::tempPath() + QStringLiteral("/doceditor_corrupt_%1.docx")
-            .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+        const QString path = QDir::tempPath() +
+            QStringLiteral("/doceditor_corrupt_%1.docx")
+                .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
         {
             QFile corrupt(path);
             QVERIFY(corrupt.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -464,9 +465,10 @@ private slots:
         QCOMPARE(editor.zoomLevel(), 2.0);
 
         bool foundScaled = false;
-        for (QTextBlock block = editor.document()->begin();
-             block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = editor.document()->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().fontPointSize() > 10.0)
                     foundScaled = true;
             }
@@ -476,9 +478,10 @@ private slots:
         // Zooming back down restores the original size.
         editor.setZoomLevel(1.0);
         bool foundOriginal = false;
-        for (QTextBlock block = editor.document()->begin();
-             block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = editor.document()->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (qAbs(it.fragment().charFormat().fontPointSize() - 10.0) < 0.01)
                     foundOriginal = true;
             }
@@ -501,8 +504,8 @@ private slots:
         QVERIFY(editor.saveToFile(path)); // writeable round trip is fine
 
         QFile::setPermissions(path,
-            QFileDevice::ReadOwner | QFileDevice::ReadUser |
-            QFileDevice::ReadGroup | QFileDevice::ReadOther);
+            QFileDevice::ReadOwner | QFileDevice::ReadUser | QFileDevice::ReadGroup |
+                QFileDevice::ReadOther);
 
         DocumentEditor editor2;
         QVERIFY(editor2.loadFromFile(path));
@@ -528,7 +531,7 @@ private slots:
         DocumentEditor editor;
 
         QTextCursor cursor(editor.document());
-        QTextTable *table = cursor.insertTable(1, 1);
+        QTextTable* table = cursor.insertTable(1, 1);
         QTextTableCell cell = table->cellAt(0, 0);
         QTextCursor cellCursor = cell.firstCursorPosition();
         QTextCharFormat fmt;
@@ -538,9 +541,10 @@ private slots:
         editor.setZoomLevel(2.0);
 
         bool foundScaled = false;
-        for (QTextBlock block = editor.document()->begin();
-             block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = editor.document()->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().fontPointSize() > 10.0)
                     foundScaled = true;
             }

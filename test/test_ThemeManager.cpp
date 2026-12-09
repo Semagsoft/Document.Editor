@@ -1,7 +1,7 @@
-#include <QTest>
-#include <QSignalSpy>
-#include <QApplication>
 #include "mainwindow/ThemeManager.h"
+#include <QApplication>
+#include <QSignalSpy>
+#include <QTest>
 
 class TestThemeManager : public QObject
 {
@@ -31,8 +31,7 @@ private slots:
 
         tm.setTheme(ThemeManager::Office2013);
         QCOMPARE(spy.count(), 1);
-        QCOMPARE(spy.takeFirst().at(0).value<ThemeManager::Theme>(),
-                 ThemeManager::Office2013);
+        QCOMPARE(spy.takeFirst().at(0).value<ThemeManager::Theme>(), ThemeManager::Office2013);
 
         tm.setTheme(ThemeManager::Office2010Blue);
         QCOMPARE(spy.count(), 1);

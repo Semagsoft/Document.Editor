@@ -1,23 +1,21 @@
 #include "SpellCheckDialog.h"
 #include "utils/SpellChecker.h"
 
-#include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QListWidget>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPushButton>
+#include <QVBoxLayout>
 
-SpellCheckDialog::SpellCheckDialog(SpellChecker *checker,
-                                   const QStringList &misspelled, QWidget *parent)
-    : QDialog(parent)
-    , m_spellChecker(checker)
-    , m_misspelled(misspelled)
+SpellCheckDialog::SpellCheckDialog(
+    SpellChecker* checker, const QStringList& misspelled, QWidget* parent)
+    : QDialog(parent), m_spellChecker(checker), m_misspelled(misspelled)
 {
     setWindowTitle(tr("Spell Check"));
     setFixedSize(460, 340);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
     layout->addWidget(new QLabel(tr("Misspelled word:")));
     m_wordLabel = new QLabel();
@@ -28,18 +26,18 @@ SpellCheckDialog::SpellCheckDialog(SpellChecker *checker,
     m_suggestionsList = new QListWidget();
     layout->addWidget(m_suggestionsList);
 
-    auto *replaceLayout = new QHBoxLayout();
+    auto* replaceLayout = new QHBoxLayout();
     replaceLayout->addWidget(new QLabel(tr("Replace with:")));
     m_replacementEdit = new QLineEdit();
     replaceLayout->addWidget(m_replacementEdit);
     layout->addLayout(replaceLayout);
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *replaceBtn = new QPushButton(tr("Replace"));
-    auto *ignoreBtn = new QPushButton(tr("Ignore"));
-    auto *addBtn = new QPushButton(tr("Add to Dictionary"));
-    auto *applyBtn = new QPushButton(tr("Apply && Close"));
-    auto *discardBtn = new QPushButton(tr("Discard"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* replaceBtn = new QPushButton(tr("Replace"));
+    auto* ignoreBtn = new QPushButton(tr("Ignore"));
+    auto* addBtn = new QPushButton(tr("Add to Dictionary"));
+    auto* applyBtn = new QPushButton(tr("Apply && Close"));
+    auto* discardBtn = new QPushButton(tr("Discard"));
     btnLayout->addWidget(replaceBtn);
     btnLayout->addWidget(ignoreBtn);
     btnLayout->addWidget(addBtn);
@@ -50,15 +48,17 @@ SpellCheckDialog::SpellCheckDialog(SpellChecker *checker,
 
     showCurrentWord();
 
-    connect(m_suggestionsList, &QListWidget::currentTextChanged,
-            m_replacementEdit, &QLineEdit::setText);
-    connect(m_suggestionsList, &QListWidget::itemDoubleClicked,
-            this, [this]() {
+    connect(m_suggestionsList,
+        &QListWidget::currentTextChanged,
+        m_replacementEdit,
+        &QLineEdit::setText);
+    connect(m_suggestionsList, &QListWidget::itemDoubleClicked, this, [this]() {
         if (m_suggestionsList->currentItem())
             m_replacementEdit->setText(m_suggestionsList->currentItem()->text());
     });
     connect(replaceBtn, &QPushButton::clicked, this, [this]() {
-        if (m_currentIndex < m_misspelled.size()) {
+        if (m_currentIndex < m_misspelled.size())
+        {
             Replacement r;
             r.original = m_misspelled[m_currentIndex];
             r.replacement = m_replacementEdit->text();
@@ -78,7 +78,8 @@ SpellCheckDialog::SpellCheckDialog(SpellChecker *checker,
             accept();
     });
     connect(addBtn, &QPushButton::clicked, this, [this]() {
-        if (m_currentIndex < m_misspelled.size()) {
+        if (m_currentIndex < m_misspelled.size())
+        {
             if (m_spellChecker)
                 m_spellChecker->addToUserDictionary(m_misspelled[m_currentIndex]);
             m_currentIndex++;
@@ -96,17 +97,21 @@ SpellCheckDialog::SpellCheckDialog(SpellChecker *checker,
 
 void SpellCheckDialog::showCurrentWord()
 {
-    if (m_currentIndex < m_misspelled.size()) {
+    if (m_currentIndex < m_misspelled.size())
+    {
         QString word = m_misspelled[m_currentIndex];
         m_wordLabel->setText(word);
         m_replacementEdit->setText(word);
         m_suggestionsList->clear();
 
         QStringList suggs = m_spellChecker ? m_spellChecker->suggestions(word) : QStringList();
-        if (suggs.isEmpty()) {
+        if (suggs.isEmpty())
+        {
             m_suggestionsList->addItem(word);
-        } else {
-            for (const QString &s : suggs)
+        }
+        else
+        {
+            for (const QString& s : suggs)
                 m_suggestionsList->addItem(s);
         }
     }

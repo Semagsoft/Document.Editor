@@ -1,27 +1,51 @@
 #include "RtfConverter.h"
 
-#include <QTextCursor>
-#include <QTextBlockFormat>
-#include <QTextCharFormat>
-#include <QTextBlock>
-#include <QTextList>
-#include <QTextFrame>
-#include <QStack>
-#include <QXmlStreamWriter>
 #include <QColor>
 #include <QFont>
+#include <QStack>
+#include <QTextBlock>
+#include <QTextBlockFormat>
+#include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextFrame>
+#include <QTextList>
+#include <QXmlStreamWriter>
 
 // Windows-1252 mapping for the 0x80..0x9F range (everything else matches
 // Latin-1 1:1). RTF files are typically ANSI/Windows-1252, not UTF-8.
 static const QChar kCp1252High[32] = {
-    QChar(0x20AC), QChar(0x0081), QChar(0x201A), QChar(0x0192),
-    QChar(0x201E), QChar(0x2026), QChar(0x2020), QChar(0x2021),
-    QChar(0x02C6), QChar(0x2030), QChar(0x0160), QChar(0x2039),
-    QChar(0x0152), QChar(0x008D), QChar(0x017D), QChar(0x008F),
-    QChar(0x0090), QChar(0x2018), QChar(0x2019), QChar(0x201C),
-    QChar(0x201D), QChar(0x2022), QChar(0x2013), QChar(0x2014),
-    QChar(0x02DC), QChar(0x2122), QChar(0x0161), QChar(0x203A),
-    QChar(0x0153), QChar(0x009D), QChar(0x017E), QChar(0x0178),
+    QChar(0x20AC),
+    QChar(0x0081),
+    QChar(0x201A),
+    QChar(0x0192),
+    QChar(0x201E),
+    QChar(0x2026),
+    QChar(0x2020),
+    QChar(0x2021),
+    QChar(0x02C6),
+    QChar(0x2030),
+    QChar(0x0160),
+    QChar(0x2039),
+    QChar(0x0152),
+    QChar(0x008D),
+    QChar(0x017D),
+    QChar(0x008F),
+    QChar(0x0090),
+    QChar(0x2018),
+    QChar(0x2019),
+    QChar(0x201C),
+    QChar(0x201D),
+    QChar(0x2022),
+    QChar(0x2013),
+    QChar(0x2014),
+    QChar(0x02DC),
+    QChar(0x2122),
+    QChar(0x0161),
+    QChar(0x203A),
+    QChar(0x0153),
+    QChar(0x009D),
+    QChar(0x017E),
+    QChar(0x0178),
 };
 
 static QChar fromCp1252Byte(int code)
@@ -31,18 +55,20 @@ static QChar fromCp1252Byte(int code)
     return QChar(static_cast<ushort>(code));
 }
 
-static QString decodeWindows1252(const QByteArray &data)
+static QString decodeWindows1252(const QByteArray& data)
 {
     QString out;
     out.reserve(data.size());
-    for (char byte : data) {
+    for (char byte : data)
+    {
         const uchar b = static_cast<uchar>(byte);
         out += fromCp1252Byte(b);
     }
     return out;
 }
 
-struct RtfFormatState {
+struct RtfFormatState
+{
     bool bold = false;
     bool italic = false;
     bool underline = false;
@@ -77,7 +103,7 @@ struct RtfFormatState {
     }
 };
 
-static void applyCharFormat(QTextCursor &cursor, const RtfFormatState &state)
+static void applyCharFormat(QTextCursor& cursor, const RtfFormatState& state)
 {
     QTextCharFormat fmt;
     if (state.bold)
@@ -103,7 +129,7 @@ static void applyCharFormat(QTextCursor &cursor, const RtfFormatState &state)
     cursor.setCharFormat(fmt);
 }
 
-static void applyBlockFormat(QTextCursor &cursor, const RtfFormatState &state)
+static void applyBlockFormat(QTextCursor& cursor, const RtfFormatState& state)
 {
     QTextBlockFormat fmt;
     fmt.setAlignment(state.alignment);
@@ -116,50 +142,65 @@ static void applyBlockFormat(QTextCursor &cursor, const RtfFormatState &state)
     cursor.setBlockFormat(fmt);
 }
 
-static int parseColorTable(const QString &rtf, int i, QVector<QColor> &colorTable)
+static int parseColorTable(const QString& rtf, int i, QVector<QColor>& colorTable)
 {
     // Parses {\colortbl;\redN\greenN\blueN;\redN\greenN\blueN;} starting just
     // past the "colortbl" control word. Returns the index of the closing '}'.
     QColor current;
     bool haveColor = false;
-    while (i < rtf.length()) {
+    while (i < rtf.length())
+    {
         const QChar c = rtf[i];
-        if (c == QLatin1Char('{')) {
+        if (c == QLatin1Char('{'))
+        {
             // Nested destination (e.g. \* ...) — skip it.
             int depth = 1;
             i++;
-            while (i < rtf.length() && depth > 0) {
+            while (i < rtf.length() && depth > 0)
+            {
                 const QChar sc = rtf[i];
-                if (sc == QLatin1Char('\\') && i + 1 < rtf.length()) {
+                if (sc == QLatin1Char('\\') && i + 1 < rtf.length())
+                {
                     i += 2;
                     continue;
                 }
-                if (sc == QLatin1Char('{')) depth++;
-                else if (sc == QLatin1Char('}')) depth--;
+                if (sc == QLatin1Char('{'))
+                    depth++;
+                else if (sc == QLatin1Char('}'))
+                    depth--;
                 i++;
             }
-        } else if (c == QLatin1Char('}')) {
+        }
+        else if (c == QLatin1Char('}'))
+        {
             break;
-        } else if (c == QLatin1Char(';')) {
+        }
+        else if (c == QLatin1Char(';'))
+        {
             if (haveColor)
                 colorTable.append(current);
             current = QColor();
             haveColor = false;
             i++;
-        } else if (c == QLatin1Char('\\')) {
+        }
+        else if (c == QLatin1Char('\\'))
+        {
             i++;
             QString word;
-            while (i < rtf.length() && rtf[i].isLetter()) {
+            while (i < rtf.length() && rtf[i].isLetter())
+            {
                 word += rtf[i];
                 i++;
             }
             int arg = 0;
             bool negative = false;
-            if (i < rtf.length() && rtf[i] == QLatin1Char('-')) {
+            if (i < rtf.length() && rtf[i] == QLatin1Char('-'))
+            {
                 negative = true;
                 i++;
             }
-            while (i < rtf.length() && rtf[i].isDigit()) {
+            while (i < rtf.length() && rtf[i].isDigit())
+            {
                 arg = arg * 10 + (rtf[i].unicode() - QLatin1Char('0').unicode());
                 i++;
             }
@@ -167,31 +208,39 @@ static int parseColorTable(const QString &rtf, int i, QVector<QColor> &colorTabl
                 arg = -arg;
             if (i < rtf.length() && rtf[i] == QLatin1Char(' '))
                 i++;
-            if (word == QLatin1String("red")) {
+            if (word == QLatin1String("red"))
+            {
                 current.setRed(qBound(0, arg, 255));
                 haveColor = true;
-            } else if (word == QLatin1String("green")) {
+            }
+            else if (word == QLatin1String("green"))
+            {
                 current.setGreen(qBound(0, arg, 255));
                 haveColor = true;
-            } else if (word == QLatin1String("blue")) {
+            }
+            else if (word == QLatin1String("blue"))
+            {
                 current.setBlue(qBound(0, arg, 255));
                 haveColor = true;
             }
             // cyan/magenta/yellow/black/tint/shade/font are ignored.
-        } else {
+        }
+        else
+        {
             i++;
         }
     }
     return i;
 }
 
-static bool loadRtfToDocument(const QString &rtf, QTextDocument *doc)
+static bool loadRtfToDocument(const QString& rtf, QTextDocument* doc)
 {
-    if (rtf.isEmpty()) {
+    if (rtf.isEmpty())
+    {
         qWarning() << "RTF document is empty";
         return false;
     }
-    
+
     QTextCursor cursor(doc);
     QStack<RtfFormatState> stateStack;
     RtfFormatState currentState;
@@ -203,27 +252,37 @@ static bool loadRtfToDocument(const QString &rtf, QTextDocument *doc)
 
     int i = 0;
 
-    while (i < rtf.length()) {
+    while (i < rtf.length())
+    {
         QChar c = rtf[i];
 
-        if (c == QLatin1Char('{')) {
+        if (c == QLatin1Char('{'))
+        {
             // Sanity cap so a hostile document cannot grow the stack without bound.
-            if (stateStack.size() >= 512) {
+            if (stateStack.size() >= 512)
+            {
                 qWarning() << "RTF group nesting too deep; aborting parse";
                 return false;
             }
             stateStack.push(currentState);
             i++;
-        } else if (c == QLatin1Char('}')) {
-            if (stateStack.size() > 1) {
+        }
+        else if (c == QLatin1Char('}'))
+        {
+            if (stateStack.size() > 1)
+            {
                 currentState = stateStack.pop();
                 applyCharFormat(cursor, currentState);
-            } else {
+            }
+            else
+            {
                 qWarning() << "RTF has an unmatched closing brace; aborting parse";
                 return false;
             }
             i++;
-        } else if (c == QLatin1Char('\\')) {
+        }
+        else if (c == QLatin1Char('\\'))
+        {
             i++;
             if (i >= rtf.length())
                 break;
@@ -231,14 +290,16 @@ static bool loadRtfToDocument(const QString &rtf, QTextDocument *doc)
             QChar next = rtf[i];
 
             // Escaped special characters
-            if (next == QLatin1Char('{') || next == QLatin1Char('}') || next == QLatin1Char('\\')) {
+            if (next == QLatin1Char('{') || next == QLatin1Char('}') || next == QLatin1Char('\\'))
+            {
                 cursor.insertText(QString(next));
                 i++;
                 continue;
             }
 
             // Line break
-            if (next == QLatin1Char('\n') || next == QLatin1Char('\r')) {
+            if (next == QLatin1Char('\n') || next == QLatin1Char('\r'))
+            {
                 i++;
                 continue;
             }
@@ -246,13 +307,16 @@ static bool loadRtfToDocument(const QString &rtf, QTextDocument *doc)
             // Hex-escaped byte: \'hh  (' is not a letter, so it is not caught
             // by the control-word reader below). 0xE9 -> "é", 0x93 -> " in
             // Windows-1252.
-            if (next == QLatin1Char('\'')) {
+            if (next == QLatin1Char('\''))
+            {
                 i++;
-                if (i + 2 <= rtf.length()) {
+                if (i + 2 <= rtf.length())
+                {
                     QString hex = rtf.mid(i, 2);
                     bool ok = false;
                     int code = hex.toInt(&ok, 16);
-                    if (ok) {
+                    if (ok)
+                    {
                         QChar ch = fromCp1252Byte(code);
                         applyCharFormat(cursor, currentState);
                         cursor.insertText(QString(ch));
@@ -268,20 +332,23 @@ static bool loadRtfToDocument(const QString &rtf, QTextDocument *doc)
             int numericArg = 0;
             bool negative = false;
 
-            while (i < rtf.length() && rtf[i].isLetter()) {
+            while (i < rtf.length() && rtf[i].isLetter())
+            {
                 controlWord += rtf[i];
                 i++;
             }
 
-            if (i < rtf.length() && rtf[i] == QLatin1Char('-')) {
+            if (i < rtf.length() && rtf[i] == QLatin1Char('-'))
+            {
                 negative = true;
                 i++;
             }
 
-            while (i < rtf.length() && rtf[i].isDigit()) {
+            while (i < rtf.length() && rtf[i].isDigit())
+            {
                 hasNumeric = true;
-                numericArg = qMin(numericArg * 10 + (rtf[i].unicode() - QLatin1Char('0').unicode()),
-                                   32767);
+                numericArg =
+                    qMin(numericArg * 10 + (rtf[i].unicode() - QLatin1Char('0').unicode()), 32767);
                 i++;
             }
             if (negative)
@@ -292,79 +359,136 @@ static bool loadRtfToDocument(const QString &rtf, QTextDocument *doc)
                 i++;
 
             // === Character formatting ===
-            if (controlWord == QStringLiteral("b")) {
+            if (controlWord == QStringLiteral("b"))
+            {
                 currentState.bold = !hasNumeric || numericArg != 0;
-            } else if (controlWord == QStringLiteral("i")) {
+            }
+            else if (controlWord == QStringLiteral("i"))
+            {
                 currentState.italic = !hasNumeric || numericArg != 0;
-            } else if (controlWord == QStringLiteral("ul") || controlWord == QStringLiteral("uld")) {
+            }
+            else if (controlWord == QStringLiteral("ul") || controlWord == QStringLiteral("uld"))
+            {
                 currentState.underline = !hasNumeric || numericArg != 0;
-            } else if (controlWord == QStringLiteral("ulnone") || controlWord == QStringLiteral("ul0")) {
+            }
+            else if (controlWord == QStringLiteral("ulnone") ||
+                controlWord == QStringLiteral("ul0"))
+            {
                 currentState.underline = false;
-            } else if (controlWord == QStringLiteral("strike") || controlWord == QStringLiteral("striked")) {
+            }
+            else if (controlWord == QStringLiteral("strike") ||
+                controlWord == QStringLiteral("striked"))
+            {
                 currentState.strikethrough = !hasNumeric || numericArg != 0;
-            } else if (controlWord == QStringLiteral("strike0")) {
+            }
+            else if (controlWord == QStringLiteral("strike0"))
+            {
                 currentState.strikethrough = false;
-            } else if (controlWord == QStringLiteral("sub")) {
+            }
+            else if (controlWord == QStringLiteral("sub"))
+            {
                 currentState.subscript = true;
                 currentState.superscript = false;
-            } else if (controlWord == QStringLiteral("super")) {
+            }
+            else if (controlWord == QStringLiteral("super"))
+            {
                 currentState.superscript = true;
                 currentState.subscript = false;
-            } else if (controlWord == QStringLiteral("nosupersub")) {
+            }
+            else if (controlWord == QStringLiteral("nosupersub"))
+            {
                 currentState.subscript = false;
                 currentState.superscript = false;
-            } else if (controlWord == QStringLiteral("fs") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("fs") && hasNumeric)
+            {
                 currentState.fontSizeHalfPoints = numericArg;
-            } else if (controlWord == QStringLiteral("f") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("f") && hasNumeric)
+            {
                 // Font index - requires font table parsing; use default for now
-            } else if (controlWord == QStringLiteral("cf") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("cf") && hasNumeric)
+            {
                 if (numericArg >= 0 && numericArg < colorTable.size())
                     currentState.foreground = colorTable[numericArg];
-            } else if (controlWord == QStringLiteral("cb") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("cb") && hasNumeric)
+            {
                 if (numericArg >= 0 && numericArg < colorTable.size())
                     currentState.background = colorTable[numericArg];
-            } else if (controlWord == QStringLiteral("highlight") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("highlight") && hasNumeric)
+            {
                 if (numericArg >= 0 && numericArg < colorTable.size())
                     currentState.background = colorTable[numericArg];
-            } else if (controlWord == QStringLiteral("plain")) {
+            }
+            else if (controlWord == QStringLiteral("plain"))
+            {
                 currentState.reset();
             }
 
             // === Paragraph formatting ===
-            else if (controlWord == QStringLiteral("par")) {
+            else if (controlWord == QStringLiteral("par"))
+            {
                 applyBlockFormat(cursor, currentState);
                 cursor.insertBlock();
-            } else if (controlWord == QStringLiteral("pard")) {
+            }
+            else if (controlWord == QStringLiteral("pard"))
+            {
                 currentState.alignment = Qt::AlignLeft;
                 currentState.firstLineIndent = 0;
                 currentState.leftIndent = 0;
                 currentState.rightIndent = 0;
-            } else if (controlWord == QStringLiteral("ql")) {
+            }
+            else if (controlWord == QStringLiteral("ql"))
+            {
                 currentState.alignment = Qt::AlignLeft;
-            } else if (controlWord == QStringLiteral("qc")) {
+            }
+            else if (controlWord == QStringLiteral("qc"))
+            {
                 currentState.alignment = Qt::AlignCenter;
-            } else if (controlWord == QStringLiteral("qr")) {
+            }
+            else if (controlWord == QStringLiteral("qr"))
+            {
                 currentState.alignment = Qt::AlignRight;
-            } else if (controlWord == QStringLiteral("qj")) {
+            }
+            else if (controlWord == QStringLiteral("qj"))
+            {
                 currentState.alignment = Qt::AlignJustify;
-            } else if (controlWord == QStringLiteral("fi") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("fi") && hasNumeric)
+            {
                 currentState.firstLineIndent = numericArg;
-            } else if (controlWord == QStringLiteral("li") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("li") && hasNumeric)
+            {
                 currentState.leftIndent = numericArg;
-            } else if (controlWord == QStringLiteral("ri") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("ri") && hasNumeric)
+            {
                 currentState.rightIndent = numericArg;
             }
 
             // === Special characters ===
-            else if (controlWord == QStringLiteral("tab")) {
+            else if (controlWord == QStringLiteral("tab"))
+            {
                 cursor.insertText(QStringLiteral("\t"));
-            } else if (controlWord == QStringLiteral("line")) {
+            }
+            else if (controlWord == QStringLiteral("line"))
+            {
                 cursor.insertText(QString(QChar::LineSeparator));
-            } else if (controlWord == QStringLiteral("cell")) {
+            }
+            else if (controlWord == QStringLiteral("cell"))
+            {
                 cursor.insertText(QStringLiteral("\t"));
-            } else if (controlWord == QStringLiteral("row")) {
+            }
+            else if (controlWord == QStringLiteral("row"))
+            {
                 cursor.insertBlock();
-            } else if (controlWord == QStringLiteral("u") && hasNumeric) {
+            }
+            else if (controlWord == QStringLiteral("u") && hasNumeric)
+            {
                 // \uN is a signed 16-bit value; negatives wrap into Unicode.
                 int code = numericArg;
                 if (code < 0)
@@ -375,85 +499,105 @@ static bool loadRtfToDocument(const QString &rtf, QTextDocument *doc)
                 cursor.insertText(QString(ch));
                 // Skip the fallback that follows \uN: either a single byte,
                 // or "\'hh" when the document is ANSI (common for Word RTF).
-                if (i + 3 < rtf.length() && rtf[i] == QLatin1Char('\\') && rtf[i + 1] == QLatin1Char('\''))
+                if (i + 3 < rtf.length() && rtf[i] == QLatin1Char('\\') &&
+                    rtf[i + 1] == QLatin1Char('\''))
                     i += 4;
                 else if (i < rtf.length())
                     i++;
             }
 
             // === Tables and groups ===
-            else if (controlWord == QStringLiteral("colortbl")) {
+            else if (controlWord == QStringLiteral("colortbl"))
+            {
                 i = parseColorTable(rtf, i, colorTable);
-            } else if (controlWord == QStringLiteral("fonttbl")
-                     || controlWord == QStringLiteral("stylesheet")
-                     || controlWord == QStringLiteral("header")
-                     || controlWord == QStringLiteral("footer")
-                     || controlWord == QStringLiteral("headerf")
-                     || controlWord == QStringLiteral("footerf")
-                     || controlWord == QStringLiteral("headerl")
-                     || controlWord == QStringLiteral("footerl")
-                     || controlWord == QStringLiteral("headerr")
-                     || controlWord == QStringLiteral("footerr")
-                     || controlWord == QStringLiteral("pict")) {
+            }
+            else if (controlWord == QStringLiteral("fonttbl") ||
+                controlWord == QStringLiteral("stylesheet") ||
+                controlWord == QStringLiteral("header") ||
+                controlWord == QStringLiteral("footer") ||
+                controlWord == QStringLiteral("headerf") ||
+                controlWord == QStringLiteral("footerf") ||
+                controlWord == QStringLiteral("headerl") ||
+                controlWord == QStringLiteral("footerl") ||
+                controlWord == QStringLiteral("headerr") ||
+                controlWord == QStringLiteral("footerr") || controlWord == QStringLiteral("pict"))
+            {
                 // Skip these groups - fast-forward to matching close brace
                 int depth = 1;
-                while (i < rtf.length() && depth > 0) {
+                while (i < rtf.length() && depth > 0)
+                {
                     const QChar sc = rtf[i];
-                    if (sc == QLatin1Char('\\') && i + 1 < rtf.length()) {
+                    if (sc == QLatin1Char('\\') && i + 1 < rtf.length())
+                    {
                         i += 2;
                         continue;
                     }
-                    if (sc == QLatin1Char('{')) depth++;
-                    else if (sc == QLatin1Char('}')) depth--;
+                    if (sc == QLatin1Char('{'))
+                        depth++;
+                    else if (sc == QLatin1Char('}'))
+                        depth--;
                     i++;
                 }
                 // Pop the stack entry pushed for this group's '{' so the
                 // format state stays balanced.
-                if (stateStack.size() > 1) {
+                if (stateStack.size() > 1)
+                {
                     currentState = stateStack.pop();
                     applyCharFormat(cursor, currentState);
                 }
-            } else if (controlWord == QStringLiteral("*")) {
+            }
+            else if (controlWord == QStringLiteral("*"))
+            {
                 // \* - skip this destination group
                 int depth = 1;
-                while (i < rtf.length() && depth > 0) {
+                while (i < rtf.length() && depth > 0)
+                {
                     const QChar sc = rtf[i];
-                    if (sc == QLatin1Char('\\') && i + 1 < rtf.length()) {
+                    if (sc == QLatin1Char('\\') && i + 1 < rtf.length())
+                    {
                         i += 2;
                         continue;
                     }
-                    if (sc == QLatin1Char('{')) depth++;
-                    else if (sc == QLatin1Char('}')) depth--;
+                    if (sc == QLatin1Char('{'))
+                        depth++;
+                    else if (sc == QLatin1Char('}'))
+                        depth--;
                     i++;
                 }
-                if (stateStack.size() > 1) {
+                if (stateStack.size() > 1)
+                {
                     currentState = stateStack.pop();
                     applyCharFormat(cursor, currentState);
                 }
             }
 
             applyCharFormat(cursor, currentState);
-
-        } else if (c == QLatin1Char('\r') || c == QLatin1Char('\n')) {
+        }
+        else if (c == QLatin1Char('\r') || c == QLatin1Char('\n'))
+        {
             i++;
-        } else {
+        }
+        else
+        {
             applyCharFormat(cursor, currentState);
             cursor.insertText(QString(c));
             i++;
         }
     }
 
-    if (stateStack.size() != 1) {
+    if (stateStack.size() != 1)
+    {
         qWarning() << "RTF has unterminated groups; aborting parse";
         return false;
     }
     return true;
 }
 
-static QString escapeRtfText(const QString &text)
+static QString escapeRtfText(const QString& text)
 {
     QString result;
-    for (const QChar &c : text) {
+    for (const QChar& c : text)
+    {
         if (c == QLatin1Char('\\'))
             result += QStringLiteral("\\\\");
         else if (c == QLatin1Char('{'))
@@ -477,20 +621,22 @@ static QString escapeRtfText(const QString &text)
     return result;
 }
 
-bool RtfConverter::loadFromRtf(const QByteArray &rtfData, QTextDocument *doc)
+bool RtfConverter::loadFromRtf(const QByteArray& rtfData, QTextDocument* doc)
 {
-    if (rtfData.isEmpty()) {
+    if (rtfData.isEmpty())
+    {
         qWarning() << "RTF data is empty";
         return false;
     }
-    
+
     // RTF is ANSI/Windows-1252 (or another code page) — not UTF-8. Decoding as
     // UTF-8 corrupts every non-ASCII byte, breaking literal text and \'hh
     // escapes that the parser below relies on.
     QString text = decodeWindows1252(rtfData);
 
     // Verify it looks like RTF
-    if (!text.startsWith(QLatin1Char('{')) && !text.contains(QStringLiteral("\\rtf"))) {
+    if (!text.startsWith(QLatin1Char('{')) && !text.contains(QStringLiteral("\\rtf")))
+    {
         qWarning() << "Invalid RTF format - missing RTF header or braces";
         return false;
     }
@@ -499,7 +645,7 @@ bool RtfConverter::loadFromRtf(const QByteArray &rtfData, QTextDocument *doc)
     return loadRtfToDocument(text, doc);
 }
 
-QByteArray RtfConverter::saveToRtf(const QTextDocument *doc)
+QByteArray RtfConverter::saveToRtf(const QTextDocument* doc)
 {
     QString rtf;
     rtf += QStringLiteral("{\\rtf1\\ansi\\deff0\n");
@@ -518,7 +664,8 @@ QByteArray RtfConverter::saveToRtf(const QTextDocument *doc)
     rtf += QStringLiteral("\n");
 
     QTextBlock block = doc->begin();
-    while (block.isValid()) {
+    while (block.isValid())
+    {
         QTextBlockFormat blockFmt = block.blockFormat();
 
         // Paragraph alignment
@@ -537,7 +684,8 @@ QByteArray RtfConverter::saveToRtf(const QTextDocument *doc)
         if (blockFmt.rightMargin() > 0)
             rtf += QStringLiteral("\\ri%1 ").arg(static_cast<int>(blockFmt.rightMargin() * 15));
 
-        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+        {
             QTextFragment fragment = it.fragment();
             if (!fragment.isValid())
                 continue;
@@ -550,9 +698,12 @@ QByteArray RtfConverter::saveToRtf(const QTextDocument *doc)
             bool italic = charFmt.fontItalic();
             bool underline = charFmt.fontUnderline();
 
-            if (bold) rtf += QStringLiteral("\\b ");
-            if (italic) rtf += QStringLiteral("\\i ");
-            if (underline) rtf += QStringLiteral("\\ul ");
+            if (bold)
+                rtf += QStringLiteral("\\b ");
+            if (italic)
+                rtf += QStringLiteral("\\i ");
+            if (underline)
+                rtf += QStringLiteral("\\ul ");
 
             if (charFmt.fontPointSize() > 0)
                 rtf += QStringLiteral("\\fs%1 ").arg(qRound(charFmt.fontPointSize() * 2));
@@ -560,9 +711,12 @@ QByteArray RtfConverter::saveToRtf(const QTextDocument *doc)
             rtf += escapeRtfText(text);
 
             // Close formatting
-            if (bold) rtf += QStringLiteral("\\b0 ");
-            if (italic) rtf += QStringLiteral("\\i0 ");
-            if (underline) rtf += QStringLiteral("\\ulnone ");
+            if (bold)
+                rtf += QStringLiteral("\\b0 ");
+            if (italic)
+                rtf += QStringLiteral("\\i0 ");
+            if (underline)
+                rtf += QStringLiteral("\\ulnone ");
         }
 
         rtf += QStringLiteral("\\par\n");

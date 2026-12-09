@@ -6,8 +6,7 @@
 #include <QSaveFile>
 #include <QUrl>
 
-FtpClient::FtpClient(QObject* parent)
-    : QObject(parent)
+FtpClient::FtpClient(QObject* parent) : QObject(parent)
 {
     m_control = new QTcpSocket(this);
     connect(m_control, &QTcpSocket::readyRead, this, &FtpClient::onControlReadyRead);
@@ -21,15 +20,15 @@ FtpClient::FtpClient(QObject* parent)
     m_timeoutTimer = new QTimer(this);
     m_timeoutTimer->setSingleShot(true);
     connect(m_timeoutTimer, &QTimer::timeout, this, [this]() {
-        abortTransfer(tr("FTP transfer exceeded the %1 minute limit")
-                .arg(kGlobalTimeoutMs / 60000));
+        abortTransfer(
+            tr("FTP transfer exceeded the %1 minute limit").arg(kGlobalTimeoutMs / 60000));
     });
 
     m_idleTimer = new QTimer(this);
     m_idleTimer->setSingleShot(true);
     connect(m_idleTimer, &QTimer::timeout, this, [this]() {
-        abortTransfer(tr("FTP transfer stalled (no data received for %1 seconds)")
-                .arg(kIdleTimeoutMs / 1000));
+        abortTransfer(
+            tr("FTP transfer stalled (no data received for %1 seconds)").arg(kIdleTimeoutMs / 1000));
     });
 }
 
@@ -38,40 +37,51 @@ FtpClient::~FtpClient()
     cancel();
 }
 
-bool FtpClient::parseUrl(const QString& url, QString& host, quint16& port,
-    QString& path, QString& user, QString& password, QString& error) const
+bool FtpClient::parseUrl(const QString& url,
+    QString& host,
+    quint16& port,
+    QString& path,
+    QString& user,
+    QString& password,
+    QString& error) const
 {
     auto hasCrlf = [](const QString& in) {
         return in.contains(QLatin1Char('\r')) || in.contains(QLatin1Char('\n'));
     };
     QUrl qurl(url);
-    if (!qurl.isValid()) {
+    if (!qurl.isValid())
+    {
         error = tr("The URL is not valid.");
         return false;
     }
-    if (hasCrlf(url)) {
+    if (hasCrlf(url))
+    {
         error = tr("The URL contains invalid characters.");
         return false;
     }
     host = qurl.host();
-    if (host.isEmpty() || hasCrlf(host)) {
+    if (host.isEmpty() || hasCrlf(host))
+    {
         error = tr("The URL does not contain a valid host.");
         return false;
     }
     user = qurl.userName();
     password = qurl.password();
-    if (hasCrlf(user) || hasCrlf(password)) {
+    if (hasCrlf(user) || hasCrlf(password))
+    {
         error = tr("The credentials in the URL contain invalid characters.");
         return false;
     }
     const int p = qurl.port(21);
-    if (p < 1 || p > 65535) {
+    if (p < 1 || p > 65535)
+    {
         error = tr("The port %1 is out of range.").arg(p);
         return false;
     }
     port = static_cast<quint16>(p);
     path = qurl.path();
-    if (hasCrlf(path)) {
+    if (hasCrlf(path))
+    {
         error = tr("The remote path contains invalid characters.");
         return false;
     }
@@ -80,21 +90,25 @@ bool FtpClient::parseUrl(const QString& url, QString& host, quint16& port,
     return true;
 }
 
-void FtpClient::upload(const QString& localPath, const QString& remoteUrl,
-    const QString& username, const QString& password)
+void FtpClient::upload(const QString& localPath,
+    const QString& remoteUrl,
+    const QString& username,
+    const QString& password)
 {
     if (isBusy())
         return;
 
     m_localPath = localPath;
     QString urlError, urlUser, urlPassword;
-    if (!parseUrl(remoteUrl, m_host, m_port, m_remotePath, urlUser, urlPassword, urlError)) {
+    if (!parseUrl(remoteUrl, m_host, m_port, m_remotePath, urlUser, urlPassword, urlError))
+    {
         m_state = State::Idle;
         emit transferFailed(urlError);
         return;
     }
-    if (username.contains(QLatin1Char('\r')) || username.contains(QLatin1Char('\n'))
-        || password.contains(QLatin1Char('\r')) || password.contains(QLatin1Char('\n'))) {
+    if (username.contains(QLatin1Char('\r')) || username.contains(QLatin1Char('\n')) ||
+        password.contains(QLatin1Char('\r')) || password.contains(QLatin1Char('\n')))
+    {
         m_state = State::Idle;
         emit transferFailed(tr("The credentials contain invalid characters."));
         return;
@@ -102,8 +116,9 @@ void FtpClient::upload(const QString& localPath, const QString& remoteUrl,
     // Explicit credentials beat the URL's user-info; URL user-info beats
     // anonymous. (ftp://user:pass@host/file was silently ignored before.)
     m_username = !username.isEmpty() ? username
-        : (!urlUser.isEmpty() ? urlUser : QStringLiteral("anonymous"));
-    m_password = !password.isEmpty() ? password
+                                     : (!urlUser.isEmpty() ? urlUser : QStringLiteral("anonymous"));
+    m_password = !password.isEmpty()
+        ? password
         : (!urlPassword.isEmpty() ? urlPassword : QStringLiteral("anonymous@"));
     m_isUpload = true;
     m_dataTransferDone = false;
@@ -123,21 +138,25 @@ void FtpClient::upload(const QString& localPath, const QString& remoteUrl,
     m_timeoutTimer->start(kGlobalTimeoutMs);
 }
 
-void FtpClient::download(const QString& remoteUrl, const QString& localPath,
-    const QString& username, const QString& password)
+void FtpClient::download(const QString& remoteUrl,
+    const QString& localPath,
+    const QString& username,
+    const QString& password)
 {
     if (isBusy())
         return;
 
     m_localPath = localPath;
     QString urlError, urlUser, urlPassword;
-    if (!parseUrl(remoteUrl, m_host, m_port, m_remotePath, urlUser, urlPassword, urlError)) {
+    if (!parseUrl(remoteUrl, m_host, m_port, m_remotePath, urlUser, urlPassword, urlError))
+    {
         m_state = State::Idle;
         emit transferFailed(urlError);
         return;
     }
-    if (username.contains(QLatin1Char('\r')) || username.contains(QLatin1Char('\n'))
-        || password.contains(QLatin1Char('\r')) || password.contains(QLatin1Char('\n'))) {
+    if (username.contains(QLatin1Char('\r')) || username.contains(QLatin1Char('\n')) ||
+        password.contains(QLatin1Char('\r')) || password.contains(QLatin1Char('\n')))
+    {
         m_state = State::Idle;
         emit transferFailed(tr("The credentials contain invalid characters."));
         return;
@@ -145,8 +164,9 @@ void FtpClient::download(const QString& remoteUrl, const QString& localPath,
     // Explicit credentials beat the URL's user-info; URL user-info beats
     // anonymous. (ftp://user:pass@host/file was silently ignored before.)
     m_username = !username.isEmpty() ? username
-        : (!urlUser.isEmpty() ? urlUser : QStringLiteral("anonymous"));
-    m_password = !password.isEmpty() ? password
+                                     : (!urlUser.isEmpty() ? urlUser : QStringLiteral("anonymous"));
+    m_password = !password.isEmpty()
+        ? password
         : (!urlPassword.isEmpty() ? urlPassword : QStringLiteral("anonymous@"));
     m_isUpload = false;
     m_dataTransferDone = false;
@@ -175,10 +195,13 @@ void FtpClient::cancel()
 {
     if (m_data->state() != QTcpSocket::UnconnectedState)
         m_data->disconnectFromHost();
-    if (m_control->state() == QTcpSocket::ConnectedState) {
+    if (m_control->state() == QTcpSocket::ConnectedState)
+    {
         sendCommand(QStringLiteral("QUIT"));
         m_control->disconnectFromHost();
-    } else if (m_control->state() != QTcpSocket::UnconnectedState) {
+    }
+    else if (m_control->state() != QTcpSocket::UnconnectedState)
+    {
         m_control->abort();
     }
     m_state = State::Idle;
@@ -194,7 +217,8 @@ void FtpClient::cancel()
 
 void FtpClient::sendCommand(const QString& cmd)
 {
-    if (cmd.contains(QLatin1Char('\r')) || cmd.contains(QLatin1Char('\n'))) {
+    if (cmd.contains(QLatin1Char('\r')) || cmd.contains(QLatin1Char('\n')))
+    {
         // Never let user input smuggle extra FTP commands into the control channel.
         abortTransfer(tr("Invalid characters in FTP command."));
         return;
@@ -209,7 +233,8 @@ void FtpClient::onControlReadyRead()
 
     // FTP replies end with "NNN <text>\r\n" for last line
     // or "NNN-<text>\r\n" for multi-line
-    while (true) {
+    while (true)
+    {
         int endIdx = m_replyBuffer.indexOf(QByteArrayLiteral("\r\n"));
         if (endIdx < 0)
             break;
@@ -229,12 +254,16 @@ void FtpClient::onControlReadyRead()
         if (!isLast)
             continue;
 
-        switch (m_state) {
+        switch (m_state)
+        {
         case State::Connecting:
-            if (code == 220) {
+            if (code == 220)
+            {
                 m_state = State::Connected;
                 sendCommand(QStringLiteral("USER %1").arg(m_username));
-            } else {
+            }
+            else
+            {
                 abortTransfer(tr("Unexpected FTP response: %1").arg(QString::fromUtf8(line)));
             }
             break;
@@ -242,12 +271,17 @@ void FtpClient::onControlReadyRead()
         case State::Idle:
             // Accept an unsolicited greeting, and ignore benign 2xx replies
             // (e.g. a late 226) that follow a completed/cancelled transfer.
-            if (code == 220) {
+            if (code == 220)
+            {
                 m_state = State::Connected;
                 sendCommand(QStringLiteral("USER %1").arg(m_username));
-            } else if (code >= 200 && code < 300) {
+            }
+            else if (code >= 200 && code < 300)
+            {
                 // no-op
-            } else {
+            }
+            else
+            {
                 abortTransfer(tr("Unexpected FTP response: %1").arg(QString::fromUtf8(line)));
             }
             break;
@@ -255,24 +289,30 @@ void FtpClient::onControlReadyRead()
         case State::Connected:
             if (code == 331)
                 sendCommand(QStringLiteral("PASS %1").arg(m_password));
-            else if (code == 230) {
+            else if (code == 230)
+            {
                 m_state = State::LoggedIn;
                 sendCommand(QStringLiteral("PASV"));
-            } else {
+            }
+            else
+            {
                 abortTransfer(tr("Login failed: %1").arg(QString::fromUtf8(line)));
             }
             break;
 
         case State::LoggedIn:
-            if (code == 227) {
+            if (code == 227)
+            {
                 // Parse PASV response: 227 Entering Passive Mode (h1,h2,h3,h4,p1,p2)
                 QRegularExpression re(QStringLiteral(
                     "\\((\\d{1,3}),(\\d{1,3}),(\\d{1,3}),(\\d{1,3}),(\\d{1,3}),(\\d{1,3})\\)"));
                 auto match = re.match(QString::fromUtf8(line));
                 bool pasvOk = match.hasMatch();
                 quint16 pasvPort = 0;
-                if (pasvOk) {
-                    for (int gi = 1; gi <= 6; ++gi) {
+                if (pasvOk)
+                {
+                    for (int gi = 1; gi <= 6; ++gi)
+                    {
                         if (match.captured(gi).toInt() > 255)
                             pasvOk = false;
                     }
@@ -282,39 +322,52 @@ void FtpClient::onControlReadyRead()
                     else
                         pasvPort = static_cast<quint16>(dataPort);
                 }
-                if (pasvOk) {
+                if (pasvOk)
+                {
                     // RFC 2577: do not trust the PASV-provided IP; reuse the
                     // control connection's host to avoid FTP bounce/SSRF.
                     m_dataHost = m_host;
                     m_dataPort = pasvPort;
                     m_state = State::Passive;
                     connectDataChannel();
-                } else {
+                }
+                else
+                {
                     abortTransfer(tr("Failed to parse PASV response"));
                 }
-            } else {
+            }
+            else
+            {
                 abortTransfer(tr("Failed to enter passive mode: %1").arg(QString::fromUtf8(line)));
             }
             break;
 
         case State::Passive:
             // 1xx = data connection open (e.g. 150), begin transfer now
-            if (code >= 100 && code < 200) {
+            if (code >= 100 && code < 200)
+            {
                 m_state = State::Transferring;
                 startTransfer();
-            } else if (code >= 200 && code < 300) {
+            }
+            else if (code >= 200 && code < 300)
+            {
                 // Some servers omit the 1xx preliminary reply
                 finishTransfer();
-            } else {
+            }
+            else
+            {
                 abortTransfer(tr("Transfer rejected: %1").arg(QString::fromUtf8(line)));
             }
             break;
 
         case State::Transferring:
             // 226 = transfer complete
-            if (code >= 200 && code < 300) {
+            if (code >= 200 && code < 300)
+            {
                 finishTransfer();
-            } else {
+            }
+            else
+            {
                 abortTransfer(tr("Transfer failed: %1").arg(QString::fromUtf8(line)));
             }
             break;
@@ -328,11 +381,17 @@ void FtpClient::onControlReadyRead()
 void FtpClient::connectDataChannel()
 {
     m_data->connectToHost(m_dataHost, m_dataPort);
-    connect(m_data, &QTcpSocket::connected, this, [this]() {
-        if (m_isUpload)
-            sendCommand(QStringLiteral("STOR %1").arg(m_remotePath));
-        else
-            sendCommand(QStringLiteral("RETR %1").arg(m_remotePath)); }, Qt::SingleShotConnection);
+    connect(
+        m_data,
+        &QTcpSocket::connected,
+        this,
+        [this]() {
+            if (m_isUpload)
+                sendCommand(QStringLiteral("STOR %1").arg(m_remotePath));
+            else
+                sendCommand(QStringLiteral("RETR %1").arg(m_remotePath));
+        },
+        Qt::SingleShotConnection);
 }
 
 void FtpClient::startTransfer()
@@ -342,9 +401,11 @@ void FtpClient::startTransfer()
     // server replies, so uploads are bounded by the absolute deadline only).
     if (!m_isUpload)
         m_idleTimer->start(kIdleTimeoutMs);
-    if (m_isUpload) {
+    if (m_isUpload)
+    {
         QFile file(m_localPath);
-        if (!file.open(QIODevice::ReadOnly)) {
+        if (!file.open(QIODevice::ReadOnly))
+        {
             abortTransfer(tr("Cannot open local file: %1").arg(m_localPath));
             return;
         }
@@ -357,7 +418,9 @@ void FtpClient::startTransfer()
         m_data->disconnectFromHost();
         m_lastProgressBytes = data.size();
         emit transferProgress(data.size(), data.size());
-    } else {
+    }
+    else
+    {
         // Download: data arrives via onDataReadyRead until the server closes
         // the data channel (onDataFinished) or the 226 reply is processed.
         m_dataBuffer.clear();
@@ -369,10 +432,13 @@ void FtpClient::finishTransfer()
     m_timeoutTimer->stop();
     if (m_idleTimer)
         m_idleTimer->stop();
-    if (m_isUpload) {
+    if (m_isUpload)
+    {
         m_state = State::Idle;
         emit uploadCompleted();
-    } else {
+    }
+    else
+    {
         m_controlTransferDone = true;
         tryFinalizeDownload();
     }
@@ -383,16 +449,19 @@ bool FtpClient::writeDownloadedData(QString& error)
     // QSaveFile writes to a temporary sibling and atomically renames on
     // commit — a failed/partial write never clobbers an existing file.
     QSaveFile file(m_localPath);
-    if (!file.open(QIODevice::WriteOnly)) {
+    if (!file.open(QIODevice::WriteOnly))
+    {
         error = tr("Could not write the file: %1").arg(file.errorString());
         return false;
     }
-    if (file.write(m_dataBuffer) != m_dataBuffer.size()) {
+    if (file.write(m_dataBuffer) != m_dataBuffer.size())
+    {
         error = tr("Could not write the file: short write");
         // file goes out of scope without commit() — temp file is discarded
         return false;
     }
-    if (!file.commit()) {
+    if (!file.commit())
+    {
         error = tr("Could not write the file: %1").arg(file.errorString());
         return false;
     }
@@ -409,7 +478,8 @@ void FtpClient::tryFinalizeDownload()
         return;
     m_finalized = true;
     QString error;
-    if (!writeDownloadedData(error)) {
+    if (!writeDownloadedData(error))
+    {
         m_state = State::Idle;
         m_dataBuffer.clear();
         emit transferFailed(error);
@@ -424,11 +494,13 @@ void FtpClient::tryFinalizeDownload()
 
 void FtpClient::onDataReadyRead()
 {
-    if (!m_isUpload) {
+    if (!m_isUpload)
+    {
         const QByteArray chunk = m_data->readAll();
-        if (m_dataBuffer.size() + chunk.size() > kMaxDownloadBytes) {
-            abortTransfer(tr("Download exceeded the %1 MB size limit")
-                              .arg(kMaxDownloadBytes / (1024 * 1024)));
+        if (m_dataBuffer.size() + chunk.size() > kMaxDownloadBytes)
+        {
+            abortTransfer(
+                tr("Download exceeded the %1 MB size limit").arg(kMaxDownloadBytes / (1024 * 1024)));
             return;
         }
         m_dataBuffer += chunk;

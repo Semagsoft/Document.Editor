@@ -1,7 +1,7 @@
 #pragma once
 
-#include <QWidget>
 #include <QSize>
+#include <QWidget>
 
 class QGridLayout;
 
@@ -10,7 +10,7 @@ class TableGridPicker : public QWidget
     Q_OBJECT
 
 public:
-    explicit TableGridPicker(QWidget *parent = nullptr);
+    explicit TableGridPicker(QWidget* parent = nullptr);
 
     QSize sizeHint() const override;
 
@@ -18,10 +18,10 @@ signals:
     void tableSelected(int rows, int cols);
 
 protected:
-    void paintEvent(QPaintEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void leaveEvent(QEvent *event) override;
-    void mousePressEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
 
 private:
     void updateHighlight(int row, int col);

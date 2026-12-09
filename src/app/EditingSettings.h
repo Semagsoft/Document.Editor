@@ -10,10 +10,10 @@ class EditingSettings : public QObject
     Q_OBJECT
 
 public:
-    explicit EditingSettings(QObject *parent = nullptr);
+    explicit EditingSettings(QObject* parent = nullptr);
 
-    void load(QSettings &settings);
-    void save(QSettings &settings) const;
+    void load(QSettings& settings);
+    void save(QSettings& settings) const;
 
     // Editing
     bool spellCheckEnabled() const { return m_spellCheckEnabled; }
@@ -31,7 +31,7 @@ public:
     int rulerMeasurement() const { return m_rulerMeasurement; }
     void setRulerMeasurement(int measurement);
     QString templatesFolder() const { return m_templatesFolder; }
-    void setTemplatesFolder(const QString &folder);
+    void setTemplatesFolder(const QString& folder);
 
 signals:
     void settingsChanged();

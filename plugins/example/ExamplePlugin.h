@@ -1,8 +1,8 @@
 #pragma once
 
+#include "plugins/IPlugin.h"
 #include <QObject>
 #include <QtPlugin>
-#include "plugins/IPlugin.h"
 
 class ExamplePlugin : public QObject, public IPlugin
 {
@@ -14,6 +14,6 @@ public:
     QString name() const override;
     QString version() const override;
     QString description() const override;
-    bool initialize(PluginContext *context) override;
+    bool initialize(PluginContext* context) override;
     void shutdown() override;
 };

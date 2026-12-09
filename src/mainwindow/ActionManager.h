@@ -15,7 +15,8 @@ class DocumentEditor;
 class DocumentManager;
 class StatusBarManager;
 
-class ActionManager : public QObject {
+class ActionManager : public QObject
+{
     Q_OBJECT
 
 public:
@@ -23,7 +24,8 @@ public:
 
     void setupActions(QMainWindow* mainWindow);
     void setupToolBars(QMainWindow* mainWindow);
-    void updateEditorActions(DocumentEditor* editor, DocumentManager* docManager, StatusBarManager* statusBarManager);
+    void updateEditorActions(
+        DocumentEditor* editor, DocumentManager* docManager, StatusBarManager* statusBarManager);
 
     // File actions
     QAction* newAction() const;

@@ -12,26 +12,26 @@ class PluginContext : public QObject
     Q_OBJECT
 
 public:
-    explicit PluginContext(QObject *parent = nullptr);
+    explicit PluginContext(QObject* parent = nullptr);
 
-    MainWindow *mainWindow() const;
-    void setMainWindow(MainWindow *mw);
+    MainWindow* mainWindow() const;
+    void setMainWindow(MainWindow* mw);
 
-    DocumentManager *documentManager() const;
-    void setDocumentManager(DocumentManager *dm);
+    DocumentManager* documentManager() const;
+    void setDocumentManager(DocumentManager* dm);
 
-    Settings *settings() const;
-    void setSettings(Settings *s);
+    Settings* settings() const;
+    void setSettings(Settings* s);
 
-    PluginManager *pluginManager() const;
-    void setPluginManager(PluginManager *pm);
+    PluginManager* pluginManager() const;
+    void setPluginManager(PluginManager* pm);
 
 signals:
     void contextReady();
 
 private:
-    MainWindow *m_mainWindow = nullptr;
-    DocumentManager *m_documentManager = nullptr;
-    Settings *m_settings = nullptr;
-    PluginManager *m_pluginManager = nullptr;
+    MainWindow* m_mainWindow = nullptr;
+    DocumentManager* m_documentManager = nullptr;
+    Settings* m_settings = nullptr;
+    PluginManager* m_pluginManager = nullptr;
 };

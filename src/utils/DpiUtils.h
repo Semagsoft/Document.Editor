@@ -2,7 +2,8 @@
 
 #include <QtGlobal>
 
-namespace DpiUtils {
+namespace DpiUtils
+{
 
 qreal screenDpiX();
 qreal screenDpiY();

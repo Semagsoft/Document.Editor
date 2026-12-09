@@ -1,11 +1,8 @@
 #include "EditingSettings.h"
 
-EditingSettings::EditingSettings(QObject *parent)
-    : QObject(parent)
-{
-}
+EditingSettings::EditingSettings(QObject* parent) : QObject(parent) { }
 
-void EditingSettings::load(QSettings &settings)
+void EditingSettings::load(QSettings& settings)
 {
     settings.beginGroup(QStringLiteral("Options"));
     m_spellCheckEnabled = settings.value(QStringLiteral("SpellCheck"), false).toBool();
@@ -17,7 +14,7 @@ void EditingSettings::load(QSettings &settings)
     settings.endGroup();
 }
 
-void EditingSettings::save(QSettings &settings) const
+void EditingSettings::save(QSettings& settings) const
 {
     settings.beginGroup(QStringLiteral("Options"));
     settings.setValue(QStringLiteral("SpellCheck"), m_spellCheckEnabled);
@@ -59,7 +56,7 @@ void EditingSettings::setRulerMeasurement(int measurement)
     emit settingsChanged();
 }
 
-void EditingSettings::setTemplatesFolder(const QString &folder)
+void EditingSettings::setTemplatesFolder(const QString& folder)
 {
     m_templatesFolder = folder;
     emit settingsChanged();

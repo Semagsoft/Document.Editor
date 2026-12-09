@@ -3,15 +3,12 @@
 #include "editor/DocumentEditor.h"
 
 #include <QPageSetupDialog>
-#include <QPrinter>
 #include <QPrintDialog>
+#include <QPrinter>
 
-PrintService::PrintService(QObject *parent)
-    : QObject(parent)
-{
-}
+PrintService::PrintService(QObject* parent) : QObject(parent) { }
 
-void PrintService::printDocument(DocumentEditor *editor, QWidget *parentWidget)
+void PrintService::printDocument(DocumentEditor* editor, QWidget* parentWidget)
 {
     if (!editor)
         return;
@@ -21,16 +18,18 @@ void PrintService::printDocument(DocumentEditor *editor, QWidget *parentWidget)
         editor->document()->print(&printer);
 }
 
-void PrintService::pageSetup(DocumentEditor *editor, QWidget *parentWidget)
+void PrintService::pageSetup(DocumentEditor* editor, QWidget* parentWidget)
 {
     if (!editor)
         return;
     QPrinter printer(QPrinter::HighResolution);
     printer.setPageSize(QPageSize(QPageSize::Letter));
     QPageSetupDialog dlg(&printer, parentWidget);
-    if (dlg.exec() == QDialog::Accepted) {
+    if (dlg.exec() == QDialog::Accepted)
+    {
         QPageSize pageSize = printer.pageLayout().pageSize();
-        if (pageSize.isValid()) {
+        if (pageSize.isValid())
+        {
             QSize px = pageSize.sizePixels(96);
             editor->setPageWidth(px.width());
             editor->setPageHeight(px.height());

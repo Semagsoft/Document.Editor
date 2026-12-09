@@ -1,23 +1,23 @@
-#include <QTest>
+#include "editor/DocumentEditor.h"
+#include "editor/DocumentManager.h"
+#include "editor/DocumentTab.h"
+#include <QFile>
 #include <QMainWindow>
 #include <QMdiArea>
 #include <QMdiSubWindow>
-#include <QTextDocument>
-#include <QTemporaryFile>
-#include <QFile>
 #include <QSignalSpy>
-#include "editor/DocumentManager.h"
-#include "editor/DocumentTab.h"
-#include "editor/DocumentEditor.h"
+#include <QTemporaryFile>
+#include <QTest>
+#include <QTextDocument>
 
 class TestDocumentManager : public QObject
 {
     Q_OBJECT
 
 private:
-    QMainWindow *m_mainWindow = nullptr;
-    DocumentManager *m_manager = nullptr;
-    QMdiArea *m_mdiArea = nullptr;
+    QMainWindow* m_mainWindow = nullptr;
+    DocumentManager* m_manager = nullptr;
+    QMdiArea* m_mdiArea = nullptr;
 
 private slots:
     void initTestCase()
@@ -26,17 +26,14 @@ private slots:
         m_mdiArea = new QMdiArea(m_mainWindow);
         m_mainWindow->setCentralWidget(m_mdiArea);
         m_manager = new DocumentManager(m_mdiArea, m_mainWindow, m_mainWindow);
-        qRegisterMetaType<DocumentTab *>("DocumentTab*");
+        qRegisterMetaType<DocumentTab*>("DocumentTab*");
     }
 
-    void cleanupTestCase()
-    {
-        delete m_mainWindow;
-    }
+    void cleanupTestCase() { delete m_mainWindow; }
 
     void cleanup()
     {
-        for (DocumentTab *tab : m_manager->allTabs())
+        for (DocumentTab* tab : m_manager->allTabs())
             tab->editor()->setModified(false);
         m_manager->closeAllDocuments();
     }
@@ -50,7 +47,7 @@ private slots:
 
     void testCreateDocument()
     {
-        DocumentTab *tab = m_manager->createDocument();
+        DocumentTab* tab = m_manager->createDocument();
         QVERIFY(tab != nullptr);
         QCOMPARE(m_manager->tabCount(), 1);
         QCOMPARE(m_manager->activeTab(), tab);
@@ -63,13 +60,13 @@ private slots:
         m_manager->createDocument(QStringLiteral("Doc2"));
         QCOMPARE(m_manager->tabCount(), 2);
 
-        QList<DocumentTab *> tabs = m_manager->allTabs();
+        QList<DocumentTab*> tabs = m_manager->allTabs();
         QCOMPARE(tabs.size(), 2);
     }
 
     void testCloseDocument()
     {
-        DocumentTab *tab = m_manager->createDocument();
+        DocumentTab* tab = m_manager->createDocument();
         QCOMPARE(m_manager->tabCount(), 1);
 
         m_manager->closeDocument(tab);
@@ -89,8 +86,8 @@ private slots:
 
     void testActiveTab()
     {
-        DocumentTab *tab1 = m_manager->createDocument(QStringLiteral("First"));
-        DocumentTab *tab2 = m_manager->createDocument(QStringLiteral("Second"));
+        DocumentTab* tab1 = m_manager->createDocument(QStringLiteral("First"));
+        DocumentTab* tab2 = m_manager->createDocument(QStringLiteral("Second"));
         Q_UNUSED(tab1);
         Q_UNUSED(tab2);
 
@@ -101,15 +98,15 @@ private slots:
     void testActiveEditor()
     {
         m_manager->createDocument();
-        DocumentEditor *editor = m_manager->activeEditor();
+        DocumentEditor* editor = m_manager->activeEditor();
         QVERIFY(editor != nullptr);
-        QVERIFY(qobject_cast<DocumentEditor *>(editor) != nullptr);
+        QVERIFY(qobject_cast<DocumentEditor*>(editor) != nullptr);
     }
 
     void testEditorInteraction()
     {
-        DocumentTab *tab = m_manager->createDocument();
-        DocumentEditor *editor = tab->editor();
+        DocumentTab* tab = m_manager->createDocument();
+        DocumentEditor* editor = tab->editor();
         editor->textCursor().insertText(QStringLiteral("Hello World"));
         QCOMPARE(editor->toPlainText().trimmed(), QStringLiteral("Hello World"));
     }
@@ -120,13 +117,13 @@ private slots:
         m_manager->createDocument();
         m_manager->createDocument();
 
-        QList<DocumentTab *> tabs = m_manager->allTabs();
+        QList<DocumentTab*> tabs = m_manager->allTabs();
         QCOMPARE(tabs.size(), 3);
     }
 
     void testSaveFileDirectly()
     {
-        DocumentTab *tab = m_manager->createDocument();
+        DocumentTab* tab = m_manager->createDocument();
         tab->editor()->textCursor().insertText(QStringLiteral("test"));
 
         QTemporaryFile tmp;
@@ -140,7 +137,7 @@ private slots:
 
     void testSaveDocumentWithName()
     {
-        DocumentTab *tab = m_manager->createDocument();
+        DocumentTab* tab = m_manager->createDocument();
         tab->editor()->textCursor().insertText(QStringLiteral("content to save"));
 
         QTemporaryFile tmp;
@@ -159,7 +156,7 @@ private slots:
     {
         // Create tabs with document names so saveDocument writes directly
         // (no save-as dialog needed in headless mode).
-        DocumentTab *tab1 = m_manager->createDocument(QStringLiteral("Doc 1"));
+        DocumentTab* tab1 = m_manager->createDocument(QStringLiteral("Doc 1"));
         Q_UNUSED(tab1);
         tab1->editor()->textCursor().insertText(QStringLiteral("content 1"));
 
@@ -169,7 +166,7 @@ private slots:
         tmp1.close();
         tab1->setDocumentName(path1);
 
-        DocumentTab *tab2 = m_manager->createDocument(QStringLiteral("Doc 2"));
+        DocumentTab* tab2 = m_manager->createDocument(QStringLiteral("Doc 2"));
         Q_UNUSED(tab2);
         tab2->editor()->textCursor().insertText(QStringLiteral("content 2"));
 
@@ -193,8 +190,8 @@ private slots:
 
     void testCloseAllButCurrent()
     {
-        DocumentTab *tab1 = m_manager->createDocument(QStringLiteral("First"));
-        DocumentTab *tab2 = m_manager->createDocument(QStringLiteral("Second"));
+        DocumentTab* tab1 = m_manager->createDocument(QStringLiteral("First"));
+        DocumentTab* tab2 = m_manager->createDocument(QStringLiteral("Second"));
         Q_UNUSED(tab1);
         Q_UNUSED(tab2);
 
@@ -209,7 +206,7 @@ private slots:
 
     void testCloseAllButCurrentSingleTab()
     {
-        DocumentTab *tab = m_manager->createDocument();
+        DocumentTab* tab = m_manager->createDocument();
         Q_UNUSED(tab);
 
         QCOMPARE(m_manager->tabCount(), 1);
@@ -221,13 +218,13 @@ private slots:
     {
         QSignalSpy spy(m_manager, &DocumentManager::tabAboutToClose);
 
-        DocumentTab *tab = m_manager->createDocument();
+        DocumentTab* tab = m_manager->createDocument();
         QVERIFY(tab != nullptr);
 
         m_manager->closeDocument(tab);
 
         QCOMPARE(spy.count(), 1);
-        QCOMPARE(spy.takeFirst().at(0).value<DocumentTab *>(), tab);
+        QCOMPARE(spy.takeFirst().at(0).value<DocumentTab*>(), tab);
     }
 };
 

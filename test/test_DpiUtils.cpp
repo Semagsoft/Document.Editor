@@ -1,6 +1,6 @@
-#include <QTest>
-#include <QApplication>
 #include "utils/DpiUtils.h"
+#include <QApplication>
+#include <QTest>
 
 class TestDpiUtils : public QObject
 {
@@ -68,7 +68,7 @@ private slots:
     }
 };
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
     TestDpiUtils test;

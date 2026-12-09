@@ -1,24 +1,22 @@
 #include "GoToLineDialog.h"
 
-#include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QSpinBox>
 #include <QPushButton>
+#include <QSpinBox>
+#include <QVBoxLayout>
 
-GoToLineDialog::GoToLineDialog(int currentLine, int totalLines, QWidget *parent)
-    : QDialog(parent)
+GoToLineDialog::GoToLineDialog(int currentLine, int totalLines, QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Go To Line"));
     setFixedSize(300, 120);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
-    auto *infoLabel = new QLabel(
-        tr("Line %1 of %2").arg(currentLine).arg(totalLines));
+    auto* infoLabel = new QLabel(tr("Line %1 of %2").arg(currentLine).arg(totalLines));
     layout->addWidget(infoLabel);
 
-    auto *inputLayout = new QHBoxLayout();
+    auto* inputLayout = new QHBoxLayout();
     inputLayout->addWidget(new QLabel(tr("Line number:")));
 
     m_lineSpin = new QSpinBox();
@@ -29,9 +27,9 @@ GoToLineDialog::GoToLineDialog(int currentLine, int totalLines, QWidget *parent)
 
     layout->addStretch();
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("Go To"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("Go To"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);

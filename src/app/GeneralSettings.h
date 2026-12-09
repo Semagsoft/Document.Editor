@@ -8,10 +8,10 @@ class GeneralSettings : public QObject
     Q_OBJECT
 
 public:
-    explicit GeneralSettings(QObject *parent = nullptr);
+    explicit GeneralSettings(QObject* parent = nullptr);
 
-    void load(QSettings &settings);
-    void save(QSettings &settings) const;
+    void load(QSettings& settings);
+    void save(QSettings& settings) const;
 
     // General options
     int startupMode() const { return m_startupMode; }

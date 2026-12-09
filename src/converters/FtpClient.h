@@ -1,25 +1,27 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
 #include <QTcpSocket>
 #include <QTimer>
-#include <QElapsedTimer>
 
 class FtpClient : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit FtpClient(QObject *parent = nullptr);
+    explicit FtpClient(QObject* parent = nullptr);
     ~FtpClient() override;
 
-    void upload(const QString &localPath, const QString &remoteUrl,
-                const QString &username = QString(),
-                const QString &password = QString());
-    void download(const QString &remoteUrl, const QString &localPath,
-                  const QString &username = QString(),
-                  const QString &password = QString());
+    void upload(const QString& localPath,
+        const QString& remoteUrl,
+        const QString& username = QString(),
+        const QString& password = QString());
+    void download(const QString& remoteUrl,
+        const QString& localPath,
+        const QString& username = QString(),
+        const QString& password = QString());
 
     bool isBusy() const;
     void cancel();
@@ -27,14 +29,22 @@ public:
 signals:
     void uploadCompleted();
     void downloadCompleted();
-    void transferFailed(const QString &error);
+    void transferFailed(const QString& error);
     void transferProgress(qint64 bytesSent, qint64 bytesTotal);
 
 private:
-    enum class State { Idle, Connecting, Connected, LoggedIn, Passive, Transferring };
+    enum class State
+    {
+        Idle,
+        Connecting,
+        Connected,
+        LoggedIn,
+        Passive,
+        Transferring
+    };
 
-    QTcpSocket *m_control = nullptr;
-    QTcpSocket *m_data = nullptr;
+    QTcpSocket* m_control = nullptr;
+    QTcpSocket* m_data = nullptr;
     State m_state = State::Idle;
 
     QString m_host;
@@ -64,23 +74,27 @@ private:
     // Timeout: the global timer is an absolute deadline for the whole
     // transfer and is never renewed by incoming data. The idle timer is
     // restarted on each received chunk and aborts stalled transfers.
-    QTimer *m_timeoutTimer = nullptr;
-    QTimer *m_idleTimer = nullptr;
+    QTimer* m_timeoutTimer = nullptr;
+    QTimer* m_idleTimer = nullptr;
     QElapsedTimer m_elapsedTimer;
     static constexpr int kGlobalTimeoutMs = 600000; // 10 minutes, absolute
-    static constexpr int kIdleTimeoutMs = 60000;    // no data for 60s aborts
+    static constexpr int kIdleTimeoutMs = 60000; // no data for 60s aborts
     static constexpr qint64 kMaxDownloadBytes = 256LL * 1024 * 1024;
 
-    bool parseUrl(const QString &url, QString &host, quint16 &port,
-                  QString &path, QString &user, QString &password,
-                  QString &error) const;
-    void sendCommand(const QString &cmd);
+    bool parseUrl(const QString& url,
+        QString& host,
+        quint16& port,
+        QString& path,
+        QString& user,
+        QString& password,
+        QString& error) const;
+    void sendCommand(const QString& cmd);
     void connectDataChannel();
     void startTransfer();
     void finishTransfer();
     void tryFinalizeDownload();
-    bool writeDownloadedData(QString &error);
-    void abortTransfer(const QString &error);
+    bool writeDownloadedData(QString& error);
+    void abortTransfer(const QString& error);
 
     void onControlReadyRead();
     void onDataReadyRead();

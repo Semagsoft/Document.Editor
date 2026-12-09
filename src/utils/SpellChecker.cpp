@@ -1,48 +1,47 @@
 #include "SpellChecker.h"
 
+#include <QDebug>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QTextStream>
-#include <QStandardPaths>
-#include <QDir>
 #include <QRegularExpression>
-#include <QDebug>
+#include <QStandardPaths>
+#include <QTextStream>
 #include <algorithm>
 #include <climits>
 
 SpellChecker::SpellChecker()
 {
-    loadSystemDictionary({
-        QStringLiteral("/usr/share/dict/words"),
+    loadSystemDictionary({QStringLiteral("/usr/share/dict/words"),
         QStringLiteral("/usr/dict/words"),
         QStringLiteral("/usr/share/dict/american-english"),
-        QStringLiteral("/usr/share/dict/british-english")
-    });
+        QStringLiteral("/usr/share/dict/british-english")});
     loadUserDictionary();
 }
 
-SpellChecker::SpellChecker(const QStringList &dictionaryPaths,
-                           const QString &userDictionaryPath)
+SpellChecker::SpellChecker(const QStringList& dictionaryPaths, const QString& userDictionaryPath)
     : m_userDictionaryPath(userDictionaryPath)
 {
     loadSystemDictionary(dictionaryPaths);
     loadUserDictionary();
 }
 
-void SpellChecker::loadSystemDictionary(const QStringList &candidates)
+void SpellChecker::loadSystemDictionary(const QStringList& candidates)
 {
-    for (const QString &path : candidates) {
+    for (const QString& path : candidates)
+    {
         QFile file(path);
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (file.open(QIODevice::ReadOnly | QIODevice::Text))
+        {
             QTextStream stream(&file);
-            while (!stream.atEnd()) {
+            while (!stream.atEnd())
+            {
                 QString word = stream.readLine().trimmed().toLower();
                 if (!word.isEmpty() && word[0].isLetter())
                     m_dictionary.insert(word);
             }
             file.close();
-            qDebug() << "SpellChecker: loaded" << m_dictionary.size()
-                     << "words from" << path;
+            qDebug() << "SpellChecker: loaded" << m_dictionary.size() << "words from" << path;
             return;
         }
     }
@@ -54,12 +53,14 @@ void SpellChecker::loadUserDictionary()
 {
     QString path = m_userDictionaryPath;
     if (path.isEmpty())
-        path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-               + QStringLiteral("/user_dictionary.txt");
+        path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+            QStringLiteral("/user_dictionary.txt");
     QFile file(path);
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text))
+    {
         QTextStream stream(&file);
-        while (!stream.atEnd()) {
+        while (!stream.atEnd())
+        {
             QString word = stream.readLine().trimmed().toLower();
             if (!word.isEmpty())
                 m_userDictionary.insert(word);
@@ -72,29 +73,31 @@ void SpellChecker::saveUserDictionary()
 {
     QString path = m_userDictionaryPath;
     if (path.isEmpty())
-        path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-               + QStringLiteral("/user_dictionary.txt");
+        path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+            QStringLiteral("/user_dictionary.txt");
     QDir().mkpath(QFileInfo(path).absolutePath());
     QFile file(path);
-    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    {
         QTextStream stream(&file);
-        for (const QString &word : m_userDictionary)
+        for (const QString& word : m_userDictionary)
             stream << word << QStringLiteral("\n");
         file.close();
     }
 }
 
-QString SpellChecker::cleanWord(const QString &word) const
+QString SpellChecker::cleanWord(const QString& word) const
 {
     QString cleaned;
-    for (const QChar &ch : word) {
+    for (const QChar& ch : word)
+    {
         if (ch.isLetter() || ch == QLatin1Char('\''))
             cleaned.append(ch.toLower());
     }
     return cleaned;
 }
 
-bool SpellChecker::isMisspelled(const QString &word) const
+bool SpellChecker::isMisspelled(const QString& word) const
 {
     if (!hasDictionary())
         return false;
@@ -106,42 +109,45 @@ bool SpellChecker::isMisspelled(const QString &word) const
     return !m_dictionary.contains(cleaned) && !m_userDictionary.contains(cleaned);
 }
 
-QStringList SpellChecker::findMisspelled(const QString &text) const
+QStringList SpellChecker::findMisspelled(const QString& text) const
 {
-    QStringList words = text.split(QRegularExpression(QStringLiteral("\\s+")),
-                                    Qt::SkipEmptyParts);
+    QStringList words = text.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
     QStringList misspelled;
-    for (const QString &word : words) {
+    for (const QString& word : words)
+    {
         if (isMisspelled(word))
             misspelled.append(word);
     }
     return misspelled;
 }
 
-static int levenshteinDistance(const QString &a, const QString &b)
+static int levenshteinDistance(const QString& a, const QString& b)
 {
     int m = a.length();
     int n = b.length();
-    if (m == 0) return n;
-    if (n == 0) return m;
+    if (m == 0)
+        return n;
+    if (n == 0)
+        return m;
 
     QVector<int> prev(n + 1), curr(n + 1);
     for (int j = 0; j <= n; ++j)
         prev[j] = j;
 
-    for (int i = 1; i <= m; ++i) {
+    for (int i = 1; i <= m; ++i)
+    {
         curr[0] = i;
-        for (int j = 1; j <= n; ++j) {
+        for (int j = 1; j <= n; ++j)
+        {
             int cost = (a[i - 1] == b[j - 1]) ? 0 : 1;
-            curr[j] = std::min({ prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost });
+            curr[j] = std::min({prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost});
         }
         std::swap(prev, curr);
     }
     return prev[n];
 }
 
-
-QStringList SpellChecker::suggestions(const QString &word) const
+QStringList SpellChecker::suggestions(const QString& word) const
 {
     if (!hasDictionary())
         return {};
@@ -150,7 +156,8 @@ QStringList SpellChecker::suggestions(const QString &word) const
     if (cleaned.isEmpty())
         return {};
 
-    struct Suggestion {
+    struct Suggestion
+    {
         QString word;
         int distance;
     };
@@ -162,7 +169,8 @@ QStringList SpellChecker::suggestions(const QString &word) const
     int maxLen = len + maxDistance;
     QChar firstChar = cleaned[0];
 
-    for (const QString &dictWord : m_dictionary) {
+    for (const QString& dictWord : m_dictionary)
+    {
         int dlen = dictWord.length();
         if (dlen < minLen || dlen > maxLen)
             continue;
@@ -173,12 +181,11 @@ QStringList SpellChecker::suggestions(const QString &word) const
             scored.append({dictWord, dist});
     }
 
-    std::sort(scored.begin(), scored.end(),
-              [](const Suggestion &a, const Suggestion &b) {
-                  if (a.distance != b.distance)
-                      return a.distance < b.distance;
-                  return a.word < b.word;
-              });
+    std::sort(scored.begin(), scored.end(), [](const Suggestion& a, const Suggestion& b) {
+        if (a.distance != b.distance)
+            return a.distance < b.distance;
+        return a.word < b.word;
+    });
 
     QStringList results;
     for (int i = 0; i < scored.size() && i < 10; ++i)
@@ -187,10 +194,11 @@ QStringList SpellChecker::suggestions(const QString &word) const
     return results;
 }
 
-void SpellChecker::addToUserDictionary(const QString &word)
+void SpellChecker::addToUserDictionary(const QString& word)
 {
     QString cleaned = cleanWord(word);
-    if (!cleaned.isEmpty()) {
+    if (!cleaned.isEmpty())
+    {
         m_userDictionary.insert(cleaned);
         saveUserDictionary();
     }

@@ -8,10 +8,12 @@
 #include "TtsSettings.h"
 #include "WindowSettings.h"
 
-Settings::Settings(QObject *parent)
-    : QObject(parent)
-    , m_settings(QSettings::IniFormat, QSettings::UserScope,
-          QStringLiteral("Semagsoft"), QStringLiteral("Document.Editor"))
+Settings::Settings(QObject* parent)
+    : QObject(parent),
+      m_settings(QSettings::IniFormat,
+          QSettings::UserScope,
+          QStringLiteral("Semagsoft"),
+          QStringLiteral("Document.Editor"))
 {
     m_windowSettings = new WindowSettings(this);
     m_appearanceSettings = new AppearanceSettings(this);
@@ -23,7 +25,9 @@ Settings::Settings(QObject *parent)
 
     // Forward every domain object's settingsChanged() to our own signal so
     // existing consumers (MainWindow's autosave timer, etc.) keep working.
-    auto forwardChanged = [this]() { emit settingsChanged(); };
+    auto forwardChanged = [this]() {
+        emit settingsChanged();
+    };
     connect(m_windowSettings, &WindowSettings::settingsChanged, this, forwardChanged);
     connect(m_appearanceSettings, &AppearanceSettings::settingsChanged, this, forwardChanged);
     connect(m_editingSettings, &EditingSettings::settingsChanged, this, forwardChanged);
@@ -33,8 +37,10 @@ Settings::Settings(QObject *parent)
 
     // Recent files has its own signal which we forward as-is.
     connect(m_recentFilesSettings, &RecentFilesSettings::settingsChanged, this, forwardChanged);
-    connect(m_recentFilesSettings, &RecentFilesSettings::recentFilesChanged,
-            this, &Settings::recentFilesChanged);
+    connect(m_recentFilesSettings,
+        &RecentFilesSettings::recentFilesChanged,
+        this,
+        &Settings::recentFilesChanged);
 
     load();
 }
@@ -72,110 +78,266 @@ void Settings::save()
 // Window geometry
 // ---------------------------------------------------------------------------
 
-QRect Settings::windowGeometry() const { return m_windowSettings->windowGeometry(); }
-void Settings::setWindowGeometry(const QRect &rect) { m_windowSettings->setWindowGeometry(rect); }
-bool Settings::windowMaximized() const { return m_windowSettings->windowMaximized(); }
-void Settings::setWindowMaximized(bool maximized) { m_windowSettings->setWindowMaximized(maximized); }
-bool Settings::showRuler() const { return m_windowSettings->showRuler(); }
-void Settings::setShowRuler(bool show) { m_windowSettings->setShowRuler(show); }
-bool Settings::showStatusBar() const { return m_windowSettings->showStatusBar(); }
-void Settings::setShowStatusBar(bool show) { m_windowSettings->setShowStatusBar(show); }
-QByteArray Settings::mainWindowState() const { return m_windowSettings->mainWindowState(); }
-void Settings::setMainWindowState(const QByteArray &state) { m_windowSettings->setMainWindowState(state); }
+QRect Settings::windowGeometry() const
+{
+    return m_windowSettings->windowGeometry();
+}
+void Settings::setWindowGeometry(const QRect& rect)
+{
+    m_windowSettings->setWindowGeometry(rect);
+}
+bool Settings::windowMaximized() const
+{
+    return m_windowSettings->windowMaximized();
+}
+void Settings::setWindowMaximized(bool maximized)
+{
+    m_windowSettings->setWindowMaximized(maximized);
+}
+bool Settings::showRuler() const
+{
+    return m_windowSettings->showRuler();
+}
+void Settings::setShowRuler(bool show)
+{
+    m_windowSettings->setShowRuler(show);
+}
+bool Settings::showStatusBar() const
+{
+    return m_windowSettings->showStatusBar();
+}
+void Settings::setShowStatusBar(bool show)
+{
+    m_windowSettings->setShowStatusBar(show);
+}
+QByteArray Settings::mainWindowState() const
+{
+    return m_windowSettings->mainWindowState();
+}
+void Settings::setMainWindowState(const QByteArray& state)
+{
+    m_windowSettings->setMainWindowState(state);
+}
 
 // ---------------------------------------------------------------------------
 // General options
 // ---------------------------------------------------------------------------
 
-int Settings::startupMode() const { return m_generalSettings->startupMode(); }
-void Settings::setStartupMode(int mode) { m_generalSettings->setStartupMode(mode); }
-bool Settings::showStartupDialog() const { return m_generalSettings->showStartupDialog(); }
-void Settings::setShowStartupDialog(bool show) { m_generalSettings->setShowStartupDialog(show); }
-bool Settings::checkForUpdatesOnStartup() const { return m_generalSettings->checkForUpdatesOnStartup(); }
-void Settings::setCheckForUpdatesOnStartup(bool check) { m_generalSettings->setCheckForUpdatesOnStartup(check); }
+int Settings::startupMode() const
+{
+    return m_generalSettings->startupMode();
+}
+void Settings::setStartupMode(int mode)
+{
+    m_generalSettings->setStartupMode(mode);
+}
+bool Settings::showStartupDialog() const
+{
+    return m_generalSettings->showStartupDialog();
+}
+void Settings::setShowStartupDialog(bool show)
+{
+    m_generalSettings->setShowStartupDialog(show);
+}
+bool Settings::checkForUpdatesOnStartup() const
+{
+    return m_generalSettings->checkForUpdatesOnStartup();
+}
+void Settings::setCheckForUpdatesOnStartup(bool check)
+{
+    m_generalSettings->setCheckForUpdatesOnStartup(check);
+}
 
 // ---------------------------------------------------------------------------
 // Appearance
 // ---------------------------------------------------------------------------
 
-int Settings::theme() const { return m_appearanceSettings->theme(); }
-void Settings::setTheme(int theme) { m_appearanceSettings->setTheme(theme); }
-bool Settings::enableGlass() const { return m_appearanceSettings->enableGlass(); }
-void Settings::setEnableGlass(bool enable) { m_appearanceSettings->setEnableGlass(enable); }
+int Settings::theme() const
+{
+    return m_appearanceSettings->theme();
+}
+void Settings::setTheme(int theme)
+{
+    m_appearanceSettings->setTheme(theme);
+}
+bool Settings::enableGlass() const
+{
+    return m_appearanceSettings->enableGlass();
+}
+void Settings::setEnableGlass(bool enable)
+{
+    m_appearanceSettings->setEnableGlass(enable);
+}
 
 // ---------------------------------------------------------------------------
 // Font
 // ---------------------------------------------------------------------------
 
-QFont Settings::defaultFont() const { return m_appearanceSettings->defaultFont(); }
-void Settings::setDefaultFont(const QFont &font) { m_appearanceSettings->setDefaultFont(font); }
-int Settings::defaultFontSize() const { return m_appearanceSettings->defaultFontSize(); }
-void Settings::setDefaultFontSize(int size) { m_appearanceSettings->setDefaultFontSize(size); }
+QFont Settings::defaultFont() const
+{
+    return m_appearanceSettings->defaultFont();
+}
+void Settings::setDefaultFont(const QFont& font)
+{
+    m_appearanceSettings->setDefaultFont(font);
+}
+int Settings::defaultFontSize() const
+{
+    return m_appearanceSettings->defaultFontSize();
+}
+void Settings::setDefaultFontSize(int size)
+{
+    m_appearanceSettings->setDefaultFontSize(size);
+}
 
 // ---------------------------------------------------------------------------
 // Editing
 // ---------------------------------------------------------------------------
 
-bool Settings::spellCheckEnabled() const { return m_editingSettings->spellCheckEnabled(); }
-void Settings::setSpellCheckEnabled(bool enabled) { m_editingSettings->setSpellCheckEnabled(enabled); }
+bool Settings::spellCheckEnabled() const
+{
+    return m_editingSettings->spellCheckEnabled();
+}
+void Settings::setSpellCheckEnabled(bool enabled)
+{
+    m_editingSettings->setSpellCheckEnabled(enabled);
+}
 
 // ---------------------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------------------
 
-int Settings::tabPlacement() const { return m_editingSettings->tabPlacement(); }
-void Settings::setTabPlacement(int placement) { m_editingSettings->setTabPlacement(placement); }
-int Settings::tabSizeMode() const { return m_editingSettings->tabSizeMode(); }
-void Settings::setTabSizeMode(int mode) { m_editingSettings->setTabSizeMode(mode); }
-int Settings::tabCloseButtonMode() const { return m_editingSettings->tabCloseButtonMode(); }
-void Settings::setTabCloseButtonMode(int mode) { m_editingSettings->setTabCloseButtonMode(mode); }
+int Settings::tabPlacement() const
+{
+    return m_editingSettings->tabPlacement();
+}
+void Settings::setTabPlacement(int placement)
+{
+    m_editingSettings->setTabPlacement(placement);
+}
+int Settings::tabSizeMode() const
+{
+    return m_editingSettings->tabSizeMode();
+}
+void Settings::setTabSizeMode(int mode)
+{
+    m_editingSettings->setTabSizeMode(mode);
+}
+int Settings::tabCloseButtonMode() const
+{
+    return m_editingSettings->tabCloseButtonMode();
+}
+void Settings::setTabCloseButtonMode(int mode)
+{
+    m_editingSettings->setTabCloseButtonMode(mode);
+}
 
 // ---------------------------------------------------------------------------
 // Recent files
 // ---------------------------------------------------------------------------
 
-QStringList Settings::recentFiles() const { return m_recentFilesSettings->recentFiles(); }
-void Settings::setRecentFiles(const QStringList &files) { m_recentFilesSettings->setRecentFiles(files); }
-void Settings::addRecentFile(const QString &file) { m_recentFilesSettings->addRecentFile(file); }
-void Settings::clearRecentFiles() { m_recentFilesSettings->clearRecentFiles(); }
-bool Settings::showRecentDocuments() const { return m_recentFilesSettings->showRecentDocuments(); }
-void Settings::setShowRecentDocuments(bool show) { m_recentFilesSettings->setShowRecentDocuments(show); }
+QStringList Settings::recentFiles() const
+{
+    return m_recentFilesSettings->recentFiles();
+}
+void Settings::setRecentFiles(const QStringList& files)
+{
+    m_recentFilesSettings->setRecentFiles(files);
+}
+void Settings::addRecentFile(const QString& file)
+{
+    m_recentFilesSettings->addRecentFile(file);
+}
+void Settings::clearRecentFiles()
+{
+    m_recentFilesSettings->clearRecentFiles();
+}
+bool Settings::showRecentDocuments() const
+{
+    return m_recentFilesSettings->showRecentDocuments();
+}
+void Settings::setShowRecentDocuments(bool show)
+{
+    m_recentFilesSettings->setShowRecentDocuments(show);
+}
 
 // ---------------------------------------------------------------------------
 // Ruler
 // ---------------------------------------------------------------------------
 
-int Settings::rulerMeasurement() const { return m_editingSettings->rulerMeasurement(); }
-void Settings::setRulerMeasurement(int measurement) { m_editingSettings->setRulerMeasurement(measurement); }
+int Settings::rulerMeasurement() const
+{
+    return m_editingSettings->rulerMeasurement();
+}
+void Settings::setRulerMeasurement(int measurement)
+{
+    m_editingSettings->setRulerMeasurement(measurement);
+}
 
 // ---------------------------------------------------------------------------
 // Templates
 // ---------------------------------------------------------------------------
 
-QString Settings::templatesFolder() const { return m_editingSettings->templatesFolder(); }
-void Settings::setTemplatesFolder(const QString &folder) { m_editingSettings->setTemplatesFolder(folder); }
+QString Settings::templatesFolder() const
+{
+    return m_editingSettings->templatesFolder();
+}
+void Settings::setTemplatesFolder(const QString& folder)
+{
+    m_editingSettings->setTemplatesFolder(folder);
+}
 
 // ---------------------------------------------------------------------------
 // Text-to-Speech
 // ---------------------------------------------------------------------------
 
-int Settings::ttsVoice() const { return m_ttsSettings->ttsVoice(); }
-void Settings::setTtsVoice(int voice) { m_ttsSettings->setTtsVoice(voice); }
-int Settings::ttsSpeed() const { return m_ttsSettings->ttsSpeed(); }
-void Settings::setTtsSpeed(int speed) { m_ttsSettings->setTtsSpeed(speed); }
+int Settings::ttsVoice() const
+{
+    return m_ttsSettings->ttsVoice();
+}
+void Settings::setTtsVoice(int voice)
+{
+    m_ttsSettings->setTtsVoice(voice);
+}
+int Settings::ttsSpeed() const
+{
+    return m_ttsSettings->ttsSpeed();
+}
+void Settings::setTtsSpeed(int speed)
+{
+    m_ttsSettings->setTtsSpeed(speed);
+}
 
 // ---------------------------------------------------------------------------
 // Plugins
 // ---------------------------------------------------------------------------
 
-bool Settings::pluginsEnabled() const { return m_pluginsSettings->pluginsEnabled(); }
-void Settings::setPluginsEnabled(bool enabled) { m_pluginsSettings->setPluginsEnabled(enabled); }
+bool Settings::pluginsEnabled() const
+{
+    return m_pluginsSettings->pluginsEnabled();
+}
+void Settings::setPluginsEnabled(bool enabled)
+{
+    m_pluginsSettings->setPluginsEnabled(enabled);
+}
 
 // ---------------------------------------------------------------------------
 // Autosave
 // ---------------------------------------------------------------------------
 
-bool Settings::autosaveEnabled() const { return m_generalSettings->autosaveEnabled(); }
-void Settings::setAutosaveEnabled(bool enabled) { m_generalSettings->setAutosaveEnabled(enabled); }
-int Settings::autosaveIntervalMinutes() const { return m_generalSettings->autosaveIntervalMinutes(); }
-void Settings::setAutosaveIntervalMinutes(int minutes) { m_generalSettings->setAutosaveIntervalMinutes(minutes); }
+bool Settings::autosaveEnabled() const
+{
+    return m_generalSettings->autosaveEnabled();
+}
+void Settings::setAutosaveEnabled(bool enabled)
+{
+    m_generalSettings->setAutosaveEnabled(enabled);
+}
+int Settings::autosaveIntervalMinutes() const
+{
+    return m_generalSettings->autosaveIntervalMinutes();
+}
+void Settings::setAutosaveIntervalMinutes(int minutes)
+{
+    m_generalSettings->setAutosaveIntervalMinutes(minutes);
+}

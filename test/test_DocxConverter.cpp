@@ -1,17 +1,17 @@
+#include <QBuffer>
+#include <QColor>
+#include <QFile>
+#include <QImage>
+#include <QMarginsF>
 #include <QTest>
-#include <QTextDocument>
-#include <QTextCursor>
-#include <QTextCharFormat>
 #include <QTextBlockFormat>
+#include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextFrame>
 #include <QTextList>
 #include <QTextListFormat>
 #include <QTextTable>
-#include <QTextFrame>
-#include <QMarginsF>
-#include <QColor>
-#include <QBuffer>
-#include <QImage>
-#include <QFile>
 
 #include "converters/DocxConverter.h"
 
@@ -20,12 +20,14 @@ class TestDocxConverter : public QObject
     Q_OBJECT
 
 private:
-    static QTextTable *findFirstTable(QTextDocument *doc)
+    static QTextTable* findFirstTable(QTextDocument* doc)
     {
-        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
-            QTextFrame *frame = doc->frameAt(block.position());
-            while (frame) {
-                if (QTextTable *table = qobject_cast<QTextTable *>(frame))
+        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next())
+        {
+            QTextFrame* frame = doc->frameAt(block.position());
+            while (frame)
+            {
+                if (QTextTable* table = qobject_cast<QTextTable*>(frame))
                     return table;
                 frame = frame->parentFrame();
             }
@@ -33,11 +35,13 @@ private:
         return nullptr;
     }
 
-    static int countImageFragments(QTextDocument *doc)
+    static int countImageFragments(QTextDocument* doc)
     {
         int count = 0;
-        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().isImageFormat())
                     ++count;
             }
@@ -45,10 +49,12 @@ private:
         return count;
     }
 
-    static QString findAnchorHref(QTextDocument *doc)
+    static QString findAnchorHref(QTextDocument* doc)
     {
-        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 QTextCharFormat cf = it.fragment().charFormat();
                 if (cf.isAnchor() && !cf.anchorHref().isEmpty())
                     return cf.anchorHref();
@@ -57,10 +63,11 @@ private:
         return QString();
     }
 
-    static bool hasListStyle(QTextDocument *doc, QTextListFormat::Style style)
+    static bool hasListStyle(QTextDocument* doc, QTextListFormat::Style style)
     {
-        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
-            QTextList *list = block.textList();
+        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next())
+        {
+            QTextList* list = block.textList();
             if (list && list->format().style() == style)
                 return true;
         }
@@ -297,7 +304,8 @@ private slots:
         QTextDocument doc;
         QMarginsF margins;
         QColor bg;
-        bool ok = DocxConverter::loadFromDocx(QByteArrayLiteral("not a zip file"), &doc, margins, bg);
+        bool ok =
+            DocxConverter::loadFromDocx(QByteArrayLiteral("not a zip file"), &doc, margins, bg);
         QVERIFY(!ok);
     }
 
@@ -306,10 +314,12 @@ private slots:
         QTextDocument doc;
         QTextCursor cursor(&doc);
 
-        QTextTable *table = cursor.insertTable(3, 2);
+        QTextTable* table = cursor.insertTable(3, 2);
 
-        for (int r = 0; r < 3; ++r) {
-            for (int c = 0; c < 2; ++c) {
+        for (int r = 0; r < 3; ++r)
+        {
+            for (int c = 0; c < 2; ++c)
+            {
                 QTextTableCell cell = table->cellAt(r, c);
                 QTextCursor cc = cell.firstCursorPosition();
                 cc.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
@@ -333,7 +343,7 @@ private slots:
         QVERIFY(text.contains(QStringLiteral("Cell 1,0")));
         QVERIFY(text.contains(QStringLiteral("Cell 2,1")));
 
-        QTextTable *loaded = findFirstTable(&doc2);
+        QTextTable* loaded = findFirstTable(&doc2);
         QVERIFY(loaded != nullptr);
         QCOMPARE(loaded->rows(), 3);
         QCOMPARE(loaded->columns(), 2);
@@ -383,13 +393,14 @@ private slots:
         QTextCursor cursor(&doc);
 
         QTextCharFormat fontFmt1;
-        fontFmt1.setFontFamilies(QStringList{QStringLiteral("Arial"), QStringLiteral("Helvetica")});
+        fontFmt1.setFontFamilies(
+            QStringList {QStringLiteral("Arial"), QStringLiteral("Helvetica")});
         fontFmt1.setFontPointSize(12);
         cursor.insertText(QStringLiteral("Arial text"), fontFmt1);
         cursor.insertBlock();
 
         QTextCharFormat fontFmt2;
-        fontFmt2.setFontFamilies(QStringList{QStringLiteral("Times New Roman")});
+        fontFmt2.setFontFamilies(QStringList {QStringLiteral("Times New Roman")});
         fontFmt2.setFontPointSize(14);
         cursor.insertText(QStringLiteral("Times text"), fontFmt2);
 
@@ -453,9 +464,12 @@ private slots:
         QVERIFY(ok);
         QVERIFY(doc2.toPlainText().contains(QStringLiteral("After image")));
         QCOMPARE(countImageFragments(&doc2), 1);
-        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
-                if (it.fragment().charFormat().isImageFormat()) {
+        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
+                if (it.fragment().charFormat().isImageFormat())
+                {
                     QTextImageFormat ifmt = it.fragment().charFormat().toImageFormat();
                     QCOMPARE(qRound(ifmt.width()), 40);
                     QCOMPARE(qRound(ifmt.height()), 40);
@@ -499,7 +513,7 @@ private slots:
         QTextDocument doc;
         QTextCursor cursor(&doc);
 
-        QTextTable *table = cursor.insertTable(1, 2);
+        QTextTable* table = cursor.insertTable(1, 2);
 
         QTextTableCell cell = table->cellAt(0, 0);
         QTextCursor cc = cell.firstCursorPosition();
@@ -528,14 +542,17 @@ private slots:
     {
         QTextDocument doc;
         QTextCursor cursor(&doc);
-        QTextTable *table = cursor.insertTable(2, 3);
+        QTextTable* table = cursor.insertTable(2, 3);
 
         table->mergeCells(0, 0, 1, 2);
 
-        for (int r = 0; r < 2; ++r) {
-            for (int c = 0; c < 3; ++c) {
+        for (int r = 0; r < 2; ++r)
+        {
+            for (int c = 0; c < 3; ++c)
+            {
                 QTextTableCell cell = table->cellAt(r, c);
-                if (cell.row() != r || cell.column() != c) continue;
+                if (cell.row() != r || cell.column() != c)
+                    continue;
                 QTextCursor cc = cell.firstCursorPosition();
                 cc.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
                 cc.removeSelectedText();
@@ -556,7 +573,7 @@ private slots:
         QVERIFY(text.contains(QStringLiteral("R0C0")));
         QVERIFY(text.contains(QStringLiteral("R1C1")));
 
-        QTextTable *loaded = findFirstTable(&doc2);
+        QTextTable* loaded = findFirstTable(&doc2);
         QVERIFY(loaded != nullptr);
         QCOMPARE(loaded->rows(), 2);
         QCOMPARE(loaded->columns(), 3);
@@ -567,10 +584,12 @@ private slots:
     {
         QTextDocument doc;
         QTextCursor cursor(&doc);
-        QTextTable *table = cursor.insertTable(3, 2);
+        QTextTable* table = cursor.insertTable(3, 2);
 
-        for (int r = 0; r < 3; ++r) {
-            for (int c = 0; c < 2; ++c) {
+        for (int r = 0; r < 3; ++r)
+        {
+            for (int c = 0; c < 2; ++c)
+            {
                 QTextTableCell cell = table->cellAt(r, c);
                 QTextCursor cc = cell.firstCursorPosition();
                 cc.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
@@ -591,7 +610,7 @@ private slots:
         bool ok = DocxConverter::loadFromDocx(docx, &doc2, margins, bg);
         QVERIFY(ok);
 
-        QTextTable *loadedTable = findFirstTable(&doc2);
+        QTextTable* loadedTable = findFirstTable(&doc2);
         QVERIFY(loadedTable != nullptr);
         QCOMPARE(loadedTable->rows(), 3);
         QCOMPARE(loadedTable->columns(), 2);
@@ -637,8 +656,10 @@ private slots:
         QVERIFY(doc2.toPlainText().contains(QStringLiteral("After images")));
 
         int imageCount = 0;
-        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().isImageFormat())
                     ++imageCount;
             }
@@ -672,11 +693,13 @@ private slots:
         QVERIFY(doc2.toPlainText().contains(QStringLiteral("Heading Text")));
 
         bool foundHeading = false;
-        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next()) {
-            if (block.text() == QStringLiteral("Heading Text")) {
+        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next())
+        {
+            if (block.text() == QStringLiteral("Heading Text"))
+            {
                 foundHeading = true;
                 QCOMPARE(block.blockFormat().property(QTextFormat::UserProperty).toString(),
-                         QStringLiteral("Heading1"));
+                    QStringLiteral("Heading1"));
             }
         }
         QVERIFY(foundHeading);
@@ -720,7 +743,7 @@ private slots:
         QCOMPARE(doc2.blockCount(), 1); // must stay a single paragraph
         QVERIFY(doc2.begin().text().contains(QString(QChar::LineSeparator)));
         QCOMPARE(doc2.begin().text().remove(QString(QChar::LineSeparator)).trimmed(),
-                 QStringLiteral("line1line2"));
+            QStringLiteral("line1line2"));
     }
 
     void testRealFixtureLoads()
@@ -746,7 +769,7 @@ private slots:
         QVERIFY(text.contains(QStringLiteral("Continuation text")));
         QVERIFY(text.contains(QStringLiteral("Box text")));
 
-        QTextTable *table = findFirstTable(&doc2);
+        QTextTable* table = findFirstTable(&doc2);
         QVERIFY(table != nullptr);
         QCOMPARE(table->rows(), 3);
         QCOMPARE(table->columns(), 2);
@@ -759,7 +782,7 @@ private slots:
         QMarginsF m3;
         QColor bg3;
         QVERIFY(DocxConverter::loadFromDocx(resaved, &doc3, m3, bg3));
-        QTextTable *table3 = findFirstTable(&doc3);
+        QTextTable* table3 = findFirstTable(&doc3);
         QVERIFY(table3 != nullptr);
         QCOMPARE(table3->cellAt(0, 0).rowSpan(), 2);
         QCOMPARE(table3->cellAt(0, 1).rowSpan(), 1);

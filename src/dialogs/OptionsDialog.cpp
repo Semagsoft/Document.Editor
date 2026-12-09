@@ -1,27 +1,26 @@
 #include "OptionsDialog.h"
 #include "app/Settings.h"
 
-#include <QTabWidget>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QLabel>
-#include <QSpinBox>
-#include <QPushButton>
-#include <QTextToSpeech>
 #include <QFontComboBox>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QTabWidget>
+#include <QTextToSpeech>
+#include <QVBoxLayout>
 
-OptionsDialog::OptionsDialog(Settings *settings, QWidget *parent)
-    : QDialog(parent)
-    , m_settings(settings)
+OptionsDialog::OptionsDialog(Settings* settings, QWidget* parent)
+    : QDialog(parent), m_settings(settings)
 {
     setWindowTitle(tr("Options"));
     setFixedSize(500, 400);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
     m_tabs = new QTabWidget();
     m_tabs->addTab(createGeneralTab(), tr("General"));
@@ -32,9 +31,9 @@ OptionsDialog::OptionsDialog(Settings *settings, QWidget *parent)
     m_tabs->addTab(createTtsTab(), tr("Text-to-Speech"));
     layout->addWidget(m_tabs);
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("OK"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("OK"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);
@@ -73,30 +72,30 @@ void OptionsDialog::accept()
     QDialog::accept();
 }
 
-QWidget *OptionsDialog::createGeneralTab()
+QWidget* OptionsDialog::createGeneralTab()
 {
-    auto *widget = new QWidget();
-    auto *layout = new QVBoxLayout(widget);
+    auto* widget = new QWidget();
+    auto* layout = new QVBoxLayout(widget);
 
-    auto *startupGroup = new QGroupBox(tr("Startup"));
-    auto *startupLayout = new QVBoxLayout(startupGroup);
-    auto *showStartupCheck = new QCheckBox(tr("Show startup dialog"));
+    auto* startupGroup = new QGroupBox(tr("Startup"));
+    auto* startupLayout = new QVBoxLayout(startupGroup);
+    auto* showStartupCheck = new QCheckBox(tr("Show startup dialog"));
     showStartupCheck->setChecked(m_settings->showStartupDialog());
     startupLayout->addWidget(showStartupCheck);
     m_showStartupCheck = showStartupCheck;
 
-    auto *updateCheck = new QCheckBox(tr("Check for updates on startup"));
+    auto* updateCheck = new QCheckBox(tr("Check for updates on startup"));
     updateCheck->setChecked(m_settings->checkForUpdatesOnStartup());
     startupLayout->addWidget(updateCheck);
     m_updateCheck = updateCheck;
 
-    auto *recentCheck = new QCheckBox(tr("Show recent documents"));
+    auto* recentCheck = new QCheckBox(tr("Show recent documents"));
     recentCheck->setChecked(m_settings->showRecentDocuments());
     startupLayout->addWidget(recentCheck);
     m_recentCheck = recentCheck;
 
-    auto *startupModeLabel = new QLabel(tr("Startup mode:"));
-    auto *startupModeCombo = new QComboBox();
+    auto* startupModeLabel = new QLabel(tr("Startup mode:"));
+    auto* startupModeCombo = new QComboBox();
     startupModeCombo->addItems({tr("New document"), tr("Open dialog"), tr("Blank")});
     startupModeCombo->setCurrentIndex(m_settings->startupMode());
     startupLayout->addWidget(startupModeLabel);
@@ -105,10 +104,10 @@ QWidget *OptionsDialog::createGeneralTab()
 
     layout->addWidget(startupGroup);
 
-    auto *templatesGroup = new QGroupBox(tr("Templates"));
-    auto *templatesLayout = new QVBoxLayout(templatesGroup);
-    auto *templatesFolderLabel = new QLabel(tr("Templates folder:"));
-    auto *templatesFolderEdit = new QComboBox();
+    auto* templatesGroup = new QGroupBox(tr("Templates"));
+    auto* templatesLayout = new QVBoxLayout(templatesGroup);
+    auto* templatesFolderLabel = new QLabel(tr("Templates folder:"));
+    auto* templatesFolderEdit = new QComboBox();
     templatesFolderEdit->setEditable(true);
     templatesFolderEdit->setCurrentText(m_settings->templatesFolder());
     templatesLayout->addWidget(templatesFolderLabel);
@@ -116,14 +115,14 @@ QWidget *OptionsDialog::createGeneralTab()
     layout->addWidget(templatesGroup);
     m_templatesFolderEdit = templatesFolderEdit;
 
-    auto *autosaveGroup = new QGroupBox(tr("Autosave"));
-    auto *autosaveLayout = new QVBoxLayout(autosaveGroup);
-    auto *autosaveCheck = new QCheckBox(tr("Enable autosave"));
+    auto* autosaveGroup = new QGroupBox(tr("Autosave"));
+    auto* autosaveLayout = new QVBoxLayout(autosaveGroup);
+    auto* autosaveCheck = new QCheckBox(tr("Enable autosave"));
     autosaveCheck->setChecked(m_settings->autosaveEnabled());
     autosaveLayout->addWidget(autosaveCheck);
     m_autosaveCheck = autosaveCheck;
 
-    auto *autosaveSpin = new QSpinBox();
+    auto* autosaveSpin = new QSpinBox();
     autosaveSpin->setRange(1, 120);
     autosaveSpin->setSuffix(tr(" minutes"));
     autosaveSpin->setValue(m_settings->autosaveIntervalMinutes());
@@ -138,31 +137,33 @@ QWidget *OptionsDialog::createGeneralTab()
     return widget;
 }
 
-QWidget *OptionsDialog::createAppearanceTab()
+QWidget* OptionsDialog::createAppearanceTab()
 {
-    auto *widget = new QWidget();
-    auto *layout = new QFormLayout(widget);
+    auto* widget = new QWidget();
+    auto* layout = new QFormLayout(widget);
 
-    auto *themeCombo = new QComboBox();
-    themeCombo->addItems({tr("Office 2010 Blue"), tr("Office 2010 Silver"),
-                          tr("Office 2010 Black"), tr("Office 2013"),
-                          tr("Windows 8")});
+    auto* themeCombo = new QComboBox();
+    themeCombo->addItems({tr("Office 2010 Blue"),
+        tr("Office 2010 Silver"),
+        tr("Office 2010 Black"),
+        tr("Office 2013"),
+        tr("Windows 8")});
     themeCombo->setCurrentIndex(m_settings->theme());
     layout->addRow(tr("Theme:"), themeCombo);
     m_themeCombo = themeCombo;
 
-    auto *fontCombo = new QFontComboBox();
+    auto* fontCombo = new QFontComboBox();
     fontCombo->setCurrentFont(QFont(m_settings->defaultFont()));
     layout->addRow(tr("Default font:"), fontCombo);
     m_fontCombo = fontCombo;
 
-    auto *fontSizeSpin = new QSpinBox();
+    auto* fontSizeSpin = new QSpinBox();
     fontSizeSpin->setRange(8, 72);
     fontSizeSpin->setValue(m_settings->defaultFontSize());
     layout->addRow(tr("Default font size:"), fontSizeSpin);
     m_fontSizeSpin = fontSizeSpin;
 
-    auto *glassCheck = new QCheckBox(tr("Enable glass (Aero)"));
+    auto* glassCheck = new QCheckBox(tr("Enable glass (Aero)"));
     glassCheck->setChecked(m_settings->enableGlass());
     layout->addRow(QString(), glassCheck);
     m_glassCheck = glassCheck;
@@ -170,12 +171,12 @@ QWidget *OptionsDialog::createAppearanceTab()
     return widget;
 }
 
-QWidget *OptionsDialog::createEditingTab()
+QWidget* OptionsDialog::createEditingTab()
 {
-    auto *widget = new QWidget();
-    auto *layout = new QVBoxLayout(widget);
+    auto* widget = new QWidget();
+    auto* layout = new QVBoxLayout(widget);
 
-    auto *spellCheck = new QCheckBox(tr("Enable spell check"));
+    auto* spellCheck = new QCheckBox(tr("Enable spell check"));
     spellCheck->setChecked(m_settings->spellCheckEnabled());
     layout->addWidget(spellCheck);
     m_spellCheck = spellCheck;
@@ -184,24 +185,24 @@ QWidget *OptionsDialog::createEditingTab()
     return widget;
 }
 
-QWidget *OptionsDialog::createTabsTab()
+QWidget* OptionsDialog::createTabsTab()
 {
-    auto *widget = new QWidget();
-    auto *layout = new QFormLayout(widget);
+    auto* widget = new QWidget();
+    auto* layout = new QFormLayout(widget);
 
-    auto *placementCombo = new QComboBox();
+    auto* placementCombo = new QComboBox();
     placementCombo->addItems({tr("Top"), tr("Bottom"), tr("Left"), tr("Right")});
     placementCombo->setCurrentIndex(m_settings->tabPlacement());
     layout->addRow(tr("Tab placement:"), placementCombo);
     m_tabPlacementCombo = placementCombo;
 
-    auto *sizeCombo = new QComboBox();
+    auto* sizeCombo = new QComboBox();
     sizeCombo->addItems({tr("Fit"), tr("Fill"), tr("Fixed")});
     sizeCombo->setCurrentIndex(m_settings->tabSizeMode());
     layout->addRow(tr("Tab size mode:"), sizeCombo);
     m_tabSizeCombo = sizeCombo;
 
-    auto *closeCombo = new QComboBox();
+    auto* closeCombo = new QComboBox();
     closeCombo->addItems({tr("All tabs"), tr("Active tab"), tr("None")});
     closeCombo->setCurrentIndex(m_settings->tabCloseButtonMode());
     layout->addRow(tr("Close button:"), closeCombo);
@@ -210,12 +211,12 @@ QWidget *OptionsDialog::createTabsTab()
     return widget;
 }
 
-QWidget *OptionsDialog::createRulerTab()
+QWidget* OptionsDialog::createRulerTab()
 {
-    auto *widget = new QWidget();
-    auto *layout = new QFormLayout(widget);
+    auto* widget = new QWidget();
+    auto* layout = new QFormLayout(widget);
 
-    auto *unitCombo = new QComboBox();
+    auto* unitCombo = new QComboBox();
     unitCombo->addItems({tr("Inches"), tr("Centimeters")});
     unitCombo->setCurrentIndex(m_settings->rulerMeasurement());
     layout->addRow(tr("Measurement unit:"), unitCombo);
@@ -224,16 +225,16 @@ QWidget *OptionsDialog::createRulerTab()
     return widget;
 }
 
-QWidget *OptionsDialog::createTtsTab()
+QWidget* OptionsDialog::createTtsTab()
 {
-    auto *widget = new QWidget();
-    auto *layout = new QFormLayout(widget);
+    auto* widget = new QWidget();
+    auto* layout = new QFormLayout(widget);
 
-    auto *voiceCombo = new QComboBox();
+    auto* voiceCombo = new QComboBox();
     QTextToSpeech tts;
     const QList<QVoice> voices = tts.availableVoices();
     voiceCombo->addItem(tr("Default"));
-    for (const QVoice &voice : voices)
+    for (const QVoice& voice : voices)
         voiceCombo->addItem(voice.name());
     int voiceIdx = m_settings->ttsVoice();
     if (voiceIdx >= 0 && voiceIdx < voiceCombo->count())
@@ -241,7 +242,7 @@ QWidget *OptionsDialog::createTtsTab()
     layout->addRow(tr("Voice:"), voiceCombo);
     m_voiceCombo = voiceCombo;
 
-    auto *speedSpin = new QSpinBox();
+    auto* speedSpin = new QSpinBox();
     speedSpin->setRange(-10, 10);
     speedSpin->setValue(m_settings->ttsSpeed());
     layout->addRow(tr("Speed:"), speedSpin);

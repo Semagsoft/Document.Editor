@@ -8,14 +8,15 @@
 #include <QTextDocument>
 #include <QTextEdit>
 
-#include <memory>
 #include <QTextListFormat>
 #include <QTimer>
+#include <memory>
 
 class SpellChecker;
 class SpellCheckHighlighter;
 
-class DocumentEditor : public QTextEdit {
+class DocumentEditor : public QTextEdit
+{
     Q_OBJECT
 
 public:
@@ -106,7 +107,8 @@ public:
 
     // File I/O
     bool loadFromFile(const QString& filename, QString* errorDetail = nullptr);
-    bool saveToFile(const QString& filename, bool updateDocumentName = true, QString* errorDetail = nullptr);
+    bool saveToFile(
+        const QString& filename, bool updateDocumentName = true, QString* errorDetail = nullptr);
 
 signals:
     void modifiedChanged(bool changed);
@@ -120,8 +122,8 @@ private:
     void updateStats();
     void connectDocumentSignals();
     void scheduleStatsUpdate();
-    bool isLikelyBinary(const QByteArray &data) const;
-    void restoreDocument(const QTextDocument *source);
+    bool isLikelyBinary(const QByteArray& data) const;
+    void restoreDocument(const QTextDocument* source);
 
     QString m_documentName;
     bool m_fileChanged = false;
@@ -129,8 +131,8 @@ private:
     qreal m_zoomLevel = 1.0;
     qreal m_baseFontPointSize = 12.0;
     QFont m_baseFont;
-    QMarginsF m_pageMargins { 96, 96, 96, 96 };
-    QColor m_pageBackground { Qt::white };
+    QMarginsF m_pageMargins {96, 96, 96, 96};
+    QColor m_pageBackground {Qt::white};
 
     QTimer* m_statsTimer = nullptr;
 

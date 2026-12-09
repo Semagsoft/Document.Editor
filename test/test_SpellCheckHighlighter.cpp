@@ -9,12 +9,12 @@
 // apply formats in this environment. The highlighting behavior itself is
 // covered by SpellChecker tests; here we verify the highlighter's
 // lifecycle and safety properties.
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
-#include <QTextDocument>
 #include <QTextBlock>
 #include <QTextCharFormat>
-#include <QTemporaryDir>
-#include <QFile>
+#include <QTextDocument>
 #include <memory>
 
 #include "services/SpellCheckHighlighter.h"
@@ -28,7 +28,7 @@ public:
 
     int highlightCallCount = 0;
 
-    void highlightBlock(const QString &text) override
+    void highlightBlock(const QString& text) override
     {
         ++highlightCallCount;
         SpellCheckHighlighter::highlightBlock(text);
@@ -40,13 +40,10 @@ class TestSpellCheckHighlighter : public QObject
     Q_OBJECT
 
 private:
-    QTextDocument *m_doc = nullptr;
+    QTextDocument* m_doc = nullptr;
 
 private slots:
-    void initTestCase()
-    {
-        m_doc = new QTextDocument();
-    }
+    void initTestCase() { m_doc = new QTextDocument(); }
 
     void cleanupTestCase()
     {
@@ -54,23 +51,22 @@ private slots:
         m_doc = nullptr;
     }
 
-    void cleanup()
-    {
-        qDeleteAll(m_doc->findChildren<SpellCheckHighlighter *>());
-    }
+    void cleanup() { qDeleteAll(m_doc->findChildren<SpellCheckHighlighter*>()); }
 
     // Helper: return true if any fragment in the document uses the misspelled
     // format (red foreground + wave underline).
-    static bool hasMisspelledFormat(QTextDocument *doc)
+    static bool hasMisspelledFormat(QTextDocument* doc)
     {
-        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
-            for (auto it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc->begin(); block.isValid(); block = block.next())
+        {
+            for (auto it = block.begin(); !it.atEnd(); ++it)
+            {
                 const QTextFragment f = it.fragment();
                 if (!f.isValid())
                     continue;
                 const QTextCharFormat fmt = f.charFormat();
-                if (fmt.foreground().color() == Qt::red
-                    && fmt.underlineStyle() == QTextCharFormat::WaveUnderline)
+                if (fmt.foreground().color() == Qt::red &&
+                    fmt.underlineStyle() == QTextCharFormat::WaveUnderline)
                     return true;
             }
         }
@@ -99,10 +95,10 @@ private slots:
             file.write("hello\n");
         }
 
-        auto checker = std::make_shared<SpellChecker>(QStringList{ wordsPath });
+        auto checker = std::make_shared<SpellChecker>(QStringList {wordsPath});
 
         m_doc->setPlainText(QStringLiteral("hello world"));
-        auto *highlighter = new TestableHighlighter(m_doc, checker);
+        auto* highlighter = new TestableHighlighter(m_doc, checker);
         for (QTextBlock block = m_doc->begin(); block.isValid(); block = block.next())
             highlighter->rehighlightBlock(block);
         QVERIFY(highlighter->highlightCallCount > 0);
@@ -114,8 +110,8 @@ private slots:
         m_doc->setPlainText(QStringLiteral("hello hellozzz"));
 
         {
-            auto checker = std::make_shared<SpellChecker>(QStringList{});
-            auto *highlighter = new TestableHighlighter(m_doc, checker);
+            auto checker = std::make_shared<SpellChecker>(QStringList {});
+            auto* highlighter = new TestableHighlighter(m_doc, checker);
             for (QTextBlock block = m_doc->begin(); block.isValid(); block = block.next())
                 highlighter->rehighlightBlock(block);
             Q_UNUSED(highlighter);
@@ -124,8 +120,8 @@ private slots:
 
         // New text added after the checker died must not be highlighted.
         m_doc->setPlainText(QStringLiteral("hellozzz"));
-        auto *highlighter = new TestableHighlighter(m_doc,
-            std::make_shared<SpellChecker>(QStringList()));
+        auto* highlighter =
+            new TestableHighlighter(m_doc, std::make_shared<SpellChecker>(QStringList()));
         for (QTextBlock block = m_doc->begin(); block.isValid(); block = block.next())
             highlighter->rehighlightBlock(block);
         Q_UNUSED(highlighter);
@@ -135,7 +131,7 @@ private slots:
 
     void testEmptyDocument()
     {
-        auto checker = std::make_shared<SpellChecker>(QStringList{ "hello" });
+        auto checker = std::make_shared<SpellChecker>(QStringList {"hello"});
 
         m_doc->setPlainText(QStringLiteral(""));
         Q_UNUSED(new TestableHighlighter(m_doc, checker));

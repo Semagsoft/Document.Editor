@@ -6,7 +6,7 @@
 
 qreal DpiUtils::screenDpiX()
 {
-    QWindow *win = QApplication::focusWindow();
+    QWindow* win = QApplication::focusWindow();
     if (win && win->screen())
         return win->screen()->logicalDotsPerInchX();
     return 96.0;
@@ -14,7 +14,7 @@ qreal DpiUtils::screenDpiX()
 
 qreal DpiUtils::screenDpiY()
 {
-    QWindow *win = QApplication::focusWindow();
+    QWindow* win = QApplication::focusWindow();
     if (win && win->screen())
         return win->screen()->logicalDotsPerInchY();
     return 96.0;

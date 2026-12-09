@@ -1,27 +1,26 @@
 #include "FindDialog.h"
 
-#include <QVBoxLayout>
+#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QCheckBox>
 #include <QPushButton>
+#include <QVBoxLayout>
 
-FindDialog::FindDialog(QWidget *parent)
-    : QDialog(parent)
+FindDialog::FindDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Find"));
     setFixedSize(380, 200);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
-    auto *searchLayout = new QHBoxLayout();
+    auto* searchLayout = new QHBoxLayout();
     searchLayout->addWidget(new QLabel(tr("Find what:")));
     m_searchEdit = new QLineEdit();
     searchLayout->addWidget(m_searchEdit);
     layout->addLayout(searchLayout);
 
-    auto *checkLayout = new QHBoxLayout();
+    auto* checkLayout = new QHBoxLayout();
     m_matchCaseCheck = new QCheckBox(tr("Match case"));
     m_wholeWordCheck = new QCheckBox(tr("Whole word"));
     checkLayout->addWidget(m_matchCaseCheck);
@@ -31,10 +30,10 @@ FindDialog::FindDialog(QWidget *parent)
 
     layout->addStretch();
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *findNextBtn = new QPushButton(tr("Find Next"));
-    auto *findPrevBtn = new QPushButton(tr("Find Previous"));
-    auto *closeBtn = new QPushButton(tr("Close"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* findNextBtn = new QPushButton(tr("Find Next"));
+    auto* findPrevBtn = new QPushButton(tr("Find Previous"));
+    auto* closeBtn = new QPushButton(tr("Close"));
     btnLayout->addWidget(findNextBtn);
     btnLayout->addWidget(findPrevBtn);
     btnLayout->addStretch();
@@ -42,14 +41,17 @@ FindDialog::FindDialog(QWidget *parent)
     layout->addLayout(btnLayout);
 
     connect(findNextBtn, &QPushButton::clicked, this, [this]() {
-        emit findNext(m_searchEdit->text(), m_matchCaseCheck->isChecked(), m_wholeWordCheck->isChecked());
+        emit findNext(
+            m_searchEdit->text(), m_matchCaseCheck->isChecked(), m_wholeWordCheck->isChecked());
     });
     connect(findPrevBtn, &QPushButton::clicked, this, [this]() {
-        emit findPrevious(m_searchEdit->text(), m_matchCaseCheck->isChecked(), m_wholeWordCheck->isChecked());
+        emit findPrevious(
+            m_searchEdit->text(), m_matchCaseCheck->isChecked(), m_wholeWordCheck->isChecked());
     });
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::close);
     connect(m_searchEdit, &QLineEdit::returnPressed, this, [this]() {
-        emit findNext(m_searchEdit->text(), m_matchCaseCheck->isChecked(), m_wholeWordCheck->isChecked());
+        emit findNext(
+            m_searchEdit->text(), m_matchCaseCheck->isChecked(), m_wholeWordCheck->isChecked());
     });
 }
 

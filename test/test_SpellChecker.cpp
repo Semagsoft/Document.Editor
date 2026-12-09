@@ -1,7 +1,7 @@
-#include <QTest>
-#include <QTemporaryDir>
-#include <QFile>
 #include "utils/SpellChecker.h"
+#include <QFile>
+#include <QTemporaryDir>
+#include <QTest>
 
 class TestSpellChecker : public QObject
 {
@@ -10,7 +10,7 @@ class TestSpellChecker : public QObject
 private slots:
     void testNoDictionary()
     {
-        SpellChecker sc{QStringList()};
+        SpellChecker sc {QStringList()};
         QVERIFY(!sc.hasDictionary());
         QVERIFY(sc.suggestions(QStringLiteral("hello")).isEmpty());
         QVERIFY(!sc.isMisspelled(QStringLiteral("hello")));
@@ -27,20 +27,18 @@ private slots:
             file.write("hello\nworld\nquick\nbrown\n");
         }
 
-        SpellChecker sc(QStringList{ wordsPath },
-                        dir.path() + QStringLiteral("/user.txt"));
+        SpellChecker sc(QStringList {wordsPath}, dir.path() + QStringLiteral("/user.txt"));
         QVERIFY(sc.hasDictionary());
         QVERIFY(!sc.isMisspelled(QStringLiteral("hello")));
         QVERIFY(sc.isMisspelled(QStringLiteral("hellozzz")));
-        QVERIFY(sc.suggestions(QStringLiteral("helllo"))
-                    .contains(QStringLiteral("hello")));
+        QVERIFY(sc.suggestions(QStringLiteral("helllo")).contains(QStringLiteral("hello")));
     }
 
     void testAddToUserDictionary()
     {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        SpellChecker sc{QStringList(), dir.path() + QStringLiteral("/user.txt")};
+        SpellChecker sc {QStringList(), dir.path() + QStringLiteral("/user.txt")};
 
         sc.addToUserDictionary(QStringLiteral("testword"));
         QVERIFY(sc.userDictionary().contains(QStringLiteral("testword")));
@@ -51,7 +49,7 @@ private slots:
 
     void testEmptyTextFindMisspelled()
     {
-        SpellChecker sc{QStringList()};
+        SpellChecker sc {QStringList()};
         QStringList result = sc.findMisspelled(QString());
         QVERIFY(result.isEmpty());
 

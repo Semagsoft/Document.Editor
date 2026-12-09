@@ -12,22 +12,21 @@
 // Feeds arbitrary bytes to the DOCX loader. AddressSanitizer and
 // UndefinedBehaviorSanitizer catch memory safety issues; libFuzzer explores
 // the input space to find crashes that unit tests miss.
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
 
-#include <QTextDocument>
-#include <QMarginsF>
 #include <QColor>
+#include <QMarginsF>
+#include <QTextDocument>
 
 #include "converters/DocxConverter.h"
 
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     QTextDocument doc;
     QMarginsF margins;
     QColor bg;
     DocxConverter::loadFromDocx(
-        QByteArray(reinterpret_cast<const char *>(data), size),
-        &doc, margins, bg);
+        QByteArray(reinterpret_cast<const char*>(data), size), &doc, margins, bg);
     return 0;
 }

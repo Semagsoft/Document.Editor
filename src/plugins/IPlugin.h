@@ -20,7 +20,7 @@ public:
     virtual QString name() const = 0;
     virtual QString version() const = 0;
     virtual QString description() const = 0;
-    virtual bool initialize(PluginContext *context) = 0;
+    virtual bool initialize(PluginContext* context) = 0;
     virtual void shutdown() = 0;
     virtual int interfaceVersion() const { return InterfaceVersion; }
 };

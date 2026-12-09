@@ -1,5 +1,5 @@
-#include <QTest>
 #include "utils/NetworkUtils.h"
+#include <QTest>
 
 class TestNetworkUtils : public QObject
 {

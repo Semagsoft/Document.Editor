@@ -1,22 +1,21 @@
 #include "LineSpacingDialog.h"
 
-#include <QVBoxLayout>
+#include <QDoubleSpinBox>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QDoubleSpinBox>
 #include <QListWidget>
-#include <QPushButton>
 #include <QListWidgetItem>
+#include <QPushButton>
+#include <QVBoxLayout>
 
-LineSpacingDialog::LineSpacingDialog(qreal currentSpacing, QWidget *parent)
-    : QDialog(parent)
+LineSpacingDialog::LineSpacingDialog(qreal currentSpacing, QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Line Spacing"));
     setFixedSize(320, 280);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
-    auto *presetLabel = new QLabel(tr("Presets:"));
+    auto* presetLabel = new QLabel(tr("Presets:"));
     layout->addWidget(presetLabel);
 
     m_presetList = new QListWidget();
@@ -28,7 +27,7 @@ LineSpacingDialog::LineSpacingDialog(qreal currentSpacing, QWidget *parent)
     m_presetList->addItem(tr("Triple (3.0)"));
     layout->addWidget(m_presetList);
 
-    auto *customLayout = new QHBoxLayout();
+    auto* customLayout = new QHBoxLayout();
     customLayout->addWidget(new QLabel(tr("Custom:")));
     m_spacingSpin = new QDoubleSpinBox();
     m_spacingSpin->setRange(0.5, 10.0);
@@ -40,9 +39,9 @@ LineSpacingDialog::LineSpacingDialog(qreal currentSpacing, QWidget *parent)
 
     layout->addStretch();
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("OK"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("OK"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);

@@ -15,14 +15,10 @@
 #include <QPointer>
 #include <QStyle>
 
-DocumentManager::DocumentManager(QMdiArea* mdiArea, QWidget* mainWindow,
-    QObject* parent)
-    : QObject(parent)
-    , m_mdiArea(mdiArea)
-    , m_mainWindow(mainWindow)
+DocumentManager::DocumentManager(QMdiArea* mdiArea, QWidget* mainWindow, QObject* parent)
+    : QObject(parent), m_mdiArea(mdiArea), m_mainWindow(mainWindow)
 {
-    connect(m_mdiArea, &QMdiArea::subWindowActivated,
-        this, &DocumentManager::onSubWindowActivated);
+    connect(m_mdiArea, &QMdiArea::subWindowActivated, this, &DocumentManager::onSubWindowActivated);
 }
 
 DocumentTab* DocumentManager::createDocument(const QString& title)
@@ -43,10 +39,11 @@ DocumentTab* DocumentManager::openDocument(const QString& path)
 {
     DocumentTab* tab = new DocumentTab();
     QString errorDetail;
-    if (!tab->editor()->loadFromFile(path, &errorDetail)) {
+    if (!tab->editor()->loadFromFile(path, &errorDetail))
+    {
         QString detail = errorDetail.isEmpty() ? tr("Unknown error.") : errorDetail;
-        QMessageBox::warning(m_mainWindow, tr("Error"),
-            tr("Could not open file:\n%1\n\n%2").arg(path, detail));
+        QMessageBox::warning(
+            m_mainWindow, tr("Error"), tr("Could not open file:\n%1\n\n%2").arg(path, detail));
         delete tab;
         return nullptr;
     }
@@ -73,16 +70,21 @@ bool DocumentManager::saveDocument(DocumentTab* tab)
     if (editor->documentName().isEmpty())
         return saveDocumentAs(tab);
 
-    if (editor->isReadOnlyFile()) {
-        QMessageBox::warning(m_mainWindow, tr("Read-Only File"),
+    if (editor->isReadOnlyFile())
+    {
+        QMessageBox::warning(m_mainWindow,
+            tr("Read-Only File"),
             tr("The file is read-only.\nSave a copy with File > Save As."));
         return false;
     }
 
     QString errorDetail;
-    if (!editor->saveToFile(editor->documentName(), true, &errorDetail)) {
-        QMessageBox::warning(m_mainWindow, tr("Error"),
-            errorDetail.isEmpty() ? tr("Could not save file:\n%1").arg(editor->documentName()) : errorDetail);
+    if (!editor->saveToFile(editor->documentName(), true, &errorDetail))
+    {
+        QMessageBox::warning(m_mainWindow,
+            tr("Error"),
+            errorDetail.isEmpty() ? tr("Could not save file:\n%1").arg(editor->documentName())
+                                  : errorDetail);
         return false;
     }
 
@@ -96,7 +98,8 @@ bool DocumentManager::saveDocumentAs(DocumentTab* tab)
     if (!tab)
         return false;
 
-    QString path = QFileDialog::getSaveFileName(m_mainWindow, tr("Save As"),
+    QString path = QFileDialog::getSaveFileName(m_mainWindow,
+        tr("Save As"),
         tab->documentName().isEmpty() ? QStringLiteral("Untitled.xaml") : tab->documentName(),
         tr("XAML Document (*.xaml);;"
            "Word Document (*.docx);;"
@@ -110,8 +113,10 @@ bool DocumentManager::saveDocumentAs(DocumentTab* tab)
 
     DocumentEditor* editor = tab->editor();
     QString errorDetail;
-    if (!editor->saveToFile(path, true, &errorDetail)) {
-        QMessageBox::warning(m_mainWindow, tr("Error"),
+    if (!editor->saveToFile(path, true, &errorDetail))
+    {
+        QMessageBox::warning(m_mainWindow,
+            tr("Error"),
             errorDetail.isEmpty() ? tr("Could not save file:\n%1").arg(path) : errorDetail);
         return false;
     }
@@ -127,7 +132,8 @@ bool DocumentManager::saveDocumentCopy(DocumentTab* tab)
     if (!tab)
         return false;
 
-    QString path = QFileDialog::getSaveFileName(m_mainWindow, tr("Save Copy"),
+    QString path = QFileDialog::getSaveFileName(m_mainWindow,
+        tr("Save Copy"),
         tab->documentName(),
         tr("XAML Document (*.xaml);;"
            "Word Document (*.docx);;"
@@ -142,8 +148,10 @@ bool DocumentManager::saveDocumentCopy(DocumentTab* tab)
     // Save a copy: keep the current document tracking its original file and
     // its modified state — do not re-target the tab.
     QString errorDetail;
-    if (!tab->editor()->saveToFile(path, false, &errorDetail)) {
-        QMessageBox::warning(m_mainWindow, tr("Error"),
+    if (!tab->editor()->saveToFile(path, false, &errorDetail))
+    {
+        QMessageBox::warning(m_mainWindow,
+            tr("Error"),
             errorDetail.isEmpty() ? tr("Could not save file:\n%1").arg(path) : errorDetail);
         return false;
     }
@@ -153,7 +161,8 @@ bool DocumentManager::saveDocumentCopy(DocumentTab* tab)
 
 void DocumentManager::saveAllDocuments()
 {
-    for (DocumentTab* tab : allTabs()) {
+    for (DocumentTab* tab : allTabs())
+    {
         if (tab)
             saveDocument(tab);
     }
@@ -167,16 +176,20 @@ bool DocumentManager::closeDocument(DocumentTab* tab)
         return true;
 
     DocumentEditor* editor = tab->editor();
-    if (editor->isModified()) {
-        QMessageBox::StandardButton btn = QMessageBox::question(
-            m_mainWindow, tr("Unsaved Changes"),
+    if (editor->isModified())
+    {
+        QMessageBox::StandardButton btn = QMessageBox::question(m_mainWindow,
+            tr("Unsaved Changes"),
             tr("Save changes to '%1'?").arg(tab->tabTitle()),
             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
 
-        if (btn == QMessageBox::Save) {
+        if (btn == QMessageBox::Save)
+        {
             if (!saveDocument(tab))
                 return false;
-        } else if (btn == QMessageBox::Cancel) {
+        }
+        else if (btn == QMessageBox::Cancel)
+        {
             return false;
         }
     }
@@ -184,7 +197,8 @@ bool DocumentManager::closeDocument(DocumentTab* tab)
     emit tabAboutToClose(tab);
 
     QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget());
-    if (sub) {
+    if (sub)
+    {
         m_mdiArea->removeSubWindow(sub);
         // closeDocument() can be called from within the subwindow's own Close
         // event (via eventFilter); deleting the receiver mid-event dispatch is
@@ -199,7 +213,8 @@ bool DocumentManager::closeDocument(DocumentTab* tab)
 void DocumentManager::closeAllDocuments()
 {
     QList<DocumentTab*> tabs = allTabs();
-    for (DocumentTab* tab : tabs) {
+    for (DocumentTab* tab : tabs)
+    {
         if (!tab)
             continue;
         if (!closeDocument(tab))
@@ -214,8 +229,10 @@ void DocumentManager::closeAllButCurrent()
         return;
 
     QList<DocumentTab*> tabs = allTabs();
-    for (DocumentTab* tab : tabs) {
-        if (tab != current) {
+    for (DocumentTab* tab : tabs)
+    {
+        if (tab != current)
+        {
             if (!closeDocument(tab))
                 return;
         }
@@ -267,11 +284,14 @@ void DocumentManager::setupSubWindow(QMdiSubWindow* subWindow, DocumentTab* tab)
 
 bool DocumentManager::eventFilter(QObject* obj, QEvent* event)
 {
-    if (event->type() == QEvent::Close) {
+    if (event->type() == QEvent::Close)
+    {
         QMdiSubWindow* subWindow = qobject_cast<QMdiSubWindow*>(obj);
-        if (subWindow) {
+        if (subWindow)
+        {
             DocumentTab* tab = qobject_cast<DocumentTab*>(subWindow->widget());
-            if (tab) {
+            if (tab)
+            {
                 // Consume the event: closeDocument() either showed the prompt
                 // and cancelled (ignore) or already removed/deleted the tab.
                 if (closeDocument(tab))
@@ -286,15 +306,13 @@ bool DocumentManager::eventFilter(QObject* obj, QEvent* event)
 
 void DocumentManager::onSubWindowActivated(QMdiSubWindow* subWindow)
 {
-    DocumentTab* tab = subWindow
-        ? qobject_cast<DocumentTab*>(subWindow->widget())
-        : nullptr;
+    DocumentTab* tab = subWindow ? qobject_cast<DocumentTab*>(subWindow->widget()) : nullptr;
     emit activeTabChanged(tab);
 
-    if (tab && tab->editor()) {
+    if (tab && tab->editor())
+    {
         DocumentEditor* editor = tab->editor();
-        emit statusLineColumnChanged(
-            editor->selectedLineNumber(),
+        emit statusLineColumnChanged(editor->selectedLineNumber(),
             editor->selectedColumnNumber(),
             editor->lineCount(),
             editor->columnCount());

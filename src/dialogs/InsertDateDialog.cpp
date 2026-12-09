@@ -1,19 +1,18 @@
 #include "InsertDateDialog.h"
 
-#include <QVBoxLayout>
+#include <QDate>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
-#include <QDate>
+#include <QVBoxLayout>
 
-InsertDateDialog::InsertDateDialog(QWidget *parent)
-    : QDialog(parent)
+InsertDateDialog::InsertDateDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Insert Date"));
     setFixedSize(340, 260);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
     layout->addWidget(new QLabel(tr("Select date format:")));
 
@@ -28,14 +27,14 @@ InsertDateDialog::InsertDateDialog(QWidget *parent)
         QStringLiteral("dddd, MMMM d, yyyy"),
     };
     QDate today = QDate::currentDate();
-    for (const auto &fmt : formats)
+    for (const auto& fmt : formats)
         m_formatList->addItem(today.toString(fmt));
     m_formatList->setCurrentRow(0);
     layout->addWidget(m_formatList);
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("Insert"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("Insert"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);
@@ -47,11 +46,13 @@ InsertDateDialog::InsertDateDialog(QWidget *parent)
 
 QString InsertDateDialog::dateFormat() const
 {
-    static constexpr const char *formats[] = {
-        "dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd",
-        "dd-MMM-yyyy", "MMMM d, yyyy",
-        "ddd, MMM d, yyyy", "dddd, MMMM d, yyyy"
-    };
+    static constexpr const char* formats[] = {"dd/MM/yyyy",
+        "MM/dd/yyyy",
+        "yyyy-MM-dd",
+        "dd-MMM-yyyy",
+        "MMMM d, yyyy",
+        "ddd, MMM d, yyyy",
+        "dddd, MMMM d, yyyy"};
     int row = m_formatList->currentRow();
     if (row >= 0 && row < 7)
         return QString::fromLatin1(formats[row]);

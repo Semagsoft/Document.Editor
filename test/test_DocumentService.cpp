@@ -1,33 +1,33 @@
-#include <QTest>
-#include <QSignalSpy>
-#include <QMainWindow>
-#include <QMdiArea>
-#include <QStatusBar>
-#include <QWidget>
-#include <QTemporaryFile>
-#include <QTemporaryDir>
+#include "editor/DocumentEditor.h"
+#include "editor/DocumentManager.h"
+#include "editor/DocumentTab.h"
+#include "services/ArchiveService.h"
+#include "services/DocumentService.h"
+#include "services/InsertService.h"
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QMainWindow>
+#include <QMdiArea>
 #include <QSet>
+#include <QSignalSpy>
+#include <QStatusBar>
+#include <QTemporaryDir>
+#include <QTemporaryFile>
+#include <QTest>
 #include <QTextBlock>
 #include <QTextFragment>
-#include "services/DocumentService.h"
-#include "services/ArchiveService.h"
-#include "services/InsertService.h"
-#include "editor/DocumentTab.h"
-#include "editor/DocumentManager.h"
-#include "editor/DocumentEditor.h"
+#include <QWidget>
 
 class TestDocumentService : public QObject
 {
     Q_OBJECT
 
 private:
-    QMainWindow *m_mainWindow = nullptr;
-    QMdiArea *m_mdiArea = nullptr;
-    DocumentManager *m_docManager = nullptr;
-    DocumentService *m_service = nullptr;
+    QMainWindow* m_mainWindow = nullptr;
+    QMdiArea* m_mdiArea = nullptr;
+    DocumentManager* m_docManager = nullptr;
+    DocumentService* m_service = nullptr;
 
 private slots:
     void initTestCase()
@@ -40,14 +40,11 @@ private slots:
         m_service = new DocumentService(m_docManager, m_mainWindow);
     }
 
-    void cleanupTestCase()
-    {
-        delete m_mainWindow;
-    }
+    void cleanupTestCase() { delete m_mainWindow; }
 
     void cleanup()
     {
-        for (DocumentTab *tab : m_docManager->allTabs())
+        for (DocumentTab* tab : m_docManager->allTabs())
             tab->editor()->setModified(false);
         m_docManager->closeAllDocuments();
     }
@@ -71,12 +68,11 @@ private slots:
     void testEmbedImageInDocumentInvalidPath()
     {
         m_service->newDocument();
-        DocumentEditor *editor = m_docManager->activeEditor();
+        DocumentEditor* editor = m_docManager->activeEditor();
         QVERIFY(editor != nullptr);
 
         // Embedding a non-existent image should be a no-op
-        InsertService::embedImageInDocument(editor,
-            QStringLiteral("/nonexistent/image.png"));
+        InsertService::embedImageInDocument(editor, QStringLiteral("/nonexistent/image.png"));
         QVERIFY(editor->toPlainText().isEmpty());
     }
 
@@ -121,7 +117,7 @@ private slots:
     void testRevertDocumentWithUnsavedEditor()
     {
         m_service->newDocument();
-        DocumentEditor *editor = m_docManager->activeEditor();
+        DocumentEditor* editor = m_docManager->activeEditor();
         QVERIFY(editor != nullptr);
 
         // Reverting an unsaved new document should be a no-op
@@ -133,7 +129,7 @@ private slots:
     void testEmbedImageInDocumentValidPath()
     {
         m_service->newDocument();
-        DocumentEditor *editor = m_docManager->activeEditor();
+        DocumentEditor* editor = m_docManager->activeEditor();
         QVERIFY(editor != nullptr);
 
         // Create a small valid PNG file
@@ -156,7 +152,7 @@ private slots:
     void testEmbedImageSameBasenameCollision()
     {
         m_service->newDocument();
-        DocumentEditor *editor = m_docManager->activeEditor();
+        DocumentEditor* editor = m_docManager->activeEditor();
         QVERIFY(editor != nullptr);
 
         // Two images in different directories that share a basename must not
@@ -181,9 +177,11 @@ private slots:
 
         // Each fragment must reference a distinct resource name.
         QSet<QString> names;
-        for (QTextBlock block = editor->document()->begin();
-             block != editor->document()->end(); block = block.next()) {
-            for (auto it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = editor->document()->begin(); block != editor->document()->end();
+            block = block.next())
+        {
+            for (auto it = block.begin(); !it.atEnd(); ++it)
+            {
                 const QTextFragment fragment = it.fragment();
                 if (!fragment.isValid())
                     continue;
@@ -205,7 +203,7 @@ private slots:
         const QString binDir = dir.path() + QStringLiteral("/bin");
         QVERIFY(QDir().mkpath(binDir));
 
-        auto writeScript = [&binDir](const QString &name, const QString &body) {
+        auto writeScript = [&binDir](const QString& name, const QString& body) {
             QFile script(binDir + QLatin1Char('/') + name);
             QVERIFY(script.open(QIODevice::WriteOnly));
             script.write(body.toUtf8());
@@ -216,12 +214,15 @@ private slots:
 
         // Mimic the real tools: exit non-zero for --version, zero for the
         // info flags used by the probe.
-        writeScript(QStringLiteral("7z"), QStringLiteral("#!/bin/sh\n"
-            "[ \"$1\" = \"i\" ] && exit 0\nexit 7\n"));
-        writeScript(QStringLiteral("unzip"), QStringLiteral("#!/bin/sh\n"
-            "[ \"$1\" = \"-v\" ] && exit 0\nexit 10\n"));
-        writeScript(QStringLiteral("zip"), QStringLiteral("#!/bin/sh\n"
-            "[ \"$1\" = \"--version\" ] && exit 0\nexit 1\n"));
+        writeScript(QStringLiteral("7z"),
+            QStringLiteral("#!/bin/sh\n"
+                           "[ \"$1\" = \"i\" ] && exit 0\nexit 7\n"));
+        writeScript(QStringLiteral("unzip"),
+            QStringLiteral("#!/bin/sh\n"
+                           "[ \"$1\" = \"-v\" ] && exit 0\nexit 10\n"));
+        writeScript(QStringLiteral("zip"),
+            QStringLiteral("#!/bin/sh\n"
+                           "[ \"$1\" = \"--version\" ] && exit 0\nexit 1\n"));
 
         const QByteArray savedPath = qgetenv("PATH");
         const QByteArray testPath = QFile::encodeName(binDir);
@@ -244,7 +245,6 @@ private slots:
         qputenv("PATH", savedPath);
 #endif
     }
-
 };
 
 QTEST_MAIN(TestDocumentService)

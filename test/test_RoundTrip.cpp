@@ -9,17 +9,17 @@
 //  * Page margins were zeroed on open (temp document never got the root
 //    frame format).
 //  * isSafeFilePath had no test coverage.
-#include <QTest>
-#include <QTextDocument>
-#include <QTextCursor>
-#include <QTextImageFormat>
-#include <QTemporaryFile>
+#include <QColor>
 #include <QFile>
 #include <QMarginsF>
-#include <QColor>
+#include <QTemporaryFile>
+#include <QTest>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextImageFormat>
 
-#include "converters/XamlConverter.h"
 #include "converters/DocxConverter.h"
+#include "converters/XamlConverter.h"
 #include "editor/DocumentEditor.h"
 
 class TestRoundTrip : public QObject
@@ -27,9 +27,10 @@ class TestRoundTrip : public QObject
     Q_OBJECT
 
 private:
-    static QTextBlock findBlock(const QTextDocument &doc, const QString &text)
+    static QTextBlock findBlock(const QTextDocument& doc, const QString& text)
     {
-        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
+        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next())
+        {
             if (block.text().contains(text))
                 return block;
         }
@@ -56,7 +57,8 @@ private slots:
         const QTextBlock block = findBlock(doc2, QStringLiteral("sized"));
         QVERIFY(block.isValid());
         bool foundSize = false;
-        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+        {
             const QTextFragment f = it.fragment();
             if (f.text().contains(QStringLiteral("sized")))
                 foundSize = qFuzzyCompare(f.charFormat().fontPointSize(), 22.0);
@@ -86,8 +88,10 @@ private slots:
         QVERIFY(DocxConverter::loadFromDocx(docx, &doc2, margins, bg));
 
         bool sawSub = false, sawSuper = false;
-        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 const QTextFragment f = it.fragment();
                 if (f.charFormat().verticalAlignment() == QTextCharFormat::AlignSubScript)
                     sawSub = true;
@@ -154,7 +158,7 @@ private slots:
 
         QTextListFormat listFmt;
         listFmt.setStyle(QTextListFormat::ListDisc);
-        QTextList *list = cursor.createList(listFmt);
+        QTextList* list = cursor.createList(listFmt);
         QVERIFY(list);
         QTextCursor listCursor(list->item(0));
         QTextCharFormat bold;
@@ -170,12 +174,14 @@ private slots:
         QVERIFY(XamlConverter::loadFromXaml(xaml, &doc2, margins, bg));
 
         bool sawBold = false;
-        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc2.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 const QTextFragment f = it.fragment();
-                if (f.text().contains(QStringLiteral("bold item"))
-                    && f.charFormat().fontWeight() == QFont::Bold
-                    && qFuzzyCompare(f.charFormat().fontPointSize(), 18.0))
+                if (f.text().contains(QStringLiteral("bold item")) &&
+                    f.charFormat().fontWeight() == QFont::Bold &&
+                    qFuzzyCompare(f.charFormat().fontPointSize(), 18.0))
                     sawBold = true;
             }
         }
@@ -188,8 +194,8 @@ private slots:
         image.fill(Qt::red);
 
         DocumentEditor editor;
-        editor.document()->addResource(QTextDocument::ImageResource,
-                                       QUrl(QStringLiteral("test_image")), image);
+        editor.document()->addResource(
+            QTextDocument::ImageResource, QUrl(QStringLiteral("test_image")), image);
         QTextImageFormat imgFmt;
         imgFmt.setName(QStringLiteral("test_image"));
         imgFmt.setWidth(24);
@@ -213,15 +219,17 @@ private slots:
         // rewritten by the loader, so query via the fragment).
         bool sawImage = false;
         bool resourceValid = false;
-        for (QTextBlock block = reloaded.document()->begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = reloaded.document()->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 const QTextFragment f = it.fragment();
                 if (!f.isValid() || !f.charFormat().isImageFormat())
                     continue;
                 sawImage = true;
                 const QString name = f.charFormat().toImageFormat().name();
-                const QVariant res = reloaded.document()->resource(
-                    QTextDocument::ImageResource, QUrl(name));
+                const QVariant res =
+                    reloaded.document()->resource(QTextDocument::ImageResource, QUrl(name));
                 if (res.isValid())
                     resourceValid = true;
             }
@@ -236,7 +244,7 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QByteArray payload = file.readAll();
         QVERIFY2(payload.contains("base64") || payload.contains("Image"),
-                 "re-saved XAML must still embed the image");
+            "re-saved XAML must still embed the image");
 
         QFile::remove(path1);
         QFile::remove(path2);
@@ -277,12 +285,12 @@ private slots:
         QVERIFY(DocumentEditor::isSafeFilePath(QStringLiteral("/tmp/normal/file.txt")));
         QVERIFY(DocumentEditor::isSafeFilePath(QStringLiteral("relative/file.txt")));
         // The allowed root constrains absolute paths.
-        QVERIFY(DocumentEditor::isSafeFilePath(QStringLiteral("/safe/dir/file.txt"),
-                                               QStringLiteral("/safe/dir")));
-        QVERIFY(!DocumentEditor::isSafeFilePath(QStringLiteral("/other/dir/file.txt"),
-                                                QStringLiteral("/safe/dir")));
-        QVERIFY(!DocumentEditor::isSafeFilePath(QStringLiteral("/safe/dir/../other.txt"),
-                                                QStringLiteral("/safe/dir")));
+        QVERIFY(DocumentEditor::isSafeFilePath(
+            QStringLiteral("/safe/dir/file.txt"), QStringLiteral("/safe/dir")));
+        QVERIFY(!DocumentEditor::isSafeFilePath(
+            QStringLiteral("/other/dir/file.txt"), QStringLiteral("/safe/dir")));
+        QVERIFY(!DocumentEditor::isSafeFilePath(
+            QStringLiteral("/safe/dir/../other.txt"), QStringLiteral("/safe/dir")));
     }
 };
 

@@ -1,10 +1,10 @@
-#include <QTest>
-#include <QTextDocument>
-#include <QTextCursor>
-#include <QTextCharFormat>
-#include <QTextBlock>
-#include <QFont>
 #include "converters/RtfConverter.h"
+#include <QFont>
+#include <QTest>
+#include <QTextBlock>
+#include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextDocument>
 
 class TestRtfConverter : public QObject
 {
@@ -21,16 +21,15 @@ private slots:
     void testEmptyRtf()
     {
         QTextDocument doc;
-        bool ok = RtfConverter::loadFromRtf(
-            QByteArrayLiteral("{\\rtf1\\ansi\\deff0}"), &doc);
+        bool ok = RtfConverter::loadFromRtf(QByteArrayLiteral("{\\rtf1\\ansi\\deff0}"), &doc);
         QVERIFY(ok);
     }
 
     void testPlainText()
     {
         QTextDocument doc;
-        bool ok = RtfConverter::loadFromRtf(
-            QByteArrayLiteral("{\\rtf1\\ansi\\deff0 Hello World}"), &doc);
+        bool ok =
+            RtfConverter::loadFromRtf(QByteArrayLiteral("{\\rtf1\\ansi\\deff0 Hello World}"), &doc);
         QVERIFY(ok);
         QCOMPARE(doc.toPlainText().trimmed(), QStringLiteral("Hello World"));
     }
@@ -166,8 +165,8 @@ private slots:
     void testScopedFormatting()
     {
         QTextDocument doc;
-        QByteArray rtf = QByteArrayLiteral(
-            "{\\rtf1\\ansi\\deff0 Normal {\\b Bold inside} normal again}");
+        QByteArray rtf =
+            QByteArrayLiteral("{\\rtf1\\ansi\\deff0 Normal {\\b Bold inside} normal again}");
         bool ok = RtfConverter::loadFromRtf(rtf, &doc);
         QVERIFY(ok);
         QString plain = doc.toPlainText().trimmed();
@@ -181,8 +180,8 @@ private slots:
         // \'e9 is 0xE9 = "é" in Windows-1252. Decoding the bytes as UTF-8
         // (the old behaviour) corrupted this.
         QTextDocument doc;
-        bool ok = RtfConverter::loadFromRtf(
-            QByteArrayLiteral("{\\rtf1\\ansi\\deff0 caf\\'e9}"), &doc);
+        bool ok =
+            RtfConverter::loadFromRtf(QByteArrayLiteral("{\\rtf1\\ansi\\deff0 caf\\'e9}"), &doc);
         QVERIFY(ok);
         QVERIFY(doc.toPlainText().trimmed().contains(QStringLiteral("café")));
     }
@@ -210,15 +209,16 @@ private slots:
     void testColorTable()
     {
         QTextDocument doc;
-        QByteArray rtf = QByteArrayLiteral(
-            "{\\rtf1\\ansi\\deff0 {\\colortbl;\\red0\\green0\\blue0;"
-            "\\red255\\green0\\blue0;}\\cf2 red text}");
+        QByteArray rtf = QByteArrayLiteral("{\\rtf1\\ansi\\deff0 {\\colortbl;\\red0\\green0\\blue0;"
+                                           "\\red255\\green0\\blue0;}\\cf2 red text}");
         bool ok = RtfConverter::loadFromRtf(rtf, &doc);
         QVERIFY(ok);
 
         bool foundRed = false;
-        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().foreground().color() == QColor(Qt::red))
                     foundRed = true;
             }
@@ -230,15 +230,17 @@ private slots:
     {
         // \cf1 refers to the first color defined after the auto/black entry.
         QTextDocument doc;
-        QByteArray rtf = QByteArrayLiteral(
-            "{\\rtf1\\ansi\\deff0 {\\colortbl;\\red0\\green128\\blue0;}"
-            "\\cf1 green text}");
+        QByteArray rtf =
+            QByteArrayLiteral("{\\rtf1\\ansi\\deff0 {\\colortbl;\\red0\\green128\\blue0;}"
+                              "\\cf1 green text}");
         bool ok = RtfConverter::loadFromRtf(rtf, &doc);
         QVERIFY(ok);
 
         bool foundGreen = false;
-        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+        for (QTextBlock block = doc.begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
                 if (it.fragment().charFormat().foreground().color() == QColor(0, 128, 0))
                     foundGreen = true;
             }

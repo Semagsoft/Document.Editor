@@ -8,10 +8,10 @@ class PluginsSettings : public QObject
     Q_OBJECT
 
 public:
-    explicit PluginsSettings(QObject *parent = nullptr);
+    explicit PluginsSettings(QObject* parent = nullptr);
 
-    void load(QSettings &settings);
-    void save(QSettings &settings) const;
+    void load(QSettings& settings);
+    void save(QSettings& settings) const;
 
     // Plugins
     bool pluginsEnabled() const { return m_pluginsEnabled; }

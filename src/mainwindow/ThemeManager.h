@@ -8,7 +8,8 @@ class ThemeManager : public QObject
     Q_OBJECT
 
 public:
-    enum Theme {
+    enum Theme
+    {
         Office2010Blue,
         Office2010Silver,
         Office2010Black,
@@ -17,7 +18,7 @@ public:
         Dark
     };
 
-    explicit ThemeManager(QObject *parent = nullptr);
+    explicit ThemeManager(QObject* parent = nullptr);
 
     Theme currentTheme() const;
     void setTheme(Theme theme);

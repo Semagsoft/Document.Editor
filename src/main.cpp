@@ -2,7 +2,7 @@
 #include "app/Settings.h"
 #include "mainwindow/MainWindow.h"
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     Application app(argc, argv);
 

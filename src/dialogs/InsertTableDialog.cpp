@@ -1,18 +1,17 @@
 #include "InsertTableDialog.h"
 #include "widgets/TableGridPicker.h"
 
-#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QHBoxLayout>
+#include <QVBoxLayout>
 
-InsertTableDialog::InsertTableDialog(QWidget *parent)
-    : QDialog(parent)
+InsertTableDialog::InsertTableDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle(tr("Insert Table"));
     setFixedSize(320, 300);
 
-    auto *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
 
     layout->addWidget(new QLabel(tr("Select table size:")));
 
@@ -21,9 +20,9 @@ InsertTableDialog::InsertTableDialog(QWidget *parent)
 
     layout->addStretch();
 
-    auto *btnLayout = new QHBoxLayout();
-    auto *okBtn = new QPushButton(tr("Insert"));
-    auto *cancelBtn = new QPushButton(tr("Cancel"));
+    auto* btnLayout = new QHBoxLayout();
+    auto* okBtn = new QPushButton(tr("Insert"));
+    auto* cancelBtn = new QPushButton(tr("Cancel"));
     btnLayout->addStretch();
     btnLayout->addWidget(okBtn);
     btnLayout->addWidget(cancelBtn);

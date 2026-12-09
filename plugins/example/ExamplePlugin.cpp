@@ -18,7 +18,7 @@ QString ExamplePlugin::description() const
     return QStringLiteral("An example Document.Editor plugin");
 }
 
-bool ExamplePlugin::initialize(PluginContext *context)
+bool ExamplePlugin::initialize(PluginContext* context)
 {
     Q_UNUSED(context)
     qDebug() << "ExamplePlugin: initialized successfully";

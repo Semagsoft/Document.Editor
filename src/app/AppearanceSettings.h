@@ -9,10 +9,10 @@ class AppearanceSettings : public QObject
     Q_OBJECT
 
 public:
-    explicit AppearanceSettings(QObject *parent = nullptr);
+    explicit AppearanceSettings(QObject* parent = nullptr);
 
-    void load(QSettings &settings);
-    void save(QSettings &settings) const;
+    void load(QSettings& settings);
+    void save(QSettings& settings) const;
 
     // Appearance
     int theme() const { return m_theme; }
@@ -22,7 +22,7 @@ public:
 
     // Font
     QFont defaultFont() const { return m_defaultFont; }
-    void setDefaultFont(const QFont &font);
+    void setDefaultFont(const QFont& font);
     int defaultFontSize() const { return m_defaultFontSize; }
     void setDefaultFontSize(int size);
 

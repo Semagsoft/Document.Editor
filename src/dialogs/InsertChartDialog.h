@@ -12,12 +12,12 @@ class InsertChartDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit InsertChartDialog(QWidget *parent = nullptr);
+    explicit InsertChartDialog(QWidget* parent = nullptr);
 
     QString chartType() const;
     ChartData chartData() const;
-    QPixmap generateChart(const QString &type) const;
+    QPixmap generateChart(const QString& type) const;
 
 private:
-    QListWidget *m_chartList = nullptr;
+    QListWidget* m_chartList = nullptr;
 };
