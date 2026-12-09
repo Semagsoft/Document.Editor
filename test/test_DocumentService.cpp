@@ -13,6 +13,8 @@
 #include <QTextBlock>
 #include <QTextFragment>
 #include "services/DocumentService.h"
+#include "services/ArchiveService.h"
+#include "services/InsertService.h"
 #include "editor/DocumentTab.h"
 #include "editor/DocumentManager.h"
 #include "editor/DocumentEditor.h"
@@ -73,7 +75,7 @@ private slots:
         QVERIFY(editor != nullptr);
 
         // Embedding a non-existent image should be a no-op
-        DocumentService::embedImageInDocument(editor,
+        InsertService::embedImageInDocument(editor,
             QStringLiteral("/nonexistent/image.png"));
         QVERIFY(editor->toPlainText().isEmpty());
     }
@@ -144,7 +146,7 @@ private slots:
         img.fill(Qt::red);
         QVERIFY(img.save(pngPath));
 
-        DocumentService::embedImageInDocument(editor, pngPath, 50, 50);
+        InsertService::embedImageInDocument(editor, pngPath, 50, 50);
         QString html = editor->toHtml();
         QVERIFY(html.contains(QStringLiteral("img")) || html.contains(QStringLiteral("embed")));
 
@@ -174,8 +176,8 @@ private slots:
         QVERIFY(red.save(pngA));
         QVERIFY(green.save(pngB));
 
-        DocumentService::embedImageInDocument(editor, pngA, 50, 50);
-        DocumentService::embedImageInDocument(editor, pngB, 50, 50);
+        InsertService::embedImageInDocument(editor, pngA, 50, 50);
+        InsertService::embedImageInDocument(editor, pngB, 50, 50);
 
         // Each fragment must reference a distinct resource name.
         QSet<QString> names;
@@ -225,19 +227,19 @@ private slots:
         const QByteArray testPath = QFile::encodeName(binDir);
         qputenv("PATH", testPath);
 
-        QCOMPARE(DocumentService::detectArchiver(), QStringLiteral("7z"));
-        QCOMPARE(DocumentService::detectCompressor(), QStringLiteral("7z"));
+        QCOMPARE(ArchiveService::detectArchiver(), QStringLiteral("7z"));
+        QCOMPARE(ArchiveService::detectCompressor(), QStringLiteral("7z"));
 
         // Remove 7z; unzip must be found as the archiver and zip as compressor.
         QVERIFY(QFile::remove(binDir + QStringLiteral("/7z")));
-        QCOMPARE(DocumentService::detectArchiver(), QStringLiteral("unzip"));
-        QCOMPARE(DocumentService::detectCompressor(), QStringLiteral("zip"));
+        QCOMPARE(ArchiveService::detectArchiver(), QStringLiteral("unzip"));
+        QCOMPARE(ArchiveService::detectCompressor(), QStringLiteral("zip"));
 
         // Remove the remaining tools; nothing may be detected.
         QVERIFY(QFile::remove(binDir + QStringLiteral("/unzip")));
         QVERIFY(QFile::remove(binDir + QStringLiteral("/zip")));
-        QCOMPARE(DocumentService::detectArchiver(), QString());
-        QCOMPARE(DocumentService::detectCompressor(), QString());
+        QCOMPARE(ArchiveService::detectArchiver(), QString());
+        QCOMPARE(ArchiveService::detectCompressor(), QString());
 
         qputenv("PATH", savedPath);
 #endif

@@ -4,10 +4,20 @@
 #include <QString>
 #include <QStringList>
 
-class DocumentManager;
+class ArchiveService;
 class DocumentEditor;
+class DocumentManager;
+class ExportService;
+class InsertService;
+class PrintService;
+class QWidget;
 class QTemporaryDir;
 
+// DocumentService is the document-lifecycle coordinator. It composes
+// domain-specific sub-services (InsertService, ExportService, PrintService,
+// ArchiveService) and exposes a single public surface for MainWindow and
+// DocumentTab. The public API and signals are unchanged so existing consumers
+// keep working.
 class DocumentService : public QObject
 {
     Q_OBJECT
@@ -22,6 +32,9 @@ public:
     void importFtp();
     void importArchive();
     void importImage();
+    void revertDocument();
+
+    // Export operations (delegated to ExportService)
     void exportWordpress();
     void exportEmail();
     void exportFtp();
@@ -29,28 +42,15 @@ public:
     void exportArchive();
     void exportImage();
     void exportSound();
+
+    // Print operations (delegated to PrintService)
     void printDocument();
     void pageSetup();
-    void revertDocument();
 
-    static void embedImageInDocument(DocumentEditor *editor, const QString &path,
-                                     qreal width = 0, qreal height = 0);
-
-    static QString detectArchiver();
-    static QString detectCompressor();
-
-    static void insertTableInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertImageInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertShapeInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertChartInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertLinkInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertSymbolInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertHorizontalLineInteractive(DocumentEditor *editor);
-    static void insertDateInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertTimeInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertVideoInteractive(QWidget *parent, DocumentEditor *editor);
-    static void insertHeader(DocumentEditor *editor);
-    static void insertFooter(DocumentEditor *editor);
+    // Sub-service accessors (for callers that need direct access, e.g. tests).
+    ArchiveService *archiveService() const { return m_archiveService; }
+    ExportService *exportService() const { return m_exportService; }
+    PrintService *printService() const { return m_printService; }
 
 signals:
     void documentOpened(const QString &path);
@@ -60,13 +60,13 @@ signals:
     void documentReverted(DocumentEditor *editor);
 
 private:
-    void runArchiveExportAsync(const QString &src, const QString &path,
-                               QTemporaryDir *tempDir);
     void runArchiveImportAsync(const QString &path);
-    void runSoundExportAsync(const QString &path, const QString &text);
 
     DocumentManager *m_docManager;
     QWidget *m_parentWidget;
+    ArchiveService *m_archiveService = nullptr;
+    ExportService *m_exportService = nullptr;
+    PrintService *m_printService = nullptr;
     // Temporary directories that back opened documents must outlive the
     // editor tabs; deleted when the service is destroyed (application exit).
     QList<QTemporaryDir*> m_archiveTempDirs;

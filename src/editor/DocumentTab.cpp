@@ -1,7 +1,7 @@
 #include "DocumentTab.h"
 #include "DocumentEditor.h"
 #include "widgets/RulerWidget.h"
-#include "services/DocumentService.h"
+#include "services/InsertService.h"
 
 #include <QAction>
 #include <QApplication>
@@ -114,32 +114,32 @@ void DocumentTab::createContextMenu()
     // Insert submenu (shows dialogs directly to avoid MainWindow coupling)
     QMenu* insertMenu = m_contextMenu->addMenu(tr("Insert"));
     connect(insertMenu->addAction(tr("Table...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertTableInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertTableInteractive(this, m_editor); });
     insertMenu->addSeparator();
     connect(insertMenu->addAction(tr("Image...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertImageInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertImageInteractive(this, m_editor); });
     connect(insertMenu->addAction(tr("Shape...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertShapeInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertShapeInteractive(this, m_editor); });
     connect(insertMenu->addAction(tr("Chart...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertChartInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertChartInteractive(this, m_editor); });
     insertMenu->addSeparator();
     connect(insertMenu->addAction(tr("Link...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertLinkInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertLinkInteractive(this, m_editor); });
     connect(insertMenu->addAction(tr("Symbol...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertSymbolInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertSymbolInteractive(this, m_editor); });
     connect(insertMenu->addAction(tr("Horizontal Line...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertHorizontalLineInteractive(m_editor); });
+        this, [this]() { InsertService::insertHorizontalLineInteractive(m_editor); });
     connect(insertMenu->addAction(tr("Date...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertDateInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertDateInteractive(this, m_editor); });
     connect(insertMenu->addAction(tr("Time...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertTimeInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertTimeInteractive(this, m_editor); });
     connect(insertMenu->addAction(tr("Video...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertVideoInteractive(this, m_editor); });
+        this, [this]() { InsertService::insertVideoInteractive(this, m_editor); });
     insertMenu->addSeparator();
     connect(insertMenu->addAction(tr("Header...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertHeader(m_editor); });
+        this, [this]() { InsertService::insertHeader(m_editor); });
     connect(insertMenu->addAction(tr("Footer...")), &QAction::triggered,
-        this, [this]() { DocumentService::insertFooter(m_editor); });
+        this, [this]() { InsertService::insertFooter(m_editor); });
 
     // Format submenu
     QMenu* formatMenu = m_contextMenu->addMenu(tr("Format"));

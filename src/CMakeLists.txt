@@ -1,6 +1,13 @@
 set(SOURCES
     app/Application.cpp
     app/Settings.cpp
+    app/WindowSettings.cpp
+    app/AppearanceSettings.cpp
+    app/EditingSettings.cpp
+    app/GeneralSettings.cpp
+    app/TtsSettings.cpp
+    app/PluginsSettings.cpp
+    app/RecentFilesSettings.cpp
     mainwindow/ActionManager.cpp
     mainwindow/MainWindow.cpp
     mainwindow/ThemeManager.cpp
@@ -42,12 +49,23 @@ set(SOURCES
     plugins/PluginManager.cpp
     plugins/PluginContext.cpp
     services/DocumentService.cpp
+    services/ArchiveService.cpp
+    services/InsertService.cpp
+    services/ExportService.cpp
+    services/PrintService.cpp
     services/SpellCheckHighlighter.cpp
 )
 
 set(HEADERS
     app/Application.h
     app/Settings.h
+    app/WindowSettings.h
+    app/AppearanceSettings.h
+    app/EditingSettings.h
+    app/GeneralSettings.h
+    app/TtsSettings.h
+    app/PluginsSettings.h
+    app/RecentFilesSettings.h
     mainwindow/ActionManager.h
     mainwindow/MainWindow.h
     mainwindow/ThemeManager.h
@@ -89,6 +107,10 @@ set(HEADERS
     plugins/PluginManager.h
     plugins/PluginContext.h
     services/DocumentService.h
+    services/ArchiveService.h
+    services/InsertService.h
+    services/ExportService.h
+    services/PrintService.h
     services/SpellCheckHighlighter.h
 )
 

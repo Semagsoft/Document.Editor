@@ -8,6 +8,7 @@
 #include "editor/DocumentManager.h"
 #include "editor/DocumentTab.h"
 #include "services/DocumentService.h"
+#include "services/InsertService.h"
 
 #include <QMdiArea>
 #include <QClipboard>
@@ -610,51 +611,51 @@ void MainWindow::connectInsertActions()
 {
     connect(m_actionManager->insertTableAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertTableInteractive(this, e);
+            InsertService::insertTableInteractive(this, e);
     });
     connect(m_actionManager->insertImageAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertImageInteractive(this, e);
+            InsertService::insertImageInteractive(this, e);
     });
     connect(m_actionManager->insertShapeAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertShapeInteractive(this, e);
+            InsertService::insertShapeInteractive(this, e);
     });
     connect(m_actionManager->insertChartAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertChartInteractive(this, e);
+            InsertService::insertChartInteractive(this, e);
     });
     connect(m_actionManager->insertLinkAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertLinkInteractive(this, e);
+            InsertService::insertLinkInteractive(this, e);
     });
     connect(m_actionManager->insertSymbolAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertSymbolInteractive(this, e);
+            InsertService::insertSymbolInteractive(this, e);
     });
     connect(m_actionManager->insertHorizontalLineAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertHorizontalLineInteractive(e);
+            InsertService::insertHorizontalLineInteractive(e);
     });
     connect(m_actionManager->insertDateAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertDateInteractive(this, e);
+            InsertService::insertDateInteractive(this, e);
     });
     connect(m_actionManager->insertTimeAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertTimeInteractive(this, e);
+            InsertService::insertTimeInteractive(this, e);
     });
     connect(m_actionManager->insertVideoAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertVideoInteractive(this, e);
+            InsertService::insertVideoInteractive(this, e);
     });
     connect(m_actionManager->insertHeaderAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertHeader(e);
+            InsertService::insertHeader(e);
     });
     connect(m_actionManager->insertFooterAction(), &QAction::triggered, this, [this]() {
         if (auto *e = currentEditor())
-            DocumentService::insertFooter(e);
+            InsertService::insertFooter(e);
     });
 }
 

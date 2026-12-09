@@ -8,18 +8,33 @@
 #include <QString>
 #include <QStringList>
 
-class Settings : public QObject {
+class WindowSettings;
+class AppearanceSettings;
+class EditingSettings;
+class GeneralSettings;
+class TtsSettings;
+class PluginsSettings;
+class RecentFilesSettings;
+
+// Facade that aggregates domain-specific settings objects. The public API is
+// intentionally unchanged so existing consumers (MainWindow, OptionsDialog,
+// PluginContext, tests) keep working. Each domain class owns its own defaults,
+// QSettings group, and change notification; Settings forwards load/save and
+// aggregates the settingsChanged() signals.
+class Settings : public QObject
+{
     Q_OBJECT
 
 public:
-    explicit Settings(QObject* parent = nullptr);
+    explicit Settings(QObject *parent = nullptr);
+    ~Settings() override;
 
     void load();
     void save();
 
     // Window geometry
     QRect windowGeometry() const;
-    void setWindowGeometry(const QRect& rect);
+    void setWindowGeometry(const QRect &rect);
     bool windowMaximized() const;
     void setWindowMaximized(bool maximized);
     bool showRuler() const;
@@ -27,7 +42,7 @@ public:
     bool showStatusBar() const;
     void setShowStatusBar(bool show);
     QByteArray mainWindowState() const;
-    void setMainWindowState(const QByteArray& state);
+    void setMainWindowState(const QByteArray &state);
 
     // General options
     int startupMode() const;
@@ -45,7 +60,7 @@ public:
 
     // Font
     QFont defaultFont() const;
-    void setDefaultFont(const QFont& font);
+    void setDefaultFont(const QFont &font);
     int defaultFontSize() const;
     void setDefaultFontSize(int size);
 
@@ -63,8 +78,8 @@ public:
 
     // Recent files
     QStringList recentFiles() const;
-    void setRecentFiles(const QStringList& files);
-    void addRecentFile(const QString& file);
+    void setRecentFiles(const QStringList &files);
+    void addRecentFile(const QString &file);
     void clearRecentFiles();
     bool showRecentDocuments() const;
     void setShowRecentDocuments(bool show);
@@ -75,7 +90,7 @@ public:
 
     // Templates
     QString templatesFolder() const;
-    void setTemplatesFolder(const QString& folder);
+    void setTemplatesFolder(const QString &folder);
 
     // Text-to-Speech
     int ttsVoice() const;
@@ -100,56 +115,13 @@ signals:
 private:
     static constexpr int kMaxRecentFiles = 10;
 
-    void persistRecentFiles();
-
     QSettings m_settings;
 
-    // Window
-    QRect m_windowGeometry { 100, 100, 1024, 720 };
-    bool m_windowMaximized = false;
-    bool m_showRuler = true;
-    bool m_showStatusBar = true;
-    QByteArray m_mainWindowState;
-
-    // General
-    int m_startupMode = 0;
-    bool m_showStartupDialog = true;
-    bool m_checkForUpdatesOnStartup = true;
-
-    // Appearance
-    int m_theme = 0;
-    bool m_enableGlass = false;
-
-    // Font
-    QFont m_defaultFont;
-    int m_defaultFontSize = 12;
-
-    // Editing
-    bool m_spellCheckEnabled = false;
-
-    // Tabs
-    int m_tabPlacement = 0;
-    int m_tabSizeMode = 0;
-    int m_tabCloseButtonMode = 0;
-
-    // Recent files
-    QStringList m_recentFiles;
-    bool m_showRecentDocuments = true;
-
-    // Ruler
-    int m_rulerMeasurement = 0; // 0 = Inch, 1 = Cm
-
-    // Templates
-    QString m_templatesFolder;
-
-    // Text-to-Speech
-    int m_ttsVoice = 0;
-    int m_ttsSpeed = 0;
-
-    // Plugins
-    bool m_pluginsEnabled = false;
-
-    // Autosave
-    bool m_autosaveEnabled = true;
-    int m_autosaveIntervalMinutes = 5;
+    WindowSettings *m_windowSettings = nullptr;
+    AppearanceSettings *m_appearanceSettings = nullptr;
+    EditingSettings *m_editingSettings = nullptr;
+    GeneralSettings *m_generalSettings = nullptr;
+    TtsSettings *m_ttsSettings = nullptr;
+    PluginsSettings *m_pluginsSettings = nullptr;
+    RecentFilesSettings *m_recentFilesSettings = nullptr;
 };
