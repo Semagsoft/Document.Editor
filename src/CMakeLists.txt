@@ -118,7 +118,10 @@ set(RESOURCES
     ${CMAKE_SOURCE_DIR}/resources/resources.qrc
 )
 
-add_library(de_objects OBJECT ${SOURCES} ${HEADERS})
+# STATIC (not OBJECT): the same object files are compiled once and reused by
+# Document.Editor, every test target, and the DOCX fuzzer, but STATIC uses
+# conventional link semantics instead of the non-link-unit OBJECT type.
+add_library(de_objects STATIC ${SOURCES} ${HEADERS})
 target_include_directories(de_objects PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(de_objects PUBLIC
     miniz

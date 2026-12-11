@@ -77,21 +77,26 @@ void DocumentService::importFtp()
         &ok);
     if (!ok || url.isEmpty())
         return;
+    // ftps:// uses TLS; only plaintext ftp:// needs the encryption warning.
+    const bool useSsl = url.startsWith(QLatin1String("ftps://"), Qt::CaseInsensitive);
     QString localPath = QFileDialog::getSaveFileName(m_parentWidget,
         tr("Save As"),
         QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
         tr("All Files (*)"));
     if (localPath.isEmpty())
         return;
-    const auto btn = QMessageBox::question(m_parentWidget,
-        tr("FTP Import"),
-        tr("FTP transfers are not encrypted.\n"
-           "Your credentials and the document will be sent in plain text.\n\n"
-           "Continue?"),
-        QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::No);
-    if (btn != QMessageBox::Yes)
-        return;
+    if (!useSsl)
+    {
+        const auto btn = QMessageBox::question(m_parentWidget,
+            tr("FTP Import"),
+            tr("FTP transfers are not encrypted.\n"
+               "Your credentials and the document will be sent in plain text.\n\n"
+               "Continue?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No);
+        if (btn != QMessageBox::Yes)
+            return;
+    }
     auto* ftp = new FtpClient(this);
     connect(ftp, &FtpClient::downloadCompleted, ftp, [this, ftp, localPath]() {
         openDocument(localPath);

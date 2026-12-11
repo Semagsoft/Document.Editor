@@ -106,15 +106,20 @@ void ExportService::exportFtp()
         &ok);
     if (!ok || url.isEmpty())
         return;
-    const auto btn = QMessageBox::question(m_parentWidget,
-        tr("FTP Export"),
-        tr("FTP transfers are not encrypted.\n"
-           "Your credentials and the document will be sent in plain text.\n\n"
-           "Continue?"),
-        QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::No);
-    if (btn != QMessageBox::Yes)
-        return;
+    // ftps:// uses TLS; only plaintext ftp:// needs the encryption warning.
+    const bool useSsl = url.startsWith(QLatin1String("ftps://"), Qt::CaseInsensitive);
+    if (!useSsl)
+    {
+        const auto btn = QMessageBox::question(m_parentWidget,
+            tr("FTP Export"),
+            tr("FTP transfers are not encrypted.\n"
+               "Your credentials and the document will be sent in plain text.\n\n"
+               "Continue?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No);
+        if (btn != QMessageBox::Yes)
+            return;
+    }
     // FTP client is parented to this so it is cleaned up with the service.
     auto* ftp = new FtpClient(this);
     connect(ftp, &FtpClient::uploadCompleted, ftp, [this, ftp]() {
