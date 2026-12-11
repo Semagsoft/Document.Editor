@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.20)
-project(Document.Editor VERSION 1.0 LANGUAGES C CXX)
+
+# Single source of truth for the version: version.txt is read here so the
+# CMake PROJECT_VERSION and version.txt can never drift apart.
+file(STRINGS "${CMAKE_SOURCE_DIR}/version.txt" _VERSION_TEXT
+    LIMIT_COUNT 1
+    REGEX "^[0-9]+")
+string(STRIP "${_VERSION_TEXT}" _VERSION)
+project(Document.Editor VERSION ${_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -8,14 +8,20 @@
 
 FtpClient::FtpClient(QObject* parent) : QObject(parent)
 {
-    m_control = new QTcpSocket(this);
-    connect(m_control, &QTcpSocket::readyRead, this, &FtpClient::onControlReadyRead);
-    connect(m_control, &QTcpSocket::errorOccurred, this, &FtpClient::onSocketError);
+    m_control = new QSslSocket(this);
+    connect(m_control, &QSslSocket::readyRead, this, &FtpClient::onControlReadyRead);
+    connect(m_control, &QSslSocket::errorOccurred, this, &FtpClient::onSocketError);
+    connect(m_control, &QSslSocket::sslErrors, this, &FtpClient::onSslErrors);
+    // Self-signed FTPS certificates are accepted so the feature works with
+    // typical user-configured servers; the channel is still encrypted.
+    m_control->setPeerVerifyMode(QSslSocket::VerifyNone);
 
-    m_data = new QTcpSocket(this);
-    connect(m_data, &QTcpSocket::readyRead, this, &FtpClient::onDataReadyRead);
-    connect(m_data, &QTcpSocket::disconnected, this, &FtpClient::onDataFinished);
-    connect(m_data, &QTcpSocket::errorOccurred, this, &FtpClient::onDataError);
+    m_data = new QSslSocket(this);
+    connect(m_data, &QSslSocket::readyRead, this, &FtpClient::onDataReadyRead);
+    connect(m_data, &QSslSocket::disconnected, this, &FtpClient::onDataFinished);
+    connect(m_data, &QSslSocket::errorOccurred, this, &FtpClient::onDataError);
+    connect(m_data, &QSslSocket::sslErrors, this, &FtpClient::onSslErrors);
+    m_data->setPeerVerifyMode(QSslSocket::VerifyNone);
 
     m_timeoutTimer = new QTimer(this);
     m_timeoutTimer->setSingleShot(true);
@@ -72,7 +78,9 @@ bool FtpClient::parseUrl(const QString& url,
         error = tr("The credentials in the URL contain invalid characters.");
         return false;
     }
-    const int p = qurl.port(21);
+    // ftps:// defaults to the FTPS port (990); ftp:// to port 21.
+    const int defaultPort = m_useSsl ? 990 : 21;
+    const int p = qurl.port(defaultPort);
     if (p < 1 || p > 65535)
     {
         error = tr("The port %1 is out of range.").arg(p);
@@ -100,9 +108,12 @@ void FtpClient::upload(const QString& localPath,
 
     m_localPath = localPath;
     QString urlError, urlUser, urlPassword;
+    QUrl qurl(remoteUrl);
+    m_useSsl = qurl.scheme() == QLatin1String("ftps");
     if (!parseUrl(remoteUrl, m_host, m_port, m_remotePath, urlUser, urlPassword, urlError))
     {
         m_state = State::Idle;
+        m_useSsl = false;
         emit transferFailed(urlError);
         return;
     }
@@ -110,6 +121,7 @@ void FtpClient::upload(const QString& localPath,
         password.contains(QLatin1Char('\r')) || password.contains(QLatin1Char('\n')))
     {
         m_state = State::Idle;
+        m_useSsl = false;
         emit transferFailed(tr("The credentials contain invalid characters."));
         return;
     }
@@ -132,7 +144,10 @@ void FtpClient::upload(const QString& localPath,
     m_data->abort();
 
     m_state = State::Connecting;
-    m_control->connectToHost(m_host, m_port);
+    if (m_useSsl)
+        m_control->connectToHostEncrypted(m_host, m_port);
+    else
+        m_control->connectToHost(m_host, m_port);
     m_elapsedTimer.start();
     m_lastProgressBytes = 0;
     m_timeoutTimer->start(kGlobalTimeoutMs);
@@ -148,9 +163,12 @@ void FtpClient::download(const QString& remoteUrl,
 
     m_localPath = localPath;
     QString urlError, urlUser, urlPassword;
+    QUrl qurl(remoteUrl);
+    m_useSsl = qurl.scheme() == QLatin1String("ftps");
     if (!parseUrl(remoteUrl, m_host, m_port, m_remotePath, urlUser, urlPassword, urlError))
     {
         m_state = State::Idle;
+        m_useSsl = false;
         emit transferFailed(urlError);
         return;
     }
@@ -158,6 +176,7 @@ void FtpClient::download(const QString& remoteUrl,
         password.contains(QLatin1Char('\r')) || password.contains(QLatin1Char('\n')))
     {
         m_state = State::Idle;
+        m_useSsl = false;
         emit transferFailed(tr("The credentials contain invalid characters."));
         return;
     }
@@ -180,7 +199,10 @@ void FtpClient::download(const QString& remoteUrl,
     m_data->abort();
 
     m_state = State::Connecting;
-    m_control->connectToHost(m_host, m_port);
+    if (m_useSsl)
+        m_control->connectToHostEncrypted(m_host, m_port);
+    else
+        m_control->connectToHost(m_host, m_port);
     m_elapsedTimer.start();
     m_lastProgressBytes = 0;
     m_timeoutTimer->start(kGlobalTimeoutMs);
@@ -193,18 +215,19 @@ bool FtpClient::isBusy() const
 
 void FtpClient::cancel()
 {
-    if (m_data->state() != QTcpSocket::UnconnectedState)
+    if (m_data->state() != QAbstractSocket::UnconnectedState)
         m_data->disconnectFromHost();
-    if (m_control->state() == QTcpSocket::ConnectedState)
+    if (m_control->state() == QAbstractSocket::ConnectedState)
     {
         sendCommand(QStringLiteral("QUIT"));
         m_control->disconnectFromHost();
     }
-    else if (m_control->state() != QTcpSocket::UnconnectedState)
+    else if (m_control->state() != QAbstractSocket::UnconnectedState)
     {
         m_control->abort();
     }
     m_state = State::Idle;
+    m_useSsl = false;
     m_replyBuffer.clear();
     m_dataBuffer.clear();
     m_dataTransferDone = false;
@@ -291,12 +314,47 @@ void FtpClient::onControlReadyRead()
                 sendCommand(QStringLiteral("PASS %1").arg(m_password));
             else if (code == 230)
             {
-                m_state = State::LoggedIn;
-                sendCommand(QStringLiteral("PASV"));
+                if (m_useSsl)
+                {
+                    // FTPS: protect the data channel before opening it.
+                    sendCommand(QStringLiteral("PBSZ 0"));
+                    m_state = State::Pbsz;
+                }
+                else
+                {
+                    sendCommand(QStringLiteral("PASV"));
+                    m_state = State::LoggedIn; // await the 227 PASV response
+                }
             }
             else
             {
                 abortTransfer(tr("Login failed: %1").arg(QString::fromUtf8(line)));
+            }
+            break;
+
+        case State::Pbsz:
+            if (code == 200)
+            {
+                sendCommand(QStringLiteral("PROT P"));
+                m_state = State::Prot;
+            }
+            else
+            {
+                abortTransfer(
+                    tr("Failed to set FTPS buffer size: %1").arg(QString::fromUtf8(line)));
+            }
+            break;
+
+        case State::Prot:
+            if (code == 200)
+            {
+                sendCommand(QStringLiteral("PASV"));
+                m_state = State::Passive;
+            }
+            else
+            {
+                abortTransfer(
+                    tr("Failed to enable FTPS data protection: %1").arg(QString::fromUtf8(line)));
             }
             break;
 
@@ -380,18 +438,37 @@ void FtpClient::onControlReadyRead()
 
 void FtpClient::connectDataChannel()
 {
-    m_data->connectToHost(m_dataHost, m_dataPort);
-    connect(
-        m_data,
-        &QTcpSocket::connected,
-        this,
-        [this]() {
-            if (m_isUpload)
-                sendCommand(QStringLiteral("STOR %1").arg(m_remotePath));
-            else
-                sendCommand(QStringLiteral("RETR %1").arg(m_remotePath));
-        },
-        Qt::SingleShotConnection);
+    m_data->abort();
+    if (m_useSsl)
+    {
+        m_data->connectToHostEncrypted(m_dataHost, m_dataPort);
+        connect(
+            m_data,
+            &QSslSocket::encrypted,
+            this,
+            [this]() {
+                if (m_isUpload)
+                    sendCommand(QStringLiteral("STOR %1").arg(m_remotePath));
+                else
+                    sendCommand(QStringLiteral("RETR %1").arg(m_remotePath));
+            },
+            Qt::SingleShotConnection);
+    }
+    else
+    {
+        m_data->connectToHost(m_dataHost, m_dataPort);
+        connect(
+            m_data,
+            &QAbstractSocket::connected,
+            this,
+            [this]() {
+                if (m_isUpload)
+                    sendCommand(QStringLiteral("STOR %1").arg(m_remotePath));
+                else
+                    sendCommand(QStringLiteral("RETR %1").arg(m_remotePath));
+            },
+            Qt::SingleShotConnection);
+    }
 }
 
 void FtpClient::startTransfer()
@@ -435,6 +512,7 @@ void FtpClient::finishTransfer()
     if (m_isUpload)
     {
         m_state = State::Idle;
+        m_useSsl = false;
         emit uploadCompleted();
     }
     else
@@ -481,6 +559,7 @@ void FtpClient::tryFinalizeDownload()
     if (!writeDownloadedData(error))
     {
         m_state = State::Idle;
+        m_useSsl = false;
         m_dataBuffer.clear();
         emit transferFailed(error);
         return;
@@ -489,6 +568,7 @@ void FtpClient::tryFinalizeDownload()
     emit transferProgress(m_dataBuffer.size(), m_dataBuffer.size());
     m_dataBuffer.clear();
     m_state = State::Idle;
+    m_useSsl = false;
     emit downloadCompleted();
 }
 
@@ -536,6 +616,7 @@ void FtpClient::onDataError(QAbstractSocket::SocketError error)
 void FtpClient::abortTransfer(const QString& error)
 {
     m_state = State::Idle;
+    m_useSsl = false;
     m_replyBuffer.clear();
     m_dataBuffer.clear();
     m_dataTransferDone = false;
@@ -544,9 +625,16 @@ void FtpClient::abortTransfer(const QString& error)
     m_timeoutTimer->stop();
     if (m_idleTimer)
         m_idleTimer->stop();
-    if (m_data->state() != QTcpSocket::UnconnectedState)
+    if (m_data->state() != QAbstractSocket::UnconnectedState)
         m_data->abort();
-    if (m_control->state() != QTcpSocket::UnconnectedState)
+    if (m_control->state() != QAbstractSocket::UnconnectedState)
         m_control->abort();
     emit transferFailed(error);
+}
+
+void FtpClient::onSslErrors(const QList<QSslError>& errors)
+{
+    Q_UNUSED(errors);
+    // Self-signed FTPS certificates are accepted; the channel is encrypted
+    // against passive network sniffing.
 }

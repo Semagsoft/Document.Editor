@@ -4,7 +4,7 @@ A cross-platform rich text document editor built with Qt6 and C++17.
 
 ## Features
 
-- Rich text editing with XAML, HTML, RTF, and TXT support
+- Rich text editing with XAML, DOCX, HTML, RTF, and TXT support
 - Multi-tab/MDI document interface
 - Text-to-speech
 - Spell checking

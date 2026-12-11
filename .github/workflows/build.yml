@@ -141,6 +141,52 @@ jobs:
 
       - name: Run DOCX fuzzer
         run: |
-          mkdir -p corpus
+          # Seed corpus from the committed test fixture so the fuzzer starts
+          # from valid DOCX inputs instead of a blank slate.
+          cp -r ${{ github.workspace }}/test/corpus corpus
           QT_QPA_PLATFORM=offscreen ./build/test/test_DocxFuzzer \
             -max_len=100000 -max_total_time=60 ./corpus
+
+  sanitizers:
+    name: AddressSanitizer + UBSan (clang)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang++ libgl1-mesa-dev libxkbcommon-dev
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+          version: '6.8.0'
+          modules: qtnetwork qttexttospeech qtcharts
+
+      - name: Configure CMake (clang + ASan + UBSan)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build (all targets except the libFuzzer target)
+        run: |
+          cmake --build build --target \
+            Document.Editor \
+            test_TextUtils test_DpiUtils test_SpellChecker test_NetworkUtils \
+            test_XamlConverter test_RtfConverter test_DocxConverter test_MalformedInput \
+            test_FtpClient test_DocumentEditor test_DocumentManager test_PluginManager \
+            test_Settings test_ThemeManager test_SpellCheckHighlighter test_DocumentService \
+            test_RoundTrip --parallel
+
+      - name: Run test suite under sanitizers
+        env:
+          QT_QPA_PLATFORM: offscreen
+          # ASan needs to find symbolized stacks; UBSan halts on first issue.
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir build --output-on-failure --timeout 120

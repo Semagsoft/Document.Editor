@@ -2,10 +2,17 @@
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QSslSocket>
 #include <QString>
-#include <QTcpSocket>
 #include <QTimer>
 
+// FTP client with optional FTPS (FTP over TLS) support. An ftp:// URL uses a
+// plaintext control channel (existing behaviour). An ftps:// URL uses implicit
+// TLS on the control channel (default port 990) and a TLS-protected data
+// channel (PBSZ 0 / PROT P), so credentials and document content are not sent
+// in the clear. Self-signed FTPS certificates are accepted so the feature
+// works with typical user-configured servers; the channel is still encrypted
+// against passive network sniffing.
 class FtpClient : public QObject
 {
     Q_OBJECT
@@ -26,6 +33,10 @@ public:
     bool isBusy() const;
     void cancel();
 
+    // Whether the current/last transfer uses FTPS (TLS). Useful for UI to show
+    // a secure-connection indicator.
+    bool usesSsl() const { return m_useSsl; }
+
 signals:
     void uploadCompleted();
     void downloadCompleted();
@@ -39,12 +50,14 @@ private:
         Connecting,
         Connected,
         LoggedIn,
+        Pbsz, // FTPS: awaiting 200 to PBSZ 0
+        Prot, // FTPS: awaiting 200 to PROT P
         Passive,
         Transferring
     };
 
-    QTcpSocket* m_control = nullptr;
-    QTcpSocket* m_data = nullptr;
+    QSslSocket* m_control = nullptr;
+    QSslSocket* m_data = nullptr;
     State m_state = State::Idle;
 
     QString m_host;
@@ -54,6 +67,7 @@ private:
     QString m_username;
     QString m_password;
     bool m_isUpload = false;
+    bool m_useSsl = false; // true for ftps:// URLs
 
     // PASV data
     QString m_dataHost;
@@ -101,4 +115,5 @@ private:
     void onDataFinished();
     void onSocketError(QAbstractSocket::SocketError error);
     void onDataError(QAbstractSocket::SocketError error);
+    void onSslErrors(const QList<QSslError>& errors);
 };
