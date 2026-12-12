@@ -21,6 +21,15 @@ StatusBarManager::StatusBarManager(QStatusBar* statusBar, QObject* parent)
     m_zoomLabel = new QLabel(QStringLiteral(" 100% "));
     m_zoomLabel->setMinimumWidth(60);
     m_statusBar->addPermanentWidget(m_zoomLabel);
+
+    m_autosaveLabel = new QLabel(QStringLiteral(" "));
+    m_autosaveLabel->setMinimumWidth(120);
+    m_statusBar->addPermanentWidget(m_autosaveLabel);
+}
+
+void StatusBarManager::setAutosaveStatus(const QString& status)
+{
+    m_autosaveLabel->setText(status.isEmpty() ? QStringLiteral(" ") : QStringLiteral(" %1 ").arg(status));
 }
 
 void StatusBarManager::setLineColumn(int line, int column, int totalLines, int totalColumns)

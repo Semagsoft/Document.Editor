@@ -53,6 +53,7 @@ ReplaceDialog::ReplaceDialog(QWidget* parent) : QDialog(parent)
         emit replaceAll(m_findEdit->text(), m_replaceEdit->text(), m_matchCaseCheck->isChecked());
     });
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::close);
+    connect(m_findEdit, &QLineEdit::textChanged, this, &ReplaceDialog::findTextChanged);
 }
 
 QString ReplaceDialog::findText() const

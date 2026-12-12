@@ -16,6 +16,7 @@ public:
     void setWordCount(int count);
     void setFileSize(const QString& size);
     void setZoomLevel(int percent);
+    void setAutosaveStatus(const QString& status);
 
 private:
     QStatusBar* m_statusBar = nullptr;
@@ -23,4 +24,5 @@ private:
     QLabel* m_wordCountLabel = nullptr;
     QLabel* m_fileSizeLabel = nullptr;
     QLabel* m_zoomLabel = nullptr;
+    QLabel* m_autosaveLabel = nullptr;
 };

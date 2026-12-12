@@ -437,6 +437,10 @@ QAction* ActionManager::pluginsAction() const
 {
     return m_pluginsAction;
 }
+QAction* ActionManager::keyboardShortcutsAction() const
+{
+    return m_keyboardShortcutsAction;
+}
 
 // Theme actions
 QAction* ActionManager::themeOffice2010Action() const
@@ -777,6 +781,8 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_checkUpdatesAction = m_helpMenu->addAction(QObject::tr("&Check for Updates..."));
     m_helpMenu->addSeparator();
     m_pluginsAction = m_helpMenu->addAction(QObject::tr("&Plugins..."));
+    m_keyboardShortcutsAction = m_helpMenu->addAction(QObject::tr("&Keyboard Shortcuts..."));
+    m_keyboardShortcutsAction->setIcon(icon(QStringLiteral("help")));
     m_helpMenu->addSeparator();
     m_aboutAction = m_helpMenu->addAction(QObject::tr("&About Document.Editor..."));
 
@@ -1113,6 +1119,9 @@ void ActionManager::updateEditorActions(
             else
                 statusBarManager->setFileSize(tr("%1 B").arg(bytes));
         }
+
+        // Keep the word count live while the user types.
+        statusBarManager->setWordCount(editor->wordCount());
     }
     else
     {

@@ -10,28 +10,39 @@
 #include "services/DocumentService.h"
 #include "services/InsertService.h"
 
+#include <QAbstractItemView>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QColor>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
+#include <QFileInfo>
 #include <QFontDialog>
+#include <QHeaderView>
 #include <QImage>
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QListWidget>
 #include <QMdiArea>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPointer>
+#include <QPushButton>
 #include <QSlider>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QTableWidget>
 #include <QTimer>
 #include <QToolBar>
 #include <QUrl>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 
 #include "dialogs/AboutDialog.h"
 #include "dialogs/FindDialog.h"
@@ -174,6 +185,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
     m_autosaveTimer->setSingleShot(false);
     connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::saveAllRecoveryFiles);
     connect(m_settings, &Settings::settingsChanged, this, &MainWindow::restartAutosaveTimer);
+    connect(m_settings, &Settings::settingsChanged, this, &MainWindow::updateAutosaveStatus);
     restartAutosaveTimer();
 
     // Recovery check on startup
@@ -183,7 +195,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
     const bool hasStartupFiles = app && !app->startupFiles().isEmpty();
     if (!hasStartupFiles)
     {
-        if (m_settings->startupMode() == 0)
+        // Welcome page: when there are recent files and the startup dialog is
+        // enabled, show them up front for quick access instead of jumping
+        // straight into a blank document.
+        if (m_settings->showStartupDialog() && !m_settings->recentFiles().isEmpty())
+        {
+            QTimer::singleShot(0, this, [this]() { showWelcomeDialog(); });
+        }
+        else if (m_settings->startupMode() == 0)
         {
             QTimer::singleShot(0, this, [this]() { m_docService->newDocument(); });
         }
@@ -192,6 +211,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
             QTimer::singleShot(0, this, [this]() { m_docService->openDocument(); });
         }
     }
+
+    updateWindowTitle();
+    updateAutosaveStatus();
 }
 
 MainWindow::~MainWindow()
@@ -513,6 +535,10 @@ void MainWindow::connectEditActions()
             [this](const QString& text, bool matchCase, bool wholeWord) {
                 currentEditor()->find(text, buildFindFlags(matchCase, wholeWord, true));
             });
+        connect(&dlg, &FindDialog::searchTextChanged, this, [this, &dlg](const QString& text) {
+            showFindHighlight(text, dlg.matchCase(), dlg.wholeWord());
+        });
+        connect(&dlg, &QObject::destroyed, this, &MainWindow::clearFindHighlight);
         dlg.exec();
     });
     connect(m_actionManager->replaceAction(), &QAction::triggered, this, [this]() {
@@ -560,6 +586,10 @@ void MainWindow::connectEditActions()
                         break;
                 }
             });
+        connect(&dlg, &ReplaceDialog::findTextChanged, this, [this, &dlg](const QString& text) {
+            showFindHighlight(text, dlg.matchCase(), false);
+        });
+        connect(&dlg, &QObject::destroyed, this, &MainWindow::clearFindHighlight);
         dlg.exec();
     });
     connect(m_actionManager->goToAction(), &QAction::triggered, this, [this]() {
@@ -1172,6 +1202,7 @@ void MainWindow::connectHelpActions()
                     .arg(names.join(QStringLiteral("\n"))));
         }
     });
+    connect(m_actionManager->keyboardShortcutsAction(), &QAction::triggered, this, &MainWindow::showKeyboardShortcuts);
 }
 
 void MainWindow::connectEditorActionSignals(DocumentEditor* editor)
@@ -1193,7 +1224,10 @@ void MainWindow::connectEditorActionSignals(DocumentEditor* editor)
     });
     connect(editor, &QTextEdit::textChanged, this, [this]() {
         if (auto* e = currentEditor())
+        {
             m_actionManager->updateEditorActions(e, m_docManager, m_statusBarManager);
+            updateWindowTitle();
+        }
     });
     connect(editor, &QTextEdit::cursorPositionChanged, this, [this]() {
         if (auto* e = currentEditor())
@@ -1220,6 +1254,7 @@ void MainWindow::connectDocumentSignals()
             applyEditorSettings(tab->editor());
             applyRulerToTabs();
         }
+        updateWindowTitle();
     });
     connect(m_docManager,
         &DocumentManager::statusLineColumnChanged,
@@ -1355,11 +1390,18 @@ void MainWindow::clearRecoveryFile(DocumentEditor* editor)
 
 void MainWindow::saveAllRecoveryFiles()
 {
+    bool savedAny = false;
     for (DocumentTab* tab : m_docManager->allTabs())
     {
         if (tab && tab->editor() && tab->editor()->isModified())
+        {
             saveRecoveryFile(tab->editor());
+            savedAny = true;
+        }
     }
+    if (savedAny)
+        m_lastAutosaveTime = QDateTime::currentDateTime();
+    updateAutosaveStatus();
 }
 
 void MainWindow::restartAutosaveTimer()
@@ -1435,4 +1477,246 @@ void MainWindow::closeEvent(QCloseEvent* event)
     }
     saveSettings();
     event->accept();
+}
+
+// ========================================================================
+// UX / polish: window title
+// ========================================================================
+
+void MainWindow::updateWindowTitle()
+{
+    QString base = QStringLiteral("Document.Editor");
+    if (auto* e = currentEditor())
+    {
+        QString name = e->documentName();
+        if (name.isEmpty())
+            name = tr("Untitled");
+        else
+            name = QFileInfo(name).fileName();
+        QString title = QStringLiteral("%1 - %2").arg(name, base);
+        if (e->isModified())
+            title += QStringLiteral(" *");
+        setWindowTitle(title);
+    }
+    else
+    {
+        setWindowTitle(base);
+    }
+}
+
+// ========================================================================
+// UX / polish: find / replace live highlight
+// ========================================================================
+
+void MainWindow::showFindHighlight(const QString& text, bool matchCase, bool wholeWord)
+{
+    clearFindHighlight();
+
+    if (text.isEmpty() || !currentEditor())
+        return;
+
+    QTextDocument::FindFlags flags;
+    if (matchCase)
+        flags |= QTextDocument::FindCaseSensitively;
+    if (wholeWord)
+        flags |= QTextDocument::FindWholeWords;
+
+    QTextDocument* doc = currentEditor()->document();
+    QTextCursor cursor(doc);
+    QColor highlightColor(255, 255, 0, 120); // semi-transparent yellow
+
+    while (true)
+    {
+        cursor = doc->find(text, cursor, flags);
+        if (cursor.isNull())
+            break;
+
+        QTextEdit::ExtraSelection sel;
+        sel.cursor = cursor;
+        sel.format.setBackground(highlightColor);
+        m_findSelections.append(sel);
+
+        // Move past this match to find the next one.
+        cursor.setPosition(cursor.selectionEnd());
+    }
+
+    if (!m_findSelections.isEmpty())
+        currentEditor()->setExtraSelections(m_findSelections);
+}
+
+void MainWindow::clearFindHighlight()
+{
+    m_findSelections.clear();
+    if (auto* e = currentEditor())
+        e->setExtraSelections({});
+}
+
+// ========================================================================
+// UX / polish: keyboard shortcuts dialog
+// ========================================================================
+
+void MainWindow::showKeyboardShortcuts()
+{
+    auto* dlg = new QDialog(this);
+    dlg->setWindowTitle(tr("Keyboard Shortcuts"));
+    dlg->resize(560, 420);
+
+    auto* layout = new QVBoxLayout(dlg);
+    auto* table = new QTableWidget(dlg);
+    table->setColumnCount(2);
+    table->setHorizontalHeaderLabels({tr("Action"), tr("Shortcut")});
+    table->horizontalHeader()->setStretchLastSection(true);
+    table->setAlternatingRowColors(true);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+
+    // Collect (action name, shortcut) pairs.
+    struct ShortcutEntry { QString name; QKeySequence seq; };
+    QList<ShortcutEntry> entries = {
+        {tr("New"), m_actionManager->newAction()->shortcut()},
+        {tr("Open…"), m_actionManager->openAction()->shortcut()},
+        {tr("Save"), m_actionManager->saveAction()->shortcut()},
+        {tr("Save As…"), m_actionManager->saveAsAction()->shortcut()},
+        {tr("Save All"), m_actionManager->saveAllAction()->shortcut()},
+        {tr("Close"), m_actionManager->closeAction()->shortcut()},
+        {tr("Print…"), m_actionManager->printAction()->shortcut()},
+        {tr("Undo"), m_actionManager->undoAction()->shortcut()},
+        {tr("Redo"), m_actionManager->redoAction()->shortcut()},
+        {tr("Cut"), m_actionManager->cutAction()->shortcut()},
+        {tr("Copy"), m_actionManager->copyAction()->shortcut()},
+        {tr("Paste"), m_actionManager->pasteAction()->shortcut()},
+        {tr("Select All"), m_actionManager->selectAllAction()->shortcut()},
+        {tr("Find…"), m_actionManager->findAction()->shortcut()},
+        {tr("Replace…"), m_actionManager->replaceAction()->shortcut()},
+        {tr("Go To…"), m_actionManager->goToAction()->shortcut()},
+        {tr("Bold"), m_actionManager->boldAction()->shortcut()},
+        {tr("Italic"), m_actionManager->italicAction()->shortcut()},
+        {tr("Underline"), m_actionManager->underlineAction()->shortcut()},
+        {tr("Zoom In"), m_actionManager->zoomInAction()->shortcut()},
+        {tr("Zoom Out"), m_actionManager->zoomOutAction()->shortcut()},
+        {tr("Zoom Reset"), m_actionManager->zoomResetAction()->shortcut()},
+    };
+
+    table->setRowCount(entries.size());
+    for (int i = 0; i < entries.size(); ++i)
+    {
+        table->setItem(i, 0, new QTableWidgetItem(entries[i].name));
+        table->setItem(i, 1, new QTableWidgetItem(entries[i].seq.toString(QKeySequence::NativeText)));
+    }
+
+    layout->addWidget(table);
+
+    auto* closeBtn = new QPushButton(tr("Close"), dlg);
+    layout->addWidget(closeBtn, 0, Qt::AlignRight);
+    connect(closeBtn, &QPushButton::clicked, dlg, &QDialog::accept);
+
+    dlg->exec();
+    dlg->deleteLater();
+}
+
+// ========================================================================
+// UX / polish: autosave status indicator
+// ========================================================================
+
+void MainWindow::updateAutosaveStatus()
+{
+    if (!m_settings || !m_settings->autosaveEnabled())
+    {
+        m_statusBarManager->setAutosaveStatus(tr("Autosave off"));
+        return;
+    }
+    if (m_lastAutosaveTime.isValid())
+    {
+        m_statusBarManager->setAutosaveStatus(
+            tr("Auto-saved %1").arg(m_lastAutosaveTime.toString(QStringLiteral("hh:mm"))));
+    }
+    else
+    {
+        m_statusBarManager->setAutosaveStatus(tr("Autosave on"));
+    }
+}
+
+// ========================================================================
+// UX / polish: welcome / start page with recent files
+// ========================================================================
+
+void MainWindow::showWelcomeDialog()
+{
+    auto* dlg = new QDialog(this);
+    dlg->setWindowTitle(tr("Welcome to Document.Editor"));
+    dlg->setMinimumSize(520, 360);
+
+    auto* layout = new QVBoxLayout(dlg);
+
+    auto* label = new QLabel(tr("Open a recent file:"));
+    label->setStyleSheet(QStringLiteral("font-weight: bold;"));
+    layout->addWidget(label);
+
+    auto* list = new QListWidget(dlg);
+    QStringList recent = m_settings->recentFiles();
+    for (const QString& file : recent)
+    {
+        QFileInfo fi(file);
+        QString display = fi.isFile() ? fi.fileName() : file;
+        auto* item = new QListWidgetItem(display, list);
+        item->setData(Qt::UserRole, file);
+        if (!fi.isFile())
+            item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
+    }
+    layout->addWidget(list);
+
+    if (recent.isEmpty())
+    {
+        auto* empty = new QListWidgetItem(tr("No recent files"), list);
+        empty->setFlags(empty->flags() & ~Qt::ItemIsEnabled);
+    }
+
+    auto* btnLayout = new QHBoxLayout();
+    auto* newBtn = new QPushButton(tr("New Document"), dlg);
+    auto* openBtn = new QPushButton(tr("Open…"), dlg);
+    btnLayout->addWidget(newBtn);
+    btnLayout->addWidget(openBtn);
+    btnLayout->addStretch();
+    layout->addLayout(btnLayout);
+
+    auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Cancel, dlg);
+    layout->addWidget(buttonBox);
+
+    QPointer<QDialog> safeDlg(dlg);
+    bool newDocRequested = false;
+    connect(list, &QListWidget::itemDoubleClicked, this, [this, safeDlg, list](QListWidgetItem* item) {
+        if (!safeDlg)
+            return;
+        QString file = item->data(Qt::UserRole).toString();
+        if (!file.isEmpty())
+        {
+            safeDlg->accept();
+            m_docService->openDocument(file);
+        }
+    });
+    connect(newBtn, &QPushButton::clicked, this, [safeDlg, &newDocRequested]() {
+        newDocRequested = true;
+        if (safeDlg)
+            safeDlg->accept();
+    });
+    connect(openBtn, &QPushButton::clicked, this, [safeDlg, this]() {
+        if (safeDlg)
+            safeDlg->accept();
+        m_docService->openDocument();
+    });
+    connect(buttonBox, &QDialogButtonBox::rejected, this, [safeDlg]() {
+        if (safeDlg)
+            safeDlg->reject();
+    });
+
+    dlg->exec();
+
+    if (newDocRequested || (dlg->result() == QDialog::Rejected && m_docManager->tabCount() == 0))
+    {
+        // New document requested, or user cancelled with no documents open —
+        // create a blank one so the app is never left with an empty MDI area.
+        m_docService->newDocument();
+    }
+
+    dlg->deleteLater();
 }

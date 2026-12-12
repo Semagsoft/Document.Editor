@@ -53,6 +53,7 @@ FindDialog::FindDialog(QWidget* parent) : QDialog(parent)
         emit findNext(
             m_searchEdit->text(), m_matchCaseCheck->isChecked(), m_wholeWordCheck->isChecked());
     });
+    connect(m_searchEdit, &QLineEdit::textChanged, this, &FindDialog::searchTextChanged);
 }
 
 QString FindDialog::searchText() const

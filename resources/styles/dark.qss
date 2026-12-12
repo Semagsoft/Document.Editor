@@ -1,0 +1,49 @@
+/* Dark Theme */
+QMainWindow { background: #2d2d30; }
+QMenuBar { background: #333337; color: #e0e0e0; }
+QMenuBar::item:selected { background: #3e3e42; }
+QToolBar { background: #333337; border: none; spacing: 4px; color: #e0e0e0; }
+QToolButton { border: 1px solid transparent; border-radius: 3px; padding: 2px; color: #e0e0e0; }
+QToolButton:hover { background: #3e3e42; border-color: #555555; }
+QToolButton:pressed, QToolButton:checked { background: #007acc; }
+QStatusBar { background: #333337; color: #e0e0e0; }
+QMdiArea { background: #2d2d30; }
+QMenu { background: #333337; border: 1px solid #555555; color: #e0e0e0; }
+QMenu::item:selected { background: #3e3e42; }
+QDialog { background: #2d2d30; color: #e0e0e0; }
+QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QComboBox, QFontComboBox {
+    background: #333337;
+    color: #e0e0e0;
+    border: 1px solid #555555;
+    selection-background-color: #007acc;
+    selection-color: #ffffff;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QComboBox:focus {
+    border-color: #007acc;
+}
+QPushButton {
+    background: #3e3e42;
+    color: #e0e0e0;
+    border: 1px solid #555555;
+    padding: 4px 12px;
+    border-radius: 3px;
+}
+QPushButton:hover { background: #4e4e52; }
+QPushButton:pressed { background: #007acc; }
+QCheckBox { color: #e0e0e0; }
+QCheckBox::indicator { width: 16px; height: 16px; }
+QComboBox::drop-down { border: none; }
+QTabWidget::pane { border: 1px solid #555555; background: #2d2d30; }
+QTabBar::tab { background: #3e3e42; color: #e0e0e0; padding: 6px 12px; border: 1px solid #555555; }
+QTabBar::tab:selected { background: #007acc; }
+QGroupBox { color: #e0e0e0; border: 1px solid #555555; border-radius: 4px; margin-top: 12px; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
+QHeaderView::section { background: #3e3e42; color: #e0e0e0; border: 1px solid #555555; padding: 4px; }
+QTableWidget { background: #2d2d30; color: #e0e0e0; gridline-color: #555555; }
+QTableWidget::item:selected { background: #007acc; }
+QScrollBar:vertical { background: #2d2d30; width: 14px; }
+QScrollBar::handle:vertical { background: #555555; border-radius: 7px; }
+QScrollBar::handle:vertical:hover { background: #777777; }
+QScrollBar:horizontal { background: #2d2d30; height: 14px; }
+QScrollBar::handle:horizontal { background: #555555; border-radius: 7px; }
+QScrollBar::handle:horizontal:hover { background: #777777; }

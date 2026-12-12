@@ -147,7 +147,8 @@ QWidget* OptionsDialog::createAppearanceTab()
         tr("Office 2010 Silver"),
         tr("Office 2010 Black"),
         tr("Office 2013"),
-        tr("Windows 8")});
+        tr("Windows 8"),
+        tr("Dark")});
     themeCombo->setCurrentIndex(m_settings->theme());
     layout->addRow(tr("Theme:"), themeCombo);
     m_themeCombo = themeCombo;

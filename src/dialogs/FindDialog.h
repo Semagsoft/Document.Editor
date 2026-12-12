@@ -20,6 +20,7 @@ public:
 signals:
     void findNext(const QString& text, bool matchCase, bool wholeWord);
     void findPrevious(const QString& text, bool matchCase, bool wholeWord);
+    void searchTextChanged(const QString& text);
 
 private:
     QLineEdit* m_searchEdit = nullptr;

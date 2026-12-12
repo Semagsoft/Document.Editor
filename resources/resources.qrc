@@ -80,6 +80,7 @@
         <file>styles/office2010black.qss</file>
         <file>styles/office2013.qss</file>
         <file>styles/windows8.qss</file>
+        <file>styles/dark.qss</file>
         <file>templates/blank.dexml</file>
         <file>templates/letter.dexml</file>
         <file>templates/report.dexml</file>

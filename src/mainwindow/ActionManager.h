@@ -147,6 +147,7 @@ public:
     QAction* onlineHelpAction() const;
     QAction* websiteAction() const;
     QAction* pluginsAction() const;
+    QAction* keyboardShortcutsAction() const;
 
     // Theme actions
     QAction* themeOffice2010Action() const;
@@ -306,6 +307,7 @@ private:
     QAction* m_onlineHelpAction = nullptr;
     QAction* m_websiteAction = nullptr;
     QAction* m_pluginsAction = nullptr;
+    QAction* m_keyboardShortcutsAction = nullptr;
 
     // Theme actions
     QAction* m_themeOffice2010Action = nullptr;

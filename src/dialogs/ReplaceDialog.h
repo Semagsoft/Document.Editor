@@ -20,6 +20,7 @@ signals:
     void findNext(const QString& text, bool matchCase);
     void replace(const QString& find, const QString& replace, bool matchCase);
     void replaceAll(const QString& find, const QString& replace, bool matchCase);
+    void findTextChanged(const QString& text);
 
 private:
     QLineEdit* m_findEdit = nullptr;

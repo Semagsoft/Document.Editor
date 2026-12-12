@@ -1,7 +1,10 @@
 #pragma once
 
+#include <QDateTime>
+#include <QList>
 #include <QMainWindow>
 #include <QPointer>
+#include <QTextEdit>
 #include <memory>
 
 #include "ThemeManager.h"
@@ -67,6 +70,14 @@ private:
     void applyTheme(ThemeManager::Theme theme);
     void rebuildRecentFilesMenu();
 
+    // UX / polish
+    void updateWindowTitle();
+    void updateStatusBarWordCount();
+    void showFindHighlight(const QString& text, bool matchCase, bool wholeWord);
+    void clearFindHighlight();
+    void showKeyboardShortcuts();
+    void showWelcomeDialog();
+
     // Autosave / recovery
     QString recoveryPath() const;
     void saveRecoveryFile(DocumentEditor* editor);
@@ -74,6 +85,7 @@ private:
     void saveAllRecoveryFiles();
     void restartAutosaveTimer();
     void checkRecoveryOnStartup();
+    void updateAutosaveStatus();
 
     DocumentEditor* currentEditor() const;
 
@@ -98,4 +110,10 @@ private:
     qreal m_zoomPendingLevel = 1.0;
     QPointer<DocumentEditor> m_zoomPendingEditor;
     QPointer<DocumentEditor> m_actionSignalsEditor;
+
+    // Find / replace live highlight
+    QList<QTextEdit::ExtraSelection> m_findSelections;
+
+    // Autosave indicator
+    QDateTime m_lastAutosaveTime;
 };
