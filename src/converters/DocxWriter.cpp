@@ -160,6 +160,106 @@ static void writeTextRunXml(QXmlStreamWriter& w,
         w.writeEndElement();
 }
 
+static bool writeImageXml(QXmlStreamWriter& w,
+    mz_zip_archive& zip,
+    const QTextDocument* doc,
+    const QTextImageFormat& imgFmt,
+    int& imageCounter,
+    int& relationCounter,
+    QStringList& imageRels,
+    QStringList& imageTargets)
+{
+    // Returns true when the image fragment has been handled (a commit was
+    // made: counters/relationship lists updated, possibly the image added to
+    // the ZIP); the caller should then skip writing a text run. Returns false
+    // when there is no embeddable image, so the caller falls through to the
+    // normal text-run path. This mirrors the previous inline behaviour, which
+    // `continue`d after committing and fell through only for invalid input.
+    QVariant res = doc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
+    if (!res.isValid())
+        return false;
+
+    QImage img = qvariant_cast<QImage>(res);
+    if (img.isNull())
+        return false;
+
+    ++imageCounter;
+    ++relationCounter;
+    const QString relId = QStringLiteral("rId%1").arg(relationCounter);
+    const QString fmt = imageFormatFromName(imgFmt.name());
+    QString ext = fmt.toLower();
+    if (ext == QLatin1String("jpeg"))
+        ext = QStringLiteral("jpg");
+    const QString target = QStringLiteral("media/image%1.%2").arg(imageCounter).arg(ext);
+    imageRels.append(relId);
+    imageTargets.append(target);
+
+    QByteArray imgData;
+    QBuffer imgBuf(&imgData);
+    if (!imgBuf.open(QIODevice::WriteOnly) || !img.save(&imgBuf, fmt.toLatin1().constData()))
+    {
+        return true;
+    }
+    imgBuf.close();
+    if (imgData.isEmpty())
+        return true;
+    if (!addZipFile(&zip, QLatin1String("word/") + target, imgData))
+        return true;
+
+    w.writeStartElement(QLatin1String("w:r"));
+    w.writeStartElement(QLatin1String("w:rPr"));
+    w.writeEndElement();
+    w.writeStartElement(QLatin1String("w:drawing"));
+    w.writeNamespace(NS_WP, QLatin1String("wp"));
+    w.writeNamespace(NS_A, QLatin1String("a"));
+    w.writeStartElement(QLatin1String("wp:inline"));
+    w.writeStartElement(QLatin1String("wp:extent"));
+    const qreal iw = imgFmt.width() > 0 ? imgFmt.width() : img.width();
+    const qreal ih = imgFmt.height() > 0 ? imgFmt.height() : img.height();
+    w.writeAttribute(QLatin1String("cx"), QString::number(pxToEmu(iw)));
+    w.writeAttribute(QLatin1String("cy"), QString::number(pxToEmu(ih)));
+    w.writeEndElement();
+    w.writeStartElement(QLatin1String("wp:docPr"));
+    w.writeAttribute(QLatin1String("id"), QString::number(imageCounter));
+    w.writeAttribute(QLatin1String("name"), QStringLiteral("Image%1").arg(imageCounter));
+    w.writeEndElement();
+    w.writeStartElement(QLatin1String("a:graphic"));
+    w.writeStartElement(QLatin1String("a:graphicData"));
+    w.writeAttribute(QLatin1String("uri"),
+        QLatin1String("http://schemas.openxmlformats.org/drawingml/"
+                      "2006/picture"));
+    w.writeStartElement(QLatin1String("pic:pic"));
+    w.writeNamespace(QLatin1String("http://schemas.openxmlformats.org/drawingml/2006/picture"),
+        QLatin1String("pic"));
+    w.writeStartElement(QLatin1String("pic:blipFill"));
+    w.writeStartElement(QLatin1String("a:blip"));
+    w.writeAttribute(QLatin1String("r:embed"), relId);
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeStartElement(QLatin1String("pic:spPr"));
+    w.writeStartElement(QLatin1String("a:xfrm"));
+    w.writeStartElement(QLatin1String("a:off"));
+    w.writeAttribute(QLatin1String("x"), QLatin1String("0"));
+    w.writeAttribute(QLatin1String("y"), QLatin1String("0"));
+    w.writeEndElement();
+    w.writeStartElement(QLatin1String("a:ext"));
+    w.writeAttribute(QLatin1String("cx"), QString::number(pxToEmu(iw)));
+    w.writeAttribute(QLatin1String("cy"), QString::number(pxToEmu(ih)));
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeStartElement(QLatin1String("a:prstGeom"));
+    w.writeAttribute(QLatin1String("prst"), QLatin1String("rect"));
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeEndElement();
+    w.writeEndElement();
+    return true;
+}
+
 static void writeTableXml(QXmlStreamWriter& w,
     QTextTable* table,
     QTextDocument* doc,
@@ -285,105 +385,17 @@ static void writeTableXml(QXmlStreamWriter& w,
                         if (cf.isImageFormat())
                         {
                             QTextImageFormat imgFmt = cf.toImageFormat();
-                            QVariant res =
-                                doc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
-                            if (res.isValid())
+                            if (writeImageXml(w,
+                                    zip,
+                                    doc,
+                                    imgFmt,
+                                    imageCounter,
+                                    relationCounter,
+                                    imageRels,
+                                    imageTargets))
                             {
-                                QImage img = qvariant_cast<QImage>(res);
-                                if (!img.isNull())
-                                {
-                                    ++imageCounter;
-                                    ++relationCounter;
-                                    QString relId = QStringLiteral("rId%1").arg(relationCounter);
-                                    QString fmt = imageFormatFromName(imgFmt.name());
-                                    QString ext = fmt.toLower();
-                                    if (ext == QLatin1String("jpeg"))
-                                        ext = QStringLiteral("jpg");
-                                    QString target = QStringLiteral("media/image%1.%2")
-                                                         .arg(imageCounter)
-                                                         .arg(ext);
-                                    imageRels.append(relId);
-                                    imageTargets.append(target);
-
-                                    QByteArray imgData;
-                                    QBuffer imgBuf(&imgData);
-                                    if (!imgBuf.open(QIODevice::WriteOnly) ||
-                                        !img.save(&imgBuf, fmt.toLatin1().constData()))
-                                    {
-                                        continue;
-                                    }
-                                    imgBuf.close();
-                                    if (imgData.isEmpty())
-                                    {
-                                        continue;
-                                    }
-                                    if (!addZipFile(&zip, QLatin1String("word/") + target, imgData))
-                                    {
-                                        continue;
-                                    }
-
-                                    w.writeStartElement(QLatin1String("w:r"));
-                                    w.writeStartElement(QLatin1String("w:rPr"));
-                                    w.writeEndElement();
-                                    w.writeStartElement(QLatin1String("w:drawing"));
-                                    w.writeNamespace(NS_WP, QLatin1String("wp"));
-                                    w.writeNamespace(NS_A, QLatin1String("a"));
-                                    w.writeStartElement(QLatin1String("wp:inline"));
-                                    w.writeStartElement(QLatin1String("wp:extent"));
-                                    qreal iw = imgFmt.width() > 0 ? imgFmt.width() : img.width();
-                                    qreal ih = imgFmt.height() > 0 ? imgFmt.height() : img.height();
-                                    w.writeAttribute(
-                                        QLatin1String("cx"), QString::number(pxToEmu(iw)));
-                                    w.writeAttribute(
-                                        QLatin1String("cy"), QString::number(pxToEmu(ih)));
-                                    w.writeEndElement();
-                                    w.writeStartElement(QLatin1String("wp:docPr"));
-                                    w.writeAttribute(
-                                        QLatin1String("id"), QString::number(imageCounter));
-                                    w.writeAttribute(QLatin1String("name"),
-                                        QStringLiteral("Image%1").arg(imageCounter));
-                                    w.writeEndElement();
-                                    w.writeStartElement(QLatin1String("a:graphic"));
-                                    w.writeStartElement(QLatin1String("a:graphicData"));
-                                    w.writeAttribute(QLatin1String("uri"),
-                                        QLatin1String("http://schemas.openxmlformats.org/drawingml/"
-                                                      "2006/picture"));
-                                    w.writeStartElement(QLatin1String("pic:pic"));
-                                    w.writeNamespace(
-                                        QLatin1String("http://schemas.openxmlformats.org/drawingml/"
-                                                      "2006/picture"),
-                                        QLatin1String("pic"));
-                                    w.writeStartElement(QLatin1String("pic:blipFill"));
-                                    w.writeStartElement(QLatin1String("a:blip"));
-                                    w.writeAttribute(QLatin1String("r:embed"), relId);
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeStartElement(QLatin1String("pic:spPr"));
-                                    w.writeStartElement(QLatin1String("a:xfrm"));
-                                    w.writeStartElement(QLatin1String("a:off"));
-                                    w.writeAttribute(QLatin1String("x"), QLatin1String("0"));
-                                    w.writeAttribute(QLatin1String("y"), QLatin1String("0"));
-                                    w.writeEndElement();
-                                    w.writeStartElement(QLatin1String("a:ext"));
-                                    w.writeAttribute(
-                                        QLatin1String("cx"), QString::number(pxToEmu(iw)));
-                                    w.writeAttribute(
-                                        QLatin1String("cy"), QString::number(pxToEmu(ih)));
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeStartElement(QLatin1String("a:prstGeom"));
-                                    w.writeAttribute(QLatin1String("prst"), QLatin1String("rect"));
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                    w.writeEndElement();
-                                }
+                                continue;
                             }
-                            continue;
                         }
 
                         writeTextRunXml(
@@ -669,98 +681,17 @@ QByteArray DocxConverter::saveToDocx(
                 if (cf.isImageFormat())
                 {
                     QTextImageFormat imgFmt = cf.toImageFormat();
-                    QVariant res = doc->resource(QTextDocument::ImageResource, QUrl(imgFmt.name()));
-                    if (res.isValid())
+                    if (writeImageXml(w,
+                            zip,
+                            doc,
+                            imgFmt,
+                            imageCounter,
+                            relationCounter,
+                            imageRels,
+                            imageTargets))
                     {
-                        QImage img = qvariant_cast<QImage>(res);
-                        if (!img.isNull())
-                        {
-                            ++imageCounter;
-                            ++relationCounter;
-                            QString relId = QStringLiteral("rId%1").arg(relationCounter);
-                            QString fmt = imageFormatFromName(imgFmt.name());
-                            QString ext = fmt.toLower();
-                            if (ext == QLatin1String("jpeg"))
-                                ext = QStringLiteral("jpg");
-                            QString target =
-                                QStringLiteral("media/image%1.%2").arg(imageCounter).arg(ext);
-                            imageRels.append(relId);
-                            imageTargets.append(target);
-
-                            QByteArray imgData;
-                            QBuffer imgBuf(&imgData);
-                            if (!imgBuf.open(QIODevice::WriteOnly) ||
-                                !img.save(&imgBuf, fmt.toLatin1().constData()))
-                            {
-                                continue;
-                            }
-                            imgBuf.close();
-                            if (imgData.isEmpty())
-                            {
-                                continue;
-                            }
-                            if (!addZipFile(&zip, QLatin1String("word/") + target, imgData))
-                            {
-                                continue;
-                            }
-
-                            w.writeStartElement(QLatin1String("w:r"));
-                            w.writeStartElement(QLatin1String("w:rPr"));
-                            w.writeEndElement();
-                            w.writeStartElement(QLatin1String("w:drawing"));
-                            w.writeNamespace(NS_WP, QLatin1String("wp"));
-                            w.writeNamespace(NS_A, QLatin1String("a"));
-                            w.writeStartElement(QLatin1String("wp:inline"));
-                            w.writeStartElement(QLatin1String("wp:extent"));
-                            qreal iw = imgFmt.width() > 0 ? imgFmt.width() : img.width();
-                            qreal ih = imgFmt.height() > 0 ? imgFmt.height() : img.height();
-                            w.writeAttribute(QLatin1String("cx"), QString::number(pxToEmu(iw)));
-                            w.writeAttribute(QLatin1String("cy"), QString::number(pxToEmu(ih)));
-                            w.writeEndElement();
-                            w.writeStartElement(QLatin1String("wp:docPr"));
-                            w.writeAttribute(QLatin1String("id"), QString::number(imageCounter));
-                            w.writeAttribute(
-                                QLatin1String("name"), QStringLiteral("Image%1").arg(imageCounter));
-                            w.writeEndElement();
-                            w.writeStartElement(QLatin1String("a:graphic"));
-                            w.writeStartElement(QLatin1String("a:graphicData"));
-                            w.writeAttribute(QLatin1String("uri"),
-                                QLatin1String(
-                                    "http://schemas.openxmlformats.org/drawingml/2006/picture"));
-                            w.writeStartElement(QLatin1String("pic:pic"));
-                            w.writeNamespace(
-                                QLatin1String(
-                                    "http://schemas.openxmlformats.org/drawingml/2006/picture"),
-                                QLatin1String("pic"));
-                            w.writeStartElement(QLatin1String("pic:blipFill"));
-                            w.writeStartElement(QLatin1String("a:blip"));
-                            w.writeAttribute(QLatin1String("r:embed"), relId);
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeStartElement(QLatin1String("pic:spPr"));
-                            w.writeStartElement(QLatin1String("a:xfrm"));
-                            w.writeStartElement(QLatin1String("a:off"));
-                            w.writeAttribute(QLatin1String("x"), QLatin1String("0"));
-                            w.writeAttribute(QLatin1String("y"), QLatin1String("0"));
-                            w.writeEndElement();
-                            w.writeStartElement(QLatin1String("a:ext"));
-                            w.writeAttribute(QLatin1String("cx"), QString::number(pxToEmu(iw)));
-                            w.writeAttribute(QLatin1String("cy"), QString::number(pxToEmu(ih)));
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeStartElement(QLatin1String("a:prstGeom"));
-                            w.writeAttribute(QLatin1String("prst"), QLatin1String("rect"));
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeEndElement();
-                            w.writeEndElement();
-                        }
+                        continue;
                     }
-                    continue;
                 }
 
                 writeTextRunXml(
