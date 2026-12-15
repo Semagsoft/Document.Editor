@@ -22,8 +22,11 @@ target_link_libraries(ExamplePlugin PRIVATE
 # GCC 15 + Qt 6: template variables such as QtPrivate::IsFloatType_v<_Float16>
 # can be emitted in multiple translation units (the .cpp and the auto-generated
 # moc compilation unit), causing ODR link errors for shared libraries.
-# Allow multiple definitions at link time: these are constexpr inline variables
-# that are identical across all translation units, so this is safe.
+# -fvisibility=hidden prevents these inline variables from being exported with
+# default visibility, avoiding the ODR conflict. --allow-multiple-definition is
+# a safety net for the linker. Qt's plugin export macros (Q_DECL_EXPORT) are
+# unaffected by -fvisibility=hidden.
+target_compile_options(ExamplePlugin PRIVATE -fvisibility=hidden)
 target_link_options(ExamplePlugin PRIVATE -Wl,--allow-multiple-definition)
 
 # Ensure the plugin is placed in a discoverable location
