@@ -9,9 +9,15 @@ on:
 jobs:
   build:
     strategy:
+      # Report every Qt leg even if one fails (default fail-fast cancels the
+      # remaining legs, hiding which versions are affected).
+      fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        qt_version: ['6.5.3', '6.6.3', '6.7.2', '6.8.0']
+        # NOTE: do not pin 6.7.0-6.7.2 here without the CMake workaround in
+        # the top-level CMakeLists.txt (qcomparehelpers.h IsFloatType_v
+        # multiple-definition bug, fixed in 6.7.3).
+        qt_version: ['6.5.3', '6.6.3', '6.7.3', '6.8.0']
 
     runs-on: ${{ matrix.os }}
 

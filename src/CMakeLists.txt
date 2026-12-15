@@ -146,5 +146,13 @@ if(TARGET Qt6::TextToSpeech)
     target_link_libraries(de_objects PUBLIC Qt6::TextToSpeech)
 endif()
 
-add_executable(Document.Editor main.cpp ${RESOURCES} $<TARGET_OBJECTS:de_objects>)
+# See Document_Editor_ALLOW_MULTIPLE_DEFINITION in the top-level
+# CMakeLists.txt. PUBLIC so every consumer of de_objects (app, tests, fuzzer)
+# inherits it -- the duplicate symbol originates in de_objects' own TUs, so a
+# per-target workaround (e.g. only on ExamplePlugin) just moves the failure.
+if(Document_Editor_ALLOW_MULTIPLE_DEFINITION)
+    target_link_options(de_objects PUBLIC -Wl,--allow-multiple-definition)
+endif()
+
+add_executable(Document.Editor main.cpp ${RESOURCES})
 target_link_libraries(Document.Editor PRIVATE de_objects)

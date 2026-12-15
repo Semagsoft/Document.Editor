@@ -19,15 +19,23 @@ target_link_libraries(ExamplePlugin PRIVATE
     Qt6::Core
 )
 
-# GCC 15 + Qt 6: template variables such as QtPrivate::IsFloatType_v<_Float16>
-# can be emitted in multiple translation units (the .cpp and the auto-generated
-# moc compilation unit), causing ODR link errors for shared libraries.
-# -fvisibility=hidden prevents these inline variables from being exported with
-# default visibility, avoiding the ODR conflict. --allow-multiple-definition is
-# a safety net for the linker. Qt's plugin export macros (Q_DECL_EXPORT) are
-# unaffected by -fvisibility=hidden.
-target_compile_options(ExamplePlugin PRIVATE -fvisibility=hidden)
-target_link_options(ExamplePlugin PRIVATE -Wl,--allow-multiple-definition)
+# Workaround for the Qt 6.7.0-6.7.2 qcomparehelpers.h bug (the _Float16
+# IsFloatType_v explicit specialization lacks `inline`; see the top-level
+# CMakeLists.txt). Fixed upstream in Qt 6.7.3, so only apply it to the
+# affected range on Linux/GNU-style linkers. The top-level build sets
+# Document_Editor_ALLOW_MULTIPLE_DEFINITION; recompute it if this directory
+# is ever configured standalone.
+if(NOT DEFINED Document_Editor_ALLOW_MULTIPLE_DEFINITION)
+    set(Document_Editor_ALLOW_MULTIPLE_DEFINITION FALSE)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+            AND Qt6_VERSION VERSION_GREATER_EQUAL "6.7.0"
+            AND Qt6_VERSION VERSION_LESS "6.7.3")
+        set(Document_Editor_ALLOW_MULTIPLE_DEFINITION TRUE)
+    endif()
+endif()
+if(Document_Editor_ALLOW_MULTIPLE_DEFINITION)
+    target_link_options(ExamplePlugin PRIVATE -Wl,--allow-multiple-definition)
+endif()
 
 # Ensure the plugin is placed in a discoverable location
 # LIBRARY covers shared libs (Linux/macOS), RUNTIME covers DLLs (Windows).

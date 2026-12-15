@@ -444,9 +444,6 @@ private slots:
             "<Document><Table Rows=\"2000000000\" Cols=\"2000000000\">"
             "<TableRow><TableCell><Paragraph><Run>x</Run></Paragraph></TableCell></TableRow>"
             "</Table></Document>");
-        QTextDocument doc;
-        QMarginsF margins;
-        QColor bg;
         QVERIFY(loadXaml(xaml));
     }
 

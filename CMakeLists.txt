@@ -39,6 +39,24 @@ else()
     set(Document_Editor_HAVE_TTS FALSE)
 endif()
 
+# Workaround for a Qt 6.7.0-6.7.2 header bug: qcomparehelpers.h declares the
+# explicit specialization QtPrivate::IsFloatType_v<NativeFloat16Type>
+# (_Float16 on GNU targets) WITHOUT `inline` (fixed upstream in 6.7.3/6.8.0).
+# Every translation unit that odr-uses it -- including moc output -- therefore
+# emits a strong definition, and linking any executable that combines two or
+# more such TUs (the app, every test linking de_objects, ExamplePlugin) fails
+# with "multiple definition of QtPrivate::IsFloatType_v<_Float16>".
+# The definitions are identical (a constexpr bool), so keeping the first is
+# safe. Scope the linker flag to the affected Qt range on Linux (GNU-style
+# linkers) only; delete this when the minimum supported Qt exceeds 6.7.2.
+set(Document_Editor_ALLOW_MULTIPLE_DEFINITION FALSE)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+        AND NOT CMAKE_CXX_COMPILER_ID MATCHES "MSVC"
+        AND Qt6_VERSION VERSION_GREATER_EQUAL "6.7.0"
+        AND Qt6_VERSION VERSION_LESS "6.7.3")
+    set(Document_Editor_ALLOW_MULTIPLE_DEFINITION TRUE)
+endif()
+
 # Enable compiler warnings so issues are surfaced in CI. -Werror keeps the
 # tree warning-free; -Wsfinae-incomplete is disabled because Qt's moc output
 # trips it on GCC (it forward-declares the class being defined). This flag is

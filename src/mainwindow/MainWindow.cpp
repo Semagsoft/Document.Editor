@@ -1042,8 +1042,8 @@ void MainWindow::connectReviewActions()
             tr("Word Count"),
             tr("Words: %1\nCharacters: %2\nSelected characters: %3").arg(wc).arg(cc).arg(selected));
     });
-    connect(m_actionManager->ttsAction(), &QAction::triggered, this, [this]() {
 #ifdef Document_Editor_HAVE_TTS
+    connect(m_actionManager->ttsAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
         if (m_tts->state() == QTextToSpeech::Speaking)
@@ -1060,9 +1060,7 @@ void MainWindow::connectReviewActions()
             m_tts->say(text);
             m_actionManager->ttsAction()->setText(tr("Stop"));
         }
-#endif
     });
-#ifdef Document_Editor_HAVE_TTS
     connect(m_tts, &QTextToSpeech::stateChanged, this, [this](QTextToSpeech::State state) {
         if (state == QTextToSpeech::Ready || state == QTextToSpeech::Error)
             m_actionManager->ttsAction()->setText(tr("Speak"));
@@ -1702,17 +1700,16 @@ void MainWindow::showWelcomeDialog()
 
     QPointer<QDialog> safeDlg(dlg);
     bool newDocRequested = false;
-    connect(
-        list, &QListWidget::itemDoubleClicked, this, [this, safeDlg, list](QListWidgetItem* item) {
-            if (!safeDlg)
-                return;
-            QString file = item->data(Qt::UserRole).toString();
-            if (!file.isEmpty())
-            {
-                safeDlg->accept();
-                m_docService->openDocument(file);
-            }
-        });
+    connect(list, &QListWidget::itemDoubleClicked, this, [this, safeDlg](QListWidgetItem* item) {
+        if (!safeDlg)
+            return;
+        QString file = item->data(Qt::UserRole).toString();
+        if (!file.isEmpty())
+        {
+            safeDlg->accept();
+            m_docService->openDocument(file);
+        }
+    });
     connect(newBtn, &QPushButton::clicked, this, [safeDlg, &newDocRequested]() {
         newDocRequested = true;
         if (safeDlg)
