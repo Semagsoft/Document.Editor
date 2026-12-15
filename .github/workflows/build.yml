@@ -125,7 +125,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang++ libgl1-mesa-dev libxkbcommon-dev
+          sudo apt-get install -y -qq clang-18 clang++-18 libgl1-mesa-dev libxkbcommon-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v3
@@ -134,7 +134,7 @@ jobs:
           modules: qtnetwork qttexttospeech qtcharts
 
       - name: Configure CMake (Clang + sanitizers)
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
 
       - name: Build fuzzer target
         run: cmake --build build --target test_DocxFuzzer --parallel
@@ -157,7 +157,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang++ libgl1-mesa-dev libxkbcommon-dev
+          sudo apt-get install -y -qq clang-18 clang++-18 libgl1-mesa-dev libxkbcommon-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v3
@@ -168,7 +168,7 @@ jobs:
       - name: Configure CMake (clang + ASan + UBSan)
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
