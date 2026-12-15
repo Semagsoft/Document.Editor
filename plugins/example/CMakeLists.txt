@@ -19,6 +19,13 @@ target_link_libraries(ExamplePlugin PRIVATE
     Qt6::Core
 )
 
+# GCC 15 + Qt 6: template variables such as QtPrivate::IsFloatType_v<_Float16>
+# can be emitted in multiple translation units (the .cpp and the auto-generated
+# moc compilation unit), causing ODR link errors for shared libraries.
+# -fvisibility-inlines-hidden prevents out-of-line copies of inline/template
+# symbols, avoiding multiple-definition errors.
+target_compile_options(ExamplePlugin PRIVATE -fvisibility-inlines-hidden)
+
 # Ensure the plugin is placed in a discoverable location
 # LIBRARY covers shared libs (Linux/macOS), RUNTIME covers DLLs (Windows).
 install(TARGETS ExamplePlugin
