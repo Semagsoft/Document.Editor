@@ -24,11 +24,20 @@ find_package(Qt6 REQUIRED COMPONENTS
     Widgets
     PrintSupport
     Network
-    TextToSpeech
     Xml
     Charts
     Concurrent
 )
+
+# Text-to-speech is optional: not all Qt 6 distributions ship QtTextToSpeech
+# (e.g. it is unavailable as an aqtinstall module for Qt 6.6+). Detect it
+# separately so the build doesn't fail when it is missing.
+find_package(Qt6 COMPONENTS TextToSpeech)
+if(TARGET Qt6::TextToSpeech)
+    set(Document_Editor_HAVE_TTS TRUE)
+else()
+    set(Document_Editor_HAVE_TTS FALSE)
+endif()
 
 # Enable compiler warnings so issues are surfaced in CI. -Werror keeps the
 # tree warning-free; -Wsfinae-incomplete is disabled because Qt's moc output
@@ -44,6 +53,9 @@ else()
 endif()
 
 add_compile_definitions(APP_VERSION="${PROJECT_VERSION}")
+if(Document_Editor_HAVE_TTS)
+    add_compile_definitions(Document_Editor_HAVE_TTS=1)
+endif()
 
 add_subdirectory(third_party/miniz)
 add_subdirectory(src)

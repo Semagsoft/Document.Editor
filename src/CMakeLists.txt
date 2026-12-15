@@ -138,11 +138,13 @@ target_link_libraries(de_objects PUBLIC
     Qt6::Widgets
     Qt6::PrintSupport
     Qt6::Network
-    Qt6::TextToSpeech
     Qt6::Xml
     Qt6::Charts
     Qt6::Concurrent
 )
+if(TARGET Qt6::TextToSpeech)
+    target_link_libraries(de_objects PUBLIC Qt6::TextToSpeech)
+endif()
 
 add_executable(Document.Editor main.cpp ${RESOURCES} $<TARGET_OBJECTS:de_objects>)
 target_link_libraries(Document.Editor PRIVATE de_objects)

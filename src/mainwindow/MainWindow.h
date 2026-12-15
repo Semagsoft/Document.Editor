@@ -22,7 +22,9 @@ class DocumentTab;
 class PluginManager;
 class PluginContext;
 class SpellChecker;
+#ifdef Document_Editor_HAVE_TTS
 class QTextToSpeech;
+#endif
 
 class MainWindow : public QMainWindow
 {
@@ -101,7 +103,9 @@ private:
     PluginManager* m_pluginManager = nullptr;
     PluginContext* m_pluginContext = nullptr;
     std::shared_ptr<SpellChecker> m_spellChecker;
+#ifdef Document_Editor_HAVE_TTS
     QTextToSpeech* m_tts = nullptr;
+#endif
 
     Settings* m_settings = nullptr;
 

@@ -11,7 +11,9 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
+#ifdef Document_Editor_HAVE_TTS
 #include <QTextToSpeech>
+#endif
 #include <QVBoxLayout>
 
 OptionsDialog::OptionsDialog(Settings* settings, QWidget* parent)
@@ -28,7 +30,9 @@ OptionsDialog::OptionsDialog(Settings* settings, QWidget* parent)
     m_tabs->addTab(createEditingTab(), tr("Editing"));
     m_tabs->addTab(createTabsTab(), tr("Tabs"));
     m_tabs->addTab(createRulerTab(), tr("Ruler"));
+#ifdef Document_Editor_HAVE_TTS
     m_tabs->addTab(createTtsTab(), tr("Text-to-Speech"));
+#endif
     layout->addWidget(m_tabs);
 
     auto* btnLayout = new QHBoxLayout();
@@ -66,8 +70,10 @@ void OptionsDialog::accept()
 
     m_settings->setRulerMeasurement(m_rulerUnitCombo->currentIndex());
 
+#ifdef Document_Editor_HAVE_TTS
     m_settings->setTtsVoice(m_voiceCombo->currentIndex());
     m_settings->setTtsSpeed(m_speedSpin->value());
+#endif
 
     QDialog::accept();
 }
@@ -229,8 +235,8 @@ QWidget* OptionsDialog::createRulerTab()
 QWidget* OptionsDialog::createTtsTab()
 {
     auto* widget = new QWidget();
+#ifdef Document_Editor_HAVE_TTS
     auto* layout = new QFormLayout(widget);
-
     auto* voiceCombo = new QComboBox();
     QTextToSpeech tts;
     const QList<QVoice> voices = tts.availableVoices();
@@ -248,6 +254,6 @@ QWidget* OptionsDialog::createTtsTab()
     speedSpin->setValue(m_settings->ttsSpeed());
     layout->addRow(tr("Speed:"), speedSpin);
     m_speedSpin = speedSpin;
-
+#endif
     return widget;
 }

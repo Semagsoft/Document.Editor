@@ -58,7 +58,9 @@
 #include "utils/NetworkUtils.h"
 #include "utils/SpellChecker.h"
 #include "utils/TextUtils.h"
+#ifdef Document_Editor_HAVE_TTS
 #include <QTextToSpeech>
+#endif
 
 static QTextDocument::FindFlags buildFindFlags(
     bool matchCase, bool wholeWord = false, bool backward = false)
@@ -160,8 +162,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
     m_spellChecker = std::make_shared<SpellChecker>();
 
     // Text-to-speech
+#ifdef Document_Editor_HAVE_TTS
     m_tts = new QTextToSpeech(this);
     applyTtsSettings();
+#endif
 
     // Zoom debounce timer
     m_zoomDebounceTimer = new QTimer(this);
@@ -283,6 +287,7 @@ void MainWindow::applyEditorSettings(DocumentEditor* editor)
 
 void MainWindow::applyTtsSettings()
 {
+#ifdef Document_Editor_HAVE_TTS
     if (!m_tts)
         return;
     const QList<QVoice> voices = m_tts->availableVoices();
@@ -290,6 +295,7 @@ void MainWindow::applyTtsSettings()
     if (idx >= 0 && idx < voices.size())
         m_tts->setVoice(voices.at(idx));
     m_tts->setRate(m_settings->ttsSpeed() / 10.0);
+#endif
 }
 
 void MainWindow::applyTheme(ThemeManager::Theme theme)
@@ -1037,6 +1043,7 @@ void MainWindow::connectReviewActions()
             tr("Words: %1\nCharacters: %2\nSelected characters: %3").arg(wc).arg(cc).arg(selected));
     });
     connect(m_actionManager->ttsAction(), &QAction::triggered, this, [this]() {
+#ifdef Document_Editor_HAVE_TTS
         if (!currentEditor())
             return;
         if (m_tts->state() == QTextToSpeech::Speaking)
@@ -1053,11 +1060,14 @@ void MainWindow::connectReviewActions()
             m_tts->say(text);
             m_actionManager->ttsAction()->setText(tr("Stop"));
         }
+#endif
     });
+#ifdef Document_Editor_HAVE_TTS
     connect(m_tts, &QTextToSpeech::stateChanged, this, [this](QTextToSpeech::State state) {
         if (state == QTextToSpeech::Ready || state == QTextToSpeech::Error)
             m_actionManager->ttsAction()->setText(tr("Speak"));
     });
+#endif
 }
 
 void MainWindow::connectViewActions()

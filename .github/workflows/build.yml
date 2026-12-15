@@ -22,7 +22,7 @@ jobs:
         uses: jurplel/install-qt-action@v3
         with:
           version: ${{ matrix.qt_version }}
-          modules: qtnetwork qttexttospeech qtcharts
+          modules: qtcharts qtprintsupport
 
       - name: Install system dependencies
         run: |
@@ -78,7 +78,7 @@ jobs:
         uses: jurplel/install-qt-action@v3
         with:
           version: '6.8.0'
-          modules: qtnetwork qttexttospeech qtcharts
+          modules: qtcharts qtprintsupport
 
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -102,7 +102,7 @@ jobs:
         with:
           version: '6.8.0'
           arch: win64_msvc2022_64
-          modules: qtnetwork qttexttospeech qtcharts
+          modules: qtcharts qtprintsupport
 
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -131,7 +131,7 @@ jobs:
         uses: jurplel/install-qt-action@v3
         with:
           version: '6.8.0'
-          modules: qtnetwork qttexttospeech qtcharts
+          modules: qtcharts qtprintsupport
 
       - name: Configure CMake (Clang + sanitizers)
         run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
@@ -163,7 +163,7 @@ jobs:
         uses: jurplel/install-qt-action@v3
         with:
           version: '6.8.0'
-          modules: qtnetwork qttexttospeech qtcharts
+          modules: qtcharts qtprintsupport
 
       - name: Configure CMake (clang + ASan + UBSan)
         run: |
