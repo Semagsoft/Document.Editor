@@ -42,9 +42,13 @@ set(SOURCES
     utils/NetworkUtils.cpp
     utils/SpellChecker.cpp
     converters/FtpClient.cpp
+    converters/DocxNumberingParser.cpp
+    converters/DocxParagraphParser.cpp
+    converters/DocxReader.cpp
+    converters/DocxTableParser.cpp
+    converters/DocxXmlUtils.cpp
     converters/XamlConverter.cpp
     converters/RtfConverter.cpp
-    converters/DocxReader.cpp
     converters/DocxWriter.cpp
     plugins/PluginManager.cpp
     plugins/PluginContext.cpp
@@ -101,8 +105,12 @@ set(HEADERS
     converters/FtpClient.h
     converters/XamlConverter.h
     converters/RtfConverter.h
-    converters/DocxConverter.h
     converters/DocxCommon.h
+    converters/DocxConverter.h
+    converters/DocxNumberingParser.h
+    converters/DocxParagraphParser.h
+    converters/DocxTableParser.h
+    converters/DocxXmlUtils.h
     plugins/IPlugin.h
     plugins/PluginManager.h
     plugins/PluginContext.h
