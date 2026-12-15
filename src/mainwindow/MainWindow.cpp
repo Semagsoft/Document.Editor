@@ -23,6 +23,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFontDialog>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
 #include <QInputDialog>
@@ -41,7 +42,6 @@
 #include <QTimer>
 #include <QToolBar>
 #include <QUrl>
-#include <QHBoxLayout>
 #include <QVBoxLayout>
 
 #include "dialogs/AboutDialog.h"
@@ -1202,7 +1202,10 @@ void MainWindow::connectHelpActions()
                     .arg(names.join(QStringLiteral("\n"))));
         }
     });
-    connect(m_actionManager->keyboardShortcutsAction(), &QAction::triggered, this, &MainWindow::showKeyboardShortcuts);
+    connect(m_actionManager->keyboardShortcutsAction(),
+        &QAction::triggered,
+        this,
+        &MainWindow::showKeyboardShortcuts);
 }
 
 void MainWindow::connectEditorActionSignals(DocumentEditor* editor)
@@ -1571,7 +1574,11 @@ void MainWindow::showKeyboardShortcuts()
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
 
     // Collect (action name, shortcut) pairs.
-    struct ShortcutEntry { QString name; QKeySequence seq; };
+    struct ShortcutEntry
+    {
+        QString name;
+        QKeySequence seq;
+    };
     QList<ShortcutEntry> entries = {
         {tr("New"), m_actionManager->newAction()->shortcut()},
         {tr("Open…"), m_actionManager->openAction()->shortcut()},
@@ -1601,7 +1608,8 @@ void MainWindow::showKeyboardShortcuts()
     for (int i = 0; i < entries.size(); ++i)
     {
         table->setItem(i, 0, new QTableWidgetItem(entries[i].name));
-        table->setItem(i, 1, new QTableWidgetItem(entries[i].seq.toString(QKeySequence::NativeText)));
+        table->setItem(
+            i, 1, new QTableWidgetItem(entries[i].seq.toString(QKeySequence::NativeText)));
     }
 
     layout->addWidget(table);
@@ -1684,16 +1692,17 @@ void MainWindow::showWelcomeDialog()
 
     QPointer<QDialog> safeDlg(dlg);
     bool newDocRequested = false;
-    connect(list, &QListWidget::itemDoubleClicked, this, [this, safeDlg, list](QListWidgetItem* item) {
-        if (!safeDlg)
-            return;
-        QString file = item->data(Qt::UserRole).toString();
-        if (!file.isEmpty())
-        {
-            safeDlg->accept();
-            m_docService->openDocument(file);
-        }
-    });
+    connect(
+        list, &QListWidget::itemDoubleClicked, this, [this, safeDlg, list](QListWidgetItem* item) {
+            if (!safeDlg)
+                return;
+            QString file = item->data(Qt::UserRole).toString();
+            if (!file.isEmpty())
+            {
+                safeDlg->accept();
+                m_docService->openDocument(file);
+            }
+        });
     connect(newBtn, &QPushButton::clicked, this, [safeDlg, &newDocRequested]() {
         newDocRequested = true;
         if (safeDlg)

@@ -29,7 +29,8 @@ StatusBarManager::StatusBarManager(QStatusBar* statusBar, QObject* parent)
 
 void StatusBarManager::setAutosaveStatus(const QString& status)
 {
-    m_autosaveLabel->setText(status.isEmpty() ? QStringLiteral(" ") : QStringLiteral(" %1 ").arg(status));
+    m_autosaveLabel->setText(
+        status.isEmpty() ? QStringLiteral(" ") : QStringLiteral(" %1 ").arg(status));
 }
 
 void StatusBarManager::setLineColumn(int line, int column, int totalLines, int totalColumns)
