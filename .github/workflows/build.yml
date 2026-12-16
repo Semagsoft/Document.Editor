@@ -89,7 +89,10 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v3
         with:
-          version: '6.8.0'
+          # 6.9.3+ required on macos-latest (macOS 26): Qt <=6.8 links the
+          # AGL framework removed from the macOS 26 SDK (QTBUG-137687,
+          # fixed in 6.9.2; 6.8.4 is commercial-only and not on aqt).
+          version: '6.9.3'
           modules: qtcharts
 
       - name: Configure CMake
