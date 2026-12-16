@@ -84,8 +84,8 @@ add_subdirectory(src)
 # clang links its own compiler-rt static ASan runtime instead.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang"
         AND CMAKE_CXX_FLAGS MATCHES "fsanitize=address")
-    list(REMOVE_ITEM CMAKE_C_IMPLICit_LINK_LIBRARIES asan ubsan)
-    list(REMOVE_ITEM CMAKE_CXX_IMPLICit_LINK_LIBRARIES asan ubsan)
+    list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES asan ubsan)
+    list(REMOVE_ITEM CMAKE_CXX_IMPLICIT_LINK_LIBRARIES asan ubsan)
 endif()
 
 # Example plugin — built so the plugin loading path is exercised.
