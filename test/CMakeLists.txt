@@ -74,7 +74,12 @@ add_document_editor_test(test_RoundTrip test_RoundTrip.cpp)
 # Run manually:
 #   ./build/test/test_DocxFuzzer -max_len=100000 -max_total_time=60 ./corpus
 # ---------------------------------------------------------------------------
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+# Upstream Clang only (STREQUAL, not MATCHES): AppleClang (Xcode) also
+# matches "Clang" as a substring, but Apple's toolchain ships no libFuzzer
+# runtime (libclang_rt.fuzzer_osx.a is absent), so linking this target fails
+# on macOS. Homebrew LLVM clang reports compiler id "Clang" and does ship
+# the runtime, so manual fuzzing on macOS still works with it.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     add_executable(test_DocxFuzzer test_DocxFuzzer.cpp)
     target_link_libraries(test_DocxFuzzer PRIVATE de_objects)
     target_compile_options(test_DocxFuzzer PRIVATE
@@ -84,5 +89,5 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         -fsanitize=fuzzer,address,undefined
         -fno-omit-frame-pointer)
 else()
-    message(STATUS "test_DocxFuzzer skipped: requires clang++ (current CXX: ${CMAKE_CXX_COMPILER_ID})")
+    message(STATUS "test_DocxFuzzer skipped: requires upstream clang++ (current CXX: ${CMAKE_CXX_COMPILER_ID}; AppleClang/Xcode ships no libFuzzer runtime)")
 endif()
