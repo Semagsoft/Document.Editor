@@ -148,6 +148,9 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build -C Release --output-on-failure
 
+      - name: Install NSIS
+        run: choco install nsis --yes
+
       - name: Package (NSIS)
         run: cpack -G NSIS --config build/CPackConfig.cmake
 
