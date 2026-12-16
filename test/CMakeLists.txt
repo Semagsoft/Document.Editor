@@ -36,10 +36,18 @@ add_document_editor_test(test_DocumentManager test_DocumentManager.cpp)
 
 # Plugin tests
 add_document_editor_test(test_PluginManager test_PluginManager.cpp)
+# The example plugin is copied next to the app binary by its post_build rule
+# ($<TARGET_FILE_DIR:Document.Editor>/plugins). Point the fixture there so the
+# test looks where the plugin actually lands on every generator:
+#   * single-config (Linux Make/Ninja):    build/src/plugins        ==
+#     ${CMAKE_BINARY_DIR}/src/plugins
+#   * multi-config (Windows VS/Ninja, macOS Xcode):
+#     build/src/<Config>/plugins           (the ${CMAKE_BINARY_DIR}/src/plugins
+#     form below is empty there, so the real plugin is never found).
 target_compile_definitions(test_PluginManager PRIVATE
-    PLUGIN_FIXTURE_DIR="${CMAKE_BINARY_DIR}/src/plugins")
+    PLUGIN_FIXTURE_DIR="$<TARGET_FILE_DIR:Document.Editor>/plugins")
 # The test loads the real example plugin; make sure it is built and copied
-# into the fixture directory first (no declared dependency existed before).
+# into the fixture directory first.
 if(TARGET ExamplePlugin)
     add_dependencies(test_PluginManager ExamplePlugin)
 endif()
