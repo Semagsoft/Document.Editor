@@ -600,6 +600,11 @@ void FtpClient::onDataFinished()
 {
     if (m_isUpload)
         return;
+    // The server may report disconnect before the final readyRead() is
+    // delivered to this client (platform-dependent, observed on macOS).
+    // Drain any data still in the socket before declaring the transfer done,
+    // otherwise tryFinalizeDownload() would commit an empty file.
+    m_dataBuffer += m_data->readAll();
     m_dataTransferDone = true;
     tryFinalizeDownload();
 }
