@@ -1,0 +1,210 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, master, cppqt6port ]
+  pull_request:
+    branches: [ main, master, cppqt6port ]
+
+jobs:
+  build:
+    strategy:
+      # Report every Qt leg even if one fails (default fail-fast cancels the
+      # remaining legs, hiding which versions are affected).
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        # NOTE: do not pin 6.7.0-6.7.2 here without the CMake workaround in
+        # the top-level CMakeLists.txt (qcomparehelpers.h IsFloatType_v
+        # multiple-definition bug, fixed in 6.7.3).
+        qt_version: ['6.5.3', '6.6.3', '6.7.3', '6.8.0']
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+          version: ${{ matrix.qt_version }}
+          modules: qtcharts
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libcups2-dev libgl1-mesa-dev libxkbcommon-dev
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      # Cap parallelism at 2: "--parallel" without a number passes unlimited
+      # -j to GNU make, launching every TU at once (~350 MB per compile);
+      # aggregate memory exceeds the runner's RAM and the OOM killer kills
+      # the build (exit 143, "Terminated") -- observed on the Qt 6.7.3/6.8.0
+      # legs, whose slower compiles overlap more. Never use bare --parallel
+      # with the Makefile generator.
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Test
+        # GitHub runners have no X server; every test constructs a QApplication,
+        # so use Qt's offscreen platform plugin to run headlessly.
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure --timeout 120
+
+      - name: Verify install
+        run: |
+          cmake --install build --prefix /tmp/de-install
+          test -x /tmp/de-install/bin/Document.Editor
+          test -f /tmp/de-install/share/applications/document-editor.desktop
+
+      - name: Package (TGZ)
+        run: cpack -G TGZ --config build/CPackConfig.cmake
+
+  format:
+    name: Check clang-format
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-format
+
+      - name: Verify clang-format compliance
+        run: |
+          find src test plugins/example \( -name '*.h' -o -name '*.cpp' \) -print0 \
+            | xargs -0 clang-format --dry-run --Werror
+
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+          # 6.9.3+ required on macos-latest (macOS 26): Qt <=6.8 links the
+          # AGL framework removed from the macOS 26 SDK (QTBUG-137687,
+          # fixed in 6.9.2; 6.8.4 is commercial-only and not on aqt).
+          version: '6.9.3'
+          modules: qtcharts
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      # Same parallelism cap as the Linux job (AUTOMOC unity TU memory).
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure --timeout 120
+
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+          version: '6.8.0'
+          arch: win64_msvc2022_64
+          modules: qtcharts
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel --config Release
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  fuzz:
+    name: DOCX fuzzer (libFuzzer + ASan + UBSan)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-18 clang++-18 libcups2-dev libgl1-mesa-dev libxkbcommon-dev
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+          version: '6.8.0'
+          modules: qtcharts
+
+      - name: Configure CMake (Clang + sanitizers)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
+
+      - name: Build fuzzer target
+        # --parallel without a number is unlimited (-j) under GNU make and
+        # OOM-kills concurrent compiles; cap it (see Linux build job).
+        run: cmake --build build --target test_DocxFuzzer --parallel 2
+
+      - name: Run DOCX fuzzer
+        run: |
+          # Seed corpus from the committed test fixture so the fuzzer starts
+          # from valid DOCX inputs instead of a blank slate.
+          cp -r ${{ github.workspace }}/test/corpus corpus
+          QT_QPA_PLATFORM=offscreen ./build/test/test_DocxFuzzer \
+            -max_len=100000 -max_total_time=60 ./corpus
+
+  sanitizers:
+    name: AddressSanitizer + UBSan (clang)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-18 clang++-18 libcups2-dev libgl1-mesa-dev libxkbcommon-dev
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+          version: '6.8.0'
+          modules: qtcharts
+
+      - name: Configure CMake (clang + ASan + UBSan)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build (all targets except the libFuzzer target)
+        run: |
+          cmake --build build --target \
+            Document.Editor \
+            test_TextUtils test_DpiUtils test_SpellChecker test_NetworkUtils \
+            test_XamlConverter test_RtfConverter test_DocxConverter test_MalformedInput \
+            test_FtpClient test_DocumentEditor test_DocumentManager test_PluginManager \
+            test_Settings test_ThemeManager test_SpellCheckHighlighter test_DocumentService \
+            test_RoundTrip --parallel 2
+
+      - name: Run test suite under sanitizers
+        env:
+          QT_QPA_PLATFORM: offscreen
+          # ASan needs to find symbolized stacks; UBSan halts on first issue.
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir build --output-on-failure --timeout 120
