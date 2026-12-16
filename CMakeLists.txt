@@ -78,6 +78,16 @@ endif()
 add_subdirectory(third_party/miniz)
 add_subdirectory(src)
 
+# Clang's -fsanitize=address links GCC's libasan.so dynamically on Ubuntu,
+# conflicting with clang's own ASan instrumentation ("incompatible ASan
+# runtimes"). Remove -lasan -lubsan from CMake's implicit link libraries so
+# clang links its own compiler-rt static ASan runtime instead.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+        AND CMAKE_CXX_FLAGS MATCHES "fsanitize=address")
+    list(REMOVE_ITEM CMAKE_C_IMPLICit_LINK_LIBRARIES asan ubsan)
+    list(REMOVE_ITEM CMAKE_CXX_IMPLICit_LINK_LIBRARIES asan ubsan)
+endif()
+
 # Example plugin — built so the plugin loading path is exercised.
 add_subdirectory(plugins/example)
 
