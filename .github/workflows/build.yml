@@ -38,8 +38,14 @@ jobs:
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
+      # Cap parallelism at 2: "--parallel" without a number passes unlimited
+      # -j to GNU make, launching every TU at once (~350 MB per compile);
+      # aggregate memory exceeds the runner's RAM and the OOM killer kills
+      # the build (exit 143, "Terminated") -- observed on the Qt 6.7.3/6.8.0
+      # legs, whose slower compiles overlap more. Never use bare --parallel
+      # with the Makefile generator.
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 2
 
       - name: Test
         # GitHub runners have no X server; every test constructs a QApplication,
@@ -89,8 +95,9 @@ jobs:
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
+      # Same parallelism cap as the Linux job (AUTOMOC unity TU memory).
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 2
 
       - name: Test
         env:
@@ -143,7 +150,9 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++-18
 
       - name: Build fuzzer target
-        run: cmake --build build --target test_DocxFuzzer --parallel
+        # --parallel without a number is unlimited (-j) under GNU make and
+        # OOM-kills concurrent compiles; cap it (see Linux build job).
+        run: cmake --build build --target test_DocxFuzzer --parallel 2
 
       - name: Run DOCX fuzzer
         run: |
@@ -187,7 +196,7 @@ jobs:
             test_XamlConverter test_RtfConverter test_DocxConverter test_MalformedInput \
             test_FtpClient test_DocumentEditor test_DocumentManager test_PluginManager \
             test_Settings test_ThemeManager test_SpellCheckHighlighter test_DocumentService \
-            test_RoundTrip --parallel
+            test_RoundTrip --parallel 2
 
       - name: Run test suite under sanitizers
         env:

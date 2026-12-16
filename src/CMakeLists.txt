@@ -130,6 +130,21 @@ set(RESOURCES
 # Document.Editor, every test target, and the DOCX fuzzer, but STATIC uses
 # conventional link semantics instead of the non-link-unit OBJECT type.
 add_library(de_objects STATIC ${SOURCES} ${HEADERS})
+
+# AUTOMOC compiles every Q_OBJECT class in this library into one unity TU
+# (de_objects_autogen/mocs_compilation.cpp) -- one of the longest-running
+# compiles in the build, and therefore a frequent victim when the OOM killer
+# terminates CI builds run with unlimited parallelism (exit 143,
+# "Terminated"; see the --parallel cap in .github/workflows/build.yml).
+# The file is generated metaobject boilerplate with no performance-sensitive
+# code, so compile it at -O0: less optimizer memory/time, negligible
+# runtime difference.
+if(NOT MSVC)
+    set_source_files_properties(
+        ${CMAKE_CURRENT_BINARY_DIR}/de_objects_autogen/mocs_compilation.cpp
+        PROPERTIES COMPILE_OPTIONS "-O0")
+endif()
+
 target_include_directories(de_objects PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(de_objects PUBLIC
     miniz
