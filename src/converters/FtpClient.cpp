@@ -191,6 +191,9 @@ void FtpClient::download(const QString& remoteUrl,
     m_dataTransferDone = false;
     m_controlTransferDone = false;
     m_finalized = false;
+    // Reset the download buffer here, at initiation -- NOT when the 150
+    // reply is processed (see startTransfer()).
+    m_dataBuffer.clear();
 
     // Reset sockets from any previous session: connectToHost() on an already
     // connected socket does not reliably start a fresh FTP session.
@@ -500,7 +503,11 @@ void FtpClient::startTransfer()
     {
         // Download: data arrives via onDataReadyRead until the server closes
         // the data channel (onDataFinished) or the 226 reply is processed.
-        m_dataBuffer.clear();
+        // Do NOT clear m_dataBuffer here: the server may send payload on the
+        // data socket before this client processes the 150 reply on the
+        // control socket (separate connections, no ordering guarantee), and
+        // onDataReadyRead() has then already buffered it. The buffer is
+        // reset when the download is initiated (download()).
     }
 }
 
