@@ -63,6 +63,13 @@ jobs:
       - name: Package (TGZ)
         run: cpack -G TGZ --config build/CPackConfig.cmake
 
+      - name: Upload Linux package
+        uses: actions/upload-artifact@v4
+        with:
+          name: document-editor-linux
+          path: |
+            *.tar.gz
+
   format:
     name: Check clang-format
     runs-on: ubuntu-latest
@@ -107,6 +114,16 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120
 
+      - name: Package (DMG)
+        run: cpack -G DragNDrop --config build/CPackConfig.cmake
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: document-editor-macos
+          path: |
+            *.dmg
+
   build-windows:
     runs-on: windows-latest
 
@@ -130,6 +147,16 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package (NSIS)
+        run: cpack -G NSIS --config build/CPackConfig.cmake
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: document-editor-windows
+          path: |
+            *.exe
 
   fuzz:
     name: DOCX fuzzer (libFuzzer + ASan + UBSan)
