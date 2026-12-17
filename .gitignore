@@ -19,6 +19,21 @@ ui_*.h
 *.swo
 *~
 
+# Visual Studio artifacts (from original VB.NET/WPF project)
+.vs/
+[Oo]bj/
+[Oo]bj/[Oo]ut/
+[Oo]ut/
+*.suo
+*.user
+*.sln
+*.vcxproj
+*.props
+*.targets
+*_Version.txt
+_Version.past
+*.Cache
+
 # OS
 .DS_Store
 Thumbs.db
