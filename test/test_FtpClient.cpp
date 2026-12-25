@@ -1,4 +1,5 @@
 #include "converters/FtpClient.h"
+
 #include <QHostAddress>
 #include <QSignalSpy>
 #include <QTcpServer>
@@ -47,10 +48,6 @@ public:
             QTcpSocket* s = dataServer.nextPendingConnection();
             s->setParent(this);
             data = s;
-            // Accumulate any uploaded payload and complete the transfer when the
-            // peer closes the data channel. The STOR/RETR command arrives on the
-            // control connection *after* this data connection is established, so
-            // the wiring must not depend on mode.
             connect(s, &QTcpSocket::readyRead, this, [this, s]() {
                 if (data == s)
                     uploaded += s->readAll();
@@ -275,6 +272,28 @@ private slots:
         QCOMPARE(m_server.uploaded, payload);
 
         QCOMPARE(m_server.completedTransfers, 2);
+        QVERIFY(!client.isBusy());
+    }
+
+    void testDownloadOverFtpsSetsSslFlag()
+    {
+        // An ftps:// URL must enable TLS on the client. We connect to a
+        // non-existent server so the transfer fails quickly, but the SSL flag
+        // should already be set before any network I/O completes.
+        FtpClient client;
+        QSignalSpy failSpy(&client, &FtpClient::transferFailed);
+
+        client.download(QStringLiteral("ftps://127.0.0.1:1/nonexistent"),
+            QStringLiteral("/tmp/ftps_nonexistent.bin"));
+
+        // SSL must be enabled for ftps:// URLs even though the connection
+        // will fail (nothing listening on port 1).
+        QVERIFY(client.usesSsl());
+        QVERIFY(client.isBusy());
+
+        // Wait for the connection to fail, then verify clean shutdown.
+        QTRY_COMPARE_WITH_TIMEOUT(failSpy.count(), 1, 5000);
+        QCOMPARE(failSpy.count(), 1);
         QVERIFY(!client.isBusy());
     }
 };

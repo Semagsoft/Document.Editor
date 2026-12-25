@@ -648,5 +648,9 @@ void FtpClient::onSslErrors(const QList<QSslError>& errors)
 {
     Q_UNUSED(errors);
     // Self-signed FTPS certificates are accepted; the channel is encrypted
-    // against passive network sniffing.
+    // against passive network sniffing. Qt aborts the TLS handshake unless
+    // ignoreSslErrors() is called in response to sslErrors(), so accept the
+    // errors on whichever socket emitted them.
+    if (auto* sock = qobject_cast<QSslSocket*>(sender()))
+        sock->ignoreSslErrors();
 }

@@ -51,8 +51,10 @@ An example plugin lives in `plugins/example`. Plugins declare
 in Options → Plugins. Plugins compiled against a different API version are
 refused before any plugin code runs.
 
-Note: the FTP import/export feature transfers in plaintext; the app warns
-before using it.
+FTP import/export supports both plaintext `ftp://` and FTPS (FTP over TLS,
+`ftps://`). FTPS encrypts both the control and data channels; self-signed
+server certificates are accepted so it works with typical user-configured
+servers. The app warns before using plaintext `ftp://`.
 
 ## License
 

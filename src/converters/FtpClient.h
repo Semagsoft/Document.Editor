@@ -81,7 +81,6 @@ private:
 
     // Buffer for reading
     QByteArray m_replyBuffer;
-    qint64 m_expectedBytes = 0;
     QByteArray m_dataBuffer;
     qint64 m_lastProgressBytes = 0;
 

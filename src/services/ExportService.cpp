@@ -74,10 +74,34 @@ void ExportService::exportEmail()
         QMessageBox::warning(m_parentWidget, tr("Export Error"), tr("Could not write file."));
         return;
     }
+    bool ok = false;
+    const QString from = QInputDialog::getText(
+        m_parentWidget, tr("Export to Email"), tr("From:"), QLineEdit::Normal, QString(), &ok);
+    if (!ok)
+        return;
+    const QString to = QInputDialog::getText(
+        m_parentWidget, tr("Export to Email"), tr("To:"), QLineEdit::Normal, QString(), &ok);
+    if (!ok)
+        return;
+    const QString subject = QInputDialog::getText(m_parentWidget,
+        tr("Export to Email"),
+        tr("Subject:"),
+        QLineEdit::Normal,
+        QStringLiteral("Document"),
+        &ok);
+    if (!ok)
+        return;
+    // Strip newlines from header values to prevent header injection.
+    auto sanitizeHeader = [](const QString& value) {
+        QString result = value;
+        result.replace(QLatin1Char('\n'), QLatin1Char(' '));
+        result.replace(QLatin1Char('\r'), QLatin1Char(' '));
+        return result;
+    };
     QTextStream out(&file);
-    out << QStringLiteral("From: user@example.com\n");
-    out << QStringLiteral("To: recipient@example.com\n");
-    out << QStringLiteral("Subject: Document\n");
+    out << QStringLiteral("From: %1\n").arg(sanitizeHeader(from));
+    out << QStringLiteral("To: %1\n").arg(sanitizeHeader(to));
+    out << QStringLiteral("Subject: %1\n").arg(sanitizeHeader(subject));
     out << QStringLiteral("MIME-Version: 1.0\n");
     out << QStringLiteral("Content-Type: text/html; charset=utf-8\n\n");
     out << editor->toHtml();
