@@ -93,9 +93,9 @@ QAction* ActionManager::importImageAction() const
 {
     return m_importImageAction;
 }
-QAction* ActionManager::exportWordpressAction() const
+QAction* ActionManager::exportHtmlAction() const
 {
-    return m_exportWordpressAction;
+    return m_exportHtmlAction;
 }
 QAction* ActionManager::exportEmailAction() const
 {
@@ -598,7 +598,7 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_importImageAction = m_importMenu->addAction(QObject::tr("&Image..."));
 
     m_exportMenu = m_fileMenu->addMenu(QObject::tr("E&xport"));
-    m_exportWordpressAction = m_exportMenu->addAction(QObject::tr("To &Wordpress..."));
+    m_exportHtmlAction = m_exportMenu->addAction(QObject::tr("&HTML..."));
     m_exportEmailAction = m_exportMenu->addAction(QObject::tr("To &Email..."));
     m_exportFtpAction = m_exportMenu->addAction(QObject::tr("To &FTP..."));
     m_exportMenu->addSeparator();
@@ -808,7 +808,7 @@ void ActionManager::setupIcons()
     m_importFtpAction->setIcon(icon(QStringLiteral("ftp")));
     m_importArchiveAction->setIcon(icon(QStringLiteral("archive")));
     m_importImageAction->setIcon(icon(QStringLiteral("image")));
-    m_exportWordpressAction->setIcon(icon(QStringLiteral("export")));
+    m_exportHtmlAction->setIcon(icon(QStringLiteral("export")));
     m_exportEmailAction->setIcon(icon(QStringLiteral("email")));
     m_exportFtpAction->setIcon(icon(QStringLiteral("ftp")));
     m_exportPdfAction->setIcon(icon(QStringLiteral("xps")));

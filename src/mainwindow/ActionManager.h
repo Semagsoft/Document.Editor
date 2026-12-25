@@ -46,7 +46,7 @@ public:
     QAction* importFtpAction() const;
     QAction* importArchiveAction() const;
     QAction* importImageAction() const;
-    QAction* exportWordpressAction() const;
+    QAction* exportHtmlAction() const;
     QAction* exportEmailAction() const;
     QAction* exportFtpAction() const;
     QAction* exportPdfAction() const;
@@ -206,7 +206,7 @@ private:
     QAction* m_importFtpAction = nullptr;
     QAction* m_importArchiveAction = nullptr;
     QAction* m_importImageAction = nullptr;
-    QAction* m_exportWordpressAction = nullptr;
+    QAction* m_exportHtmlAction = nullptr;
     QAction* m_exportEmailAction = nullptr;
     QAction* m_exportFtpAction = nullptr;
     QAction* m_exportPdfAction = nullptr;

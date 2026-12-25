@@ -272,9 +272,9 @@ void DocumentService::revertDocument()
 // Export forwarding (delegated to ExportService)
 // ---------------------------------------------------------------------------
 
-void DocumentService::exportWordpress()
+void DocumentService::exportHtml()
 {
-    m_exportService->exportWordpress();
+    m_exportService->exportHtml();
 }
 void DocumentService::exportEmail()
 {

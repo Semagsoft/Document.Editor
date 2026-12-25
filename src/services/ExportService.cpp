@@ -44,17 +44,17 @@ DocumentEditor* ExportService::activeEditor() const
     return m_docManager ? m_docManager->activeEditor() : nullptr;
 }
 
-void ExportService::exportWordpress()
+void ExportService::exportHtml()
 {
     DocumentEditor* editor = activeEditor();
     if (!editor)
         return;
     QString path = QFileDialog::getSaveFileName(
-        m_parentWidget, tr("Export to WordPress"), QString(), tr("HTML (*.html)"));
+        m_parentWidget, tr("Export as HTML"), QString(), tr("HTML (*.html)"));
     if (path.isEmpty())
         return;
     if (editor->saveToFile(path, false))
-        emit statusMessage(tr("Exported as HTML — import into WordPress"), 5000);
+        emit statusMessage(tr("Exported as HTML"), 5000);
     else
         QMessageBox::warning(m_parentWidget, tr("Export Error"), tr("Could not save HTML file."));
 }

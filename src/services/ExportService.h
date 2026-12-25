@@ -22,7 +22,7 @@ public:
         QObject* parent = nullptr);
     ~ExportService() override;
 
-    void exportWordpress();
+    void exportHtml();
     void exportEmail();
     void exportFtp();
     void exportPdf();

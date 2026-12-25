@@ -34,7 +34,7 @@ public:
     void revertDocument();
 
     // Export operations (delegated to ExportService)
-    void exportWordpress();
+    void exportHtml();
     void exportEmail();
     void exportFtp();
     void exportPdf();

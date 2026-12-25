@@ -405,10 +405,10 @@ void MainWindow::connectFileActions()
         m_docService,
         &DocumentService::importImage);
 
-    connect(m_actionManager->exportWordpressAction(),
+    connect(m_actionManager->exportHtmlAction(),
         &QAction::triggered,
         m_docService,
-        &DocumentService::exportWordpress);
+        &DocumentService::exportHtml);
     connect(m_actionManager->exportEmailAction(),
         &QAction::triggered,
         m_docService,

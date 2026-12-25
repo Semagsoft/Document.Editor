@@ -51,6 +51,61 @@ An example plugin lives in `plugins/example`. Plugins declare
 in Options → Plugins. Plugins compiled against a different API version are
 refused before any plugin code runs.
 
+### Writing a plugin
+
+A plugin is a shared library that exports a single class implementing `IPlugin`
+(`src/plugins/IPlugin.h`). The plugin must:
+
+1. **Inherit from `QObject` and `IPlugin`**, with `Q_OBJECT`, `Q_PLUGIN_METADATA`,
+   and `Q_INTERFACES(IPlugin)`:
+
+   ```cpp
+   class MyPlugin : public QObject, public IPlugin
+   {
+       Q_OBJECT
+       Q_PLUGIN_METADATA(IID "org.semagsoft.DocumentEditor.IPlugin" FILE "myplugin.json")
+       Q_INTERFACES(IPlugin)
+
+   public:
+       QString name() const override;
+       QString version() const override;
+       QString description() const override;
+       bool initialize(PluginContext* context) override;
+       void shutdown() override;
+   };
+   ```
+
+2. **Provide a JSON metadata file** (referenced by `Q_PLUGIN_METADATA`) with at
+   least `"name"`, `"version"`, `"description"`, and `"apiVersion"`:
+   ```json
+   {
+       "name": "MyPlugin",
+       "version": "1.0.0",
+       "description": "My Document.Editor plugin",
+       "apiVersion": 1
+   }
+   ```
+   The `"apiVersion"` must match `IPlugin::InterfaceVersion` (currently `1`),
+   or the plugin is refused before any plugin code runs.
+
+3. **Implement the `IPlugin` interface**:
+   - `name()` — unique plugin name (duplicates are refused)
+   - `version()` — user-facing version string
+   - `description()` — human-readable description
+   - `initialize(PluginContext*)` — called after loading; returns `false` to refuse
+   - `shutdown()` — called before unloading
+
+   `PluginContext` (`src/plugins/PluginContext.h`) gives the plugin access to the
+   `MainWindow`, `DocumentManager`, `Settings`, and `PluginManager`.
+
+4. **Build as a shared library** linking `Qt6::Core` and the source directory for
+   includes. Install the `.so`/`.dll`/`.dylib` into the `plugins/` directory next
+   to the `Document.Editor` binary so `PluginManager` can discover it.
+
+   See `plugins/example/CMakeLists.txt` for a complete working example, including
+   the Qt 6.7.0–6.7.2 linker workaround and the post-build copy rule that places
+   the plugin next to the app binary during development.
+
 FTP import/export supports both plaintext `ftp://` and FTPS (FTP over TLS,
 `ftps://`). FTPS encrypts both the control and data channels; self-signed
 server certificates are accepted so it works with typical user-configured

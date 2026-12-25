@@ -9,6 +9,9 @@
 #include <QImage>
 #include <QMainWindow>
 #include <QMdiArea>
+#include <QPainter>
+#include <QPixmap>
+#include <QPrinter>
 #include <QSet>
 #include <QSignalSpy>
 #include <QStatusBar>
@@ -16,6 +19,8 @@
 #include <QTemporaryFile>
 #include <QTest>
 #include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTextFragment>
 #include <QWidget>
 
@@ -191,6 +196,104 @@ private slots:
             }
         }
         QCOMPARE(names.size(), 2);
+    }
+
+    void testExportArchiveWithEditor()
+    {
+        m_service->newDocument();
+        DocumentEditor* editor = m_docManager->activeEditor();
+        QVERIFY(editor != nullptr);
+
+        QTextCursor cursor(editor->document());
+        cursor.insertText(QStringLiteral("test content for archive export"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString docPath = dir.path() + QStringLiteral("/document.xaml");
+        QVERIFY(editor->saveToFile(docPath, false));
+
+        const QString archivePath = dir.path() + QStringLiteral("/document.zip");
+        const ArchiveService::ExportResult res =
+            ArchiveService::runArchiveExport(docPath, archivePath);
+        QVERIFY(res.success);
+        QVERIFY(!res.toolMissing);
+        QVERIFY(QFile::exists(archivePath));
+    }
+
+    void testExportPdfWithEditor()
+    {
+        m_service->newDocument();
+        DocumentEditor* editor = m_docManager->activeEditor();
+        QVERIFY(editor != nullptr);
+
+        QTextCursor cursor(editor->document());
+        cursor.insertText(QStringLiteral("test content for PDF export"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString pdfPath = dir.path() + QStringLiteral("/document.pdf");
+
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setOutputFormat(QPrinter::PdfFormat);
+        printer.setOutputFileName(pdfPath);
+        editor->document()->print(&printer);
+
+        QVERIFY(QFile::exists(pdfPath));
+        QFile file(pdfPath);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.read(5), QByteArrayLiteral("%PDF-"));
+    }
+
+    void testExportImageWithEditor()
+    {
+        m_service->newDocument();
+        DocumentEditor* editor = m_docManager->activeEditor();
+        QVERIFY(editor != nullptr);
+
+        QTextCursor cursor(editor->document());
+        cursor.insertText(QStringLiteral("test content for image export"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString imagePath = dir.path() + QStringLiteral("/document.png");
+
+        QTextDocument* doc = editor->document();
+        QSizeF pageSize = doc->pageSize();
+        QPixmap pixmap(qRound(pageSize.width()), qRound(pageSize.height()));
+        pixmap.fill(Qt::white);
+        QPainter painter(&pixmap);
+        doc->drawContents(&painter);
+        painter.end();
+
+        QVERIFY(pixmap.save(imagePath));
+        QVERIFY(QFile::exists(imagePath));
+    }
+
+    void testExportSoundWithEditor()
+    {
+        m_service->newDocument();
+        DocumentEditor* editor = m_docManager->activeEditor();
+        QVERIFY(editor != nullptr);
+
+        QTextCursor cursor(editor->document());
+        cursor.insertText(QStringLiteral("test content for sound export"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString wavPath = dir.path() + QStringLiteral("/document.wav");
+
+        // Skip if no speech synthesis engine is installed.
+        const bool hasEspeak = QFile::exists(QStringLiteral("/usr/bin/espeak"));
+        const bool hasSpdSay = QFile::exists(QStringLiteral("/usr/bin/spd-say"));
+        if (!hasEspeak && !hasSpdSay)
+        {
+            QSKIP("No speech synthesis engine (espeak/spd-say) installed");
+        }
+
+        const ArchiveService::SoundResult res = ArchiveService::runSoundExport(
+            wavPath, QStringLiteral("test content for sound export"));
+        QVERIFY(res.success);
+        QVERIFY(QFile::exists(wavPath));
     }
 
     void testArchiveToolDetection()
