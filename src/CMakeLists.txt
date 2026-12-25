@@ -18,6 +18,7 @@ set(SOURCES
     widgets/RulerWidget.cpp
     widgets/TableGridPicker.cpp
     widgets/SymbolPicker.cpp
+    widgets/RibbonBar.cpp
 
     utils/DpiUtils.cpp
     dialogs/AboutDialog.cpp
@@ -80,6 +81,7 @@ set(HEADERS
     widgets/RulerWidget.h
     widgets/TableGridPicker.h
     widgets/SymbolPicker.h
+    widgets/RibbonBar.h
 
     utils/DpiUtils.h
     dialogs/AboutDialog.h

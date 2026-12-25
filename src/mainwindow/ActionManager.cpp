@@ -787,12 +787,35 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_aboutAction = m_helpMenu->addAction(QObject::tr("&About Document.Editor..."));
 
     setupIcons();
+
+    // Widgets that were previously created in setupToolBars() (now unused
+    // because the ribbon replaces the toolbars). They are owned by
+    // ActionManager and referenced by updateEditorActions() and the RibbonBar.
+    m_fontCombo = new QComboBox();
+    m_fontCombo->setMinimumWidth(150);
+    m_fontCombo->setEditable(false);
+    const QStringList families = QFontDatabase::families();
+    for (const QString& family : families)
+        m_fontCombo->addItem(family);
+
+    m_fontSizeCombo = new QComboBox();
+    m_fontSizeCombo->setEditable(true);
+    m_fontSizeCombo->setMinimumWidth(60);
+    const int sizes[] = {8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72};
+    for (int size : sizes)
+        m_fontSizeCombo->addItem(QString::number(size));
+
+    m_zoomSlider = new QSlider(Qt::Horizontal);
+    m_zoomSlider->setRange(10, 500);
+    m_zoomSlider->setValue(100);
+    m_zoomSlider->setFixedWidth(120);
+
+    m_zoomLabel = new QLabel(QStringLiteral(" 100%"));
 }
 
 void ActionManager::setupIcons()
 {
     m_newAction->setIcon(icon(QStringLiteral("new")));
-    m_openAction->setIcon(icon(QStringLiteral("open")));
     m_closeAction->setIcon(icon(QStringLiteral("close")));
     m_closeAllAction->setIcon(icon(QStringLiteral("close")));
     m_closeAllButThisAction->setIcon(icon(QStringLiteral("close")));
@@ -898,20 +921,7 @@ void ActionManager::setupToolBars(QMainWindow* mainWindow)
     m_fontToolBar = mainWindow->addToolBar(QObject::tr("Font"));
     m_fontToolBar->setObjectName(QStringLiteral("FontToolBar"));
 
-    m_fontCombo = new QComboBox(m_fontToolBar);
-    m_fontCombo->setMinimumWidth(150);
-    m_fontCombo->setEditable(false);
-    const QStringList families = QFontDatabase::families();
-    for (const QString& family : families)
-        m_fontCombo->addItem(family);
     m_fontToolBar->addWidget(m_fontCombo);
-
-    m_fontSizeCombo = new QComboBox(m_fontToolBar);
-    m_fontSizeCombo->setEditable(true);
-    m_fontSizeCombo->setMinimumWidth(60);
-    const int sizes[] = {8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72};
-    for (int size : sizes)
-        m_fontSizeCombo->addItem(QString::number(size));
     m_fontToolBar->addWidget(m_fontSizeCombo);
 
     m_fontToolBar->addSeparator();
@@ -983,15 +993,10 @@ void ActionManager::setupToolBars(QMainWindow* mainWindow)
     m_zoomToolBar->addAction(m_zoomOutAction);
     m_zoomToolBar->addAction(m_zoomResetAction);
 
-    m_zoomSlider = new QSlider(Qt::Horizontal, m_zoomToolBar);
-    m_zoomSlider->setRange(10, 500);
-    m_zoomSlider->setValue(100);
-    m_zoomSlider->setFixedWidth(120);
     m_zoomToolBar->addWidget(m_zoomSlider);
 
     m_zoomToolBar->addAction(m_zoomInAction);
 
-    m_zoomLabel = new QLabel(QStringLiteral(" 100%"), m_zoomToolBar);
     m_zoomToolBar->addWidget(m_zoomLabel);
 }
 

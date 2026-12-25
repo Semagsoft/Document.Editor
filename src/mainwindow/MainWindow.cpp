@@ -58,6 +58,7 @@
 #include "utils/NetworkUtils.h"
 #include "utils/SpellChecker.h"
 #include "utils/TextUtils.h"
+#include "widgets/RibbonBar.h"
 #ifdef Document_Editor_HAVE_TTS
 #include <QTextToSpeech>
 #endif
@@ -90,7 +91,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 
     m_actionManager = new ActionManager(this);
     m_actionManager->setupActions(this);
-    m_actionManager->setupToolBars(this);
+
+    // The ribbon replaces the traditional menu bar and toolbars.
+    createRibbonBar();
 
     createStatusBar();
 
@@ -342,6 +345,32 @@ void MainWindow::applyTabSettings()
 void MainWindow::createStatusBar()
 {
     m_statusBarManager = new StatusBarManager(statusBar(), this);
+}
+
+void MainWindow::createRibbonBar()
+{
+    // The ribbon replaces the menu bar entirely.
+    menuBar()->hide();
+
+    m_ribbonBar = new RibbonBar(m_actionManager, this);
+
+    // QMainWindow does not allow inserting a widget between the menu bar and
+    // the central widget, so re-wrap: place the ribbon above the existing
+    // central widget (the MDI area) inside a new container.
+    QWidget* existingCentral = centralWidget();
+    if (!existingCentral)
+        return;
+
+    auto* container = new QWidget(this);
+    auto* containerLayout = new QVBoxLayout(container);
+    containerLayout->setContentsMargins(0, 0, 0, 0);
+    containerLayout->setSpacing(0);
+    containerLayout->addWidget(m_ribbonBar);
+
+    existingCentral->setParent(nullptr);
+    containerLayout->addWidget(existingCentral);
+
+    setCentralWidget(container);
 }
 
 void MainWindow::connectActions()

@@ -22,6 +22,7 @@ class DocumentTab;
 class PluginManager;
 class PluginContext;
 class SpellChecker;
+class RibbonBar;
 #ifdef Document_Editor_HAVE_TTS
 class QTextToSpeech;
 #endif
@@ -50,6 +51,7 @@ protected:
 
 private:
     void createCentralArea();
+    void createRibbonBar();
     void createStatusBar();
 
     void connectActions();
@@ -93,6 +95,7 @@ private:
 
     // Core widgets
     QMdiArea* m_mdiArea = nullptr;
+    RibbonBar* m_ribbonBar = nullptr;
 
     // Managers
     ActionManager* m_actionManager = nullptr;
