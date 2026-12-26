@@ -84,6 +84,8 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     m_scrollArea->setWidget(m_pageContainer);
     layout->addWidget(m_scrollArea);
 
+    m_scrollArea->viewport()->installEventFilter(this);
+
     // Initial page container size will be set on first show/resize.
     updatePageContainerSize();
 
@@ -108,7 +110,7 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
         &DocumentTab::imageContextChanged);
 
     // Defer initial centering until the widget is shown and sized.
-    QTimer::singleShot(0, this, &DocumentTab::centerPageContainer);
+    QTimer::singleShot(250, this, &DocumentTab::centerPageContainer);
 }
 
 void DocumentTab::centerPageContainer()
@@ -120,6 +122,13 @@ void DocumentTab::centerPageContainer()
         const int y = qMax(0, (vp.height() - m_pageContainer->height()) / 2);
         m_pageContainer->move(x, y);
     }
+}
+
+bool DocumentTab::eventFilter(QObject* obj, QEvent* event)
+{
+    if (obj == m_scrollArea->viewport() && event->type() == QEvent::Resize)
+        centerPageContainer();
+    return QWidget::eventFilter(obj, event);
 }
 
 void DocumentTab::showEvent(QShowEvent* event)

@@ -71,6 +71,7 @@ private:
     void updateRulerChip();
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    bool eventFilter(QObject* obj, QEvent* event) override;
     void centerPageContainer();
     void updatePageContainerSize();
 
