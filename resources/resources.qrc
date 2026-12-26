@@ -64,6 +64,7 @@
         <file>icons/import.svg</file>
         <file>icons/export.svg</file>
         <file>icons/file.svg</file>
+        <file>icons/document.editor.svg</file>
         <file>icons/ftp.svg</file>
         <file>icons/email.svg</file>
         <file>icons/xps.svg</file>

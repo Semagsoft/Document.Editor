@@ -179,7 +179,7 @@ void RibbonBar::buildAppButton()
     m_appButton = new QToolButton(this);
     m_appButton->setObjectName(QStringLiteral("RibbonAppButton"));
     m_appButton->setText(tr("File"));
-    m_appButton->setIcon(icon(QStringLiteral("file")));
+    m_appButton->setIcon(icon(QStringLiteral("document.editor")));
     m_appButton->setIconSize(QSize(24, 24));
     m_appButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_appButton->setPopupMode(QToolButton::InstantPopup);
