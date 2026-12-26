@@ -31,6 +31,7 @@
 #include <QFontDialog>
 #include <QInputDialog>
 #include <QMenu>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QTextCursor>
 #include <QTime>
@@ -55,15 +56,18 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     layout->addWidget(m_ruler);
 
     m_scrollArea = new QScrollArea(this);
-    m_scrollArea->setWidgetResizable(true);
+    m_scrollArea->setWidgetResizable(false);
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scrollArea->setFrameShape(QFrame::NoFrame);
+    // Page surround (the "desk" around the sheet of paper).
+    QPalette vp = m_scrollArea->viewport()->palette();
+    vp.setColor(QPalette::Window, QColor(230, 230, 230));
+    m_scrollArea->viewport()->setPalette(vp);
     m_scrollArea->viewport()->setAutoFillBackground(true);
 
     m_editor = new DocumentEditor(this);
-    m_editor->setMinimumHeight(200);
-    m_editor->setMinimumWidth(200);
+    // DocumentEditor fixes itself to one sheet of paper; no min/max needed here.
 
     m_scrollArea->setWidget(m_editor);
     layout->addWidget(m_scrollArea);
@@ -87,6 +91,22 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
         &DocumentTab::tableContextChanged);
     connect(m_editor, &DocumentEditor::imageContextChanged, this,
         &DocumentTab::imageContextChanged);
+}
+
+void DocumentTab::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    // Center the sheet of paper within the scroll area viewport (the "desk").
+    // When the viewport is smaller than the page the editor keeps its fixed
+    // page size and the scroll bars appear; clamping at 0 keeps the page
+    // reachable.
+    if (m_editor && m_scrollArea)
+    {
+        const QRect vp = m_scrollArea->viewport()->rect();
+        const int x = qMax(0, (vp.width() - m_editor->width()) / 2);
+        const int y = qMax(0, (vp.height() - m_editor->height()) / 2);
+        m_editor->move(x, y);
+    }
 }
 
 DocumentEditor* DocumentTab::editor() const

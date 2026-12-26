@@ -36,6 +36,8 @@
 #include <QFontDatabase>
 #include <QKeyEvent>
 #include <QMimeData>
+#include <QPainter>
+#include <QPaintEvent>
 #include <QPrinter>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -158,6 +160,10 @@ DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
     frameFmt.setBottomMargin(m_pageMargins.bottom());
     doc->rootFrame()->setFrameFormat(frameFmt);
 
+    // The editor widget is exactly one sheet of paper: text wraps to the
+    // printable page width (WYSIWYG line breaking) instead of the viewport.
+    setFixedSize(qRound(pageSize.width()), qRound(pageSize.height()));
+
     // Default font
     m_baseFont = QFont(QStringLiteral("Segoe UI"), 12);
     setFont(m_baseFont);
@@ -181,6 +187,18 @@ DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
 
     connectDocumentSignals();
     updateStats();
+}
+
+void DocumentEditor::paintEvent(QPaintEvent* event)
+{
+    QTextEdit::paintEvent(event);
+
+    // Draw a subtle page border so the sheet stands out from the desk.
+    QPainter p(viewport());
+    p.setRenderHint(QPainter::Antialiasing, false);
+    p.setPen(QColor(190, 190, 190));
+    const QRect r = viewport()->rect();
+    p.drawRect(r.adjusted(0, 0, -1, -1));
 }
 
 void DocumentEditor::connectDocumentSignals()

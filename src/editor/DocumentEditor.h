@@ -34,6 +34,7 @@
 
 class SpellChecker;
 class SpellCheckHighlighter;
+class QPaintEvent;
 
 class DocumentEditor : public QTextEdit
 {
@@ -152,6 +153,7 @@ signals:
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
 
 private:
     void updateStats();
