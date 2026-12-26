@@ -826,8 +826,12 @@ void DocumentEditor::setPageBackground(const QColor& color)
     m_pageBackground = color;
     QPalette p = viewport()->palette();
     p.setColor(QPalette::Base, color);
+    p.setColor(QPalette::Window, color);
     viewport()->setPalette(p);
     viewport()->setAutoFillBackground(true);
+    // Force the background via stylesheet so it overrides any global
+    // theme stylesheet (e.g. dark.qss sets QTextEdit { background: #333337 }).
+    viewport()->setStyleSheet(QStringLiteral("background-color: %1;").arg(color.name()));
 }
 
 // ============================================================
