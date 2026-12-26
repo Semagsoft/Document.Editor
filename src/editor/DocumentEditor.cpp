@@ -164,6 +164,10 @@ DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
     // printable page width (WYSIWYG line breaking) instead of the viewport.
     setFixedSize(qRound(pageSize.width()), qRound(pageSize.height()));
 
+    // Apply the default page background (white) to the viewport so the sheet
+    // looks like paper on the desk, even with a dark theme.
+    setPageBackground(m_pageBackground);
+
     // Default font
     m_baseFont = QFont(QStringLiteral("Segoe UI"), 12);
     setFont(m_baseFont);
