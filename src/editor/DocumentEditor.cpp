@@ -827,6 +827,7 @@ void DocumentEditor::setPageBackground(const QColor& color)
     QPalette p = viewport()->palette();
     p.setColor(QPalette::Base, color);
     viewport()->setPalette(p);
+    viewport()->setAutoFillBackground(true);
 }
 
 // ============================================================
