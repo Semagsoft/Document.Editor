@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QAction>
+#include <QHash>
+#include <QList>
+#include <QString>
 #include <QWidget>
 class ActionManager;
 class QHBoxLayout;
@@ -11,6 +14,8 @@ class QGroupBox;
 class QComboBox;
 class QSlider;
 class QLabel;
+class QMenu;
+class QWidget;
 
 // RibbonBar replaces the traditional menu bar + toolbars with an Office-style
 // ribbon: an application button (File), a quick access toolbar, and tabbed
@@ -25,10 +30,39 @@ public:
     ~RibbonBar() override;
 
 private:
+    // Per-button data captured at creation, used by staged collapsing.
+    struct ButtonInfo {
+        QAction* action = nullptr;
+        QString label;
+        bool large = false;
+        bool iconOnlyBase = false;
+        int fullWidth = 0;
+    };
+    // One ribbon group plus its collapsed-state flyout button.
+    struct GroupInfo {
+        QWidget* page = nullptr;
+        QWidget* container = nullptr;
+        QHBoxLayout* groupsLayout = nullptr;
+        QGroupBox* group = nullptr;
+        QToolButton* collapseButton = nullptr;
+        QMenu* flyoutMenu = nullptr;
+        QWidget* flyoutHolder = nullptr;
+        QList<QToolButton*> buttons;
+        bool collapsed = false;
+    };
+
     ActionManager* m_actionManager = nullptr;
     QTabWidget* m_tabWidget = nullptr;
     QToolButton* m_appButton = nullptr;
     QToolBar* m_quickAccessToolbar = nullptr;
+    QHash<QToolButton*, ButtonInfo> m_buttonInfo;
+    QList<GroupInfo> m_groups;
+
+    void resizeEvent(QResizeEvent* event) override;
+    void applyCollapse();
+    void setGroupIconOnly(const GroupInfo& info, bool iconOnly);
+    int pageGroupsWidth(const QList<GroupInfo*>& groups) const;
+    QMenu* buildFlyoutMenu(GroupInfo* info);
 
     void buildRibbon();
     void buildAppButton();
@@ -36,7 +70,9 @@ private:
     QWidget* buildTabPage();
     QGroupBox* buildGroup(QWidget* parent, const QString& title);
 
-    QToolButton* makeToolButton(QAction* action, bool large = false);
+    QToolButton* makeToolButton(QAction* action, bool large = false,
+        const QString& shortText = QString(), bool iconOnly = false);
+    void finishTabPage(QHBoxLayout* groupsLayout);
     void addCommand(QGroupBox* group, QAction* action, bool large = false);
     void addCommandToLayout(QHBoxLayout* layout, QAction* action);
     void addWidgetToGroup(QGroupBox* group, QWidget* widget);

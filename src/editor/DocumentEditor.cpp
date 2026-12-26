@@ -346,7 +346,10 @@ void DocumentEditor::updateStats()
     m_selectedLine = blockNum;
     m_lineCount = totalBlocks;
     m_selectedColumn = col;
-    m_columnCount = maxCol;
+    // An empty line still has a column 1 (cursor position), so total
+    // columns must be at least 1 — otherwise the status bar would show
+    // "Col: 1 of 0" on a fresh/empty document.
+    m_columnCount = qMax(1, maxCol);
 
     // Word count
     QString text = doc->toPlainText();

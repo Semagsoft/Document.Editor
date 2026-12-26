@@ -38,6 +38,7 @@ public:
 
 signals:
     void titleChanged(const QString& title);
+    void cursorPositionChanged(int line, int column, int totalLines, int totalColumns);
 
 private:
     void createContextMenu();

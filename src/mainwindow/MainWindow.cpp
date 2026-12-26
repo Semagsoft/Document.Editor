@@ -320,6 +320,10 @@ void MainWindow::applyTheme(ThemeManager::Theme theme)
 void MainWindow::createCentralArea()
 {
     m_mdiArea = new QMdiArea(this);
+    // Paint the theme background (stylesheet `QMdiArea { background }` needs
+    // WA_StyledBackground; auto-fill covers the rest under glass mode).
+    m_mdiArea->setAttribute(Qt::WA_StyledBackground, true);
+    m_mdiArea->setAutoFillBackground(true);
     m_mdiArea->setViewMode(QMdiArea::TabbedView);
     m_mdiArea->setTabsMovable(true);
     m_mdiArea->setDocumentMode(true);
@@ -362,6 +366,9 @@ void MainWindow::createRibbonBar()
         return;
 
     auto* container = new QWidget(this);
+    // Theme-colored background behind ribbon + MDI area (see RibbonBar:
+    // with glass enabled, unpainted surfaces must not show through).
+    container->setAutoFillBackground(true);
     auto* containerLayout = new QVBoxLayout(container);
     containerLayout->setContentsMargins(0, 0, 0, 0);
     containerLayout->setSpacing(0);

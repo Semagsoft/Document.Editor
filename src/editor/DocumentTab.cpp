@@ -22,6 +22,10 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
       m_tabTitle(title.isEmpty() ? tr("Untitled") : title),
       m_recoveryId(QUuid::createUuid().toString(QUuid::WithoutBraces))
 {
+    // Theme-colored background (with glass enabled, unpainted surfaces
+    // would show through as black/wallpaper instead of the theme).
+    setAutoFillBackground(true);
+
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -35,6 +39,7 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scrollArea->setFrameShape(QFrame::NoFrame);
+    m_scrollArea->viewport()->setAutoFillBackground(true);
 
     m_editor = new DocumentEditor(this);
     m_editor->setMinimumHeight(200);
@@ -51,6 +56,11 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     connect(m_editor, &DocumentEditor::cursorPositionUpdated, this, [this]() {
         updateTitle();
         updateRulerChip();
+        if (m_editor)
+            emit cursorPositionChanged(m_editor->selectedLineNumber(),
+                m_editor->selectedColumnNumber(),
+                m_editor->lineCount(),
+                m_editor->columnCount());
     });
 }
 

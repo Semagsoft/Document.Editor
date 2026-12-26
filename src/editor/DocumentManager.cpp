@@ -280,6 +280,10 @@ void DocumentManager::setupSubWindow(QMdiSubWindow* subWindow, DocumentTab* tab)
         if (safeSubWindow)
             safeSubWindow->setWindowTitle(title);
     });
+    connect(tab, &DocumentTab::cursorPositionChanged, this,
+        [this](int line, int col, int totalLines, int totalColumns) {
+            emit statusLineColumnChanged(line, col, totalLines, totalColumns);
+        });
 }
 
 bool DocumentManager::eventFilter(QObject* obj, QEvent* event)

@@ -6,6 +6,7 @@
 #include <QComboBox>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QFile>
 #include <QIcon>
 #include <QLabel>
 #include <QMainWindow>
@@ -17,6 +18,20 @@
 
 static QIcon icon(const QString& name)
 {
+    // Prefer the .NET version's PNG icons (mid-tone shaded glyphs that read
+    // on both light and dark themes); fall back to SVG where the .NET set
+    // has no equivalent.
+    QIcon result;
+    bool found = false;
+    for (int size : {16, 32, 48}) {
+        const QString path = QStringLiteral(":/icons/%1%2.png").arg(name).arg(size);
+        if (QFile::exists(path)) {
+            result.addFile(path, QSize(size, size));
+            found = true;
+        }
+    }
+    if (found)
+        return result;
     return QIcon(QStringLiteral(":/icons/%1.svg").arg(name));
 }
 
@@ -757,6 +772,20 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_showStatusBarAction->setCheckable(true);
     m_showStatusBarAction->setChecked(true);
     m_viewMenu->addSeparator();
+
+    // Review actions. These were previously created in setupToolBars() on the
+    // Review toolbar, but setupToolBars() is no longer called because the ribbon
+    // replaces the traditional toolbars. The actions themselves are still
+    // referenced by updateEditorActions() and connectReviewActions(), so they
+    // must exist or the app crashes with a null QAction dereference.
+    m_spellCheckAction = new QAction(QObject::tr("Spell Check..."), this);
+    m_spellCheckAction->setIcon(icon(QStringLiteral("spellcheck")));
+    m_translateAction = new QAction(QObject::tr("Translate..."), this);
+    m_translateAction->setIcon(icon(QStringLiteral("translate")));
+    m_wordCountAction = new QAction(QObject::tr("Word Count"), this);
+    m_wordCountAction->setIcon(icon(QStringLiteral("wordcount")));
+    m_ttsAction = new QAction(QObject::tr("Speak"), this);
+    m_ttsAction->setIcon(icon(QStringLiteral("sound")));
 
     m_themeMenu = m_viewMenu->addMenu(QObject::tr("&Theme"));
     m_themeOffice2010Action = m_themeMenu->addAction(QObject::tr("Office 2010 &Blue"));

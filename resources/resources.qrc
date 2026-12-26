@@ -27,6 +27,7 @@
         <file>icons/fontcolor.svg</file>
         <file>icons/highlight.svg</file>
         <file>icons/clearformat.svg</file>
+        <file>icons/close.svg</file>
         <file>icons/alignleft.svg</file>
         <file>icons/aligncenter.svg</file>
         <file>icons/alignright.svg</file>
@@ -57,10 +58,12 @@
         <file>icons/wordcount.svg</file>
         <file>icons/zoomin.svg</file>
         <file>icons/zoomout.svg</file>
+        <file>icons/zoomreset.svg</file>
         <file>icons/ruler.svg</file>
         <file>icons/statusbar.svg</file>
         <file>icons/import.svg</file>
         <file>icons/export.svg</file>
+        <file>icons/file.svg</file>
         <file>icons/ftp.svg</file>
         <file>icons/email.svg</file>
         <file>icons/xps.svg</file>
@@ -85,5 +88,177 @@
         <file>templates/letter.dexml</file>
         <file>templates/report.dexml</file>
         <file>templates/businesscard.dexml</file>
+        <file>icons/about16.png</file>
+        <file>icons/about32.png</file>
+        <file>icons/about48.png</file>
+        <file>icons/aligncenter16.png</file>
+        <file>icons/aligncenter48.png</file>
+        <file>icons/alignjustify16.png</file>
+        <file>icons/alignjustify48.png</file>
+        <file>icons/alignleft16.png</file>
+        <file>icons/alignleft48.png</file>
+        <file>icons/alignright16.png</file>
+        <file>icons/alignright48.png</file>
+        <file>icons/archive16.png</file>
+        <file>icons/archive48.png</file>
+        <file>icons/bold16.png</file>
+        <file>icons/bold48.png</file>
+        <file>icons/bulletlist16.png</file>
+        <file>icons/bulletlist48.png</file>
+        <file>icons/chart16.png</file>
+        <file>icons/chart32.png</file>
+        <file>icons/chart48.png</file>
+        <file>icons/clearformat16.png</file>
+        <file>icons/clearformat32.png</file>
+        <file>icons/clearformat48.png</file>
+        <file>icons/close16.png</file>
+        <file>icons/close48.png</file>
+        <file>icons/close8.png</file>
+        <file>icons/copy16.png</file>
+        <file>icons/copy32.png</file>
+        <file>icons/copy48.png</file>
+        <file>icons/cut16.png</file>
+        <file>icons/cut32.png</file>
+        <file>icons/cut48.png</file>
+        <file>icons/date16.png</file>
+        <file>icons/date32.png</file>
+        <file>icons/date48.png</file>
+        <file>icons/delete16.png</file>
+        <file>icons/delete32.png</file>
+        <file>icons/delete48.png</file>
+        <file>icons/email16.png</file>
+        <file>icons/email48.png</file>
+        <file>icons/export16.png</file>
+        <file>icons/export32.png</file>
+        <file>icons/find16.png</file>
+        <file>icons/find32.png</file>
+        <file>icons/find48.png</file>
+        <file>icons/footer16.png</file>
+        <file>icons/footer32.png</file>
+        <file>icons/footer48.png</file>
+        <file>icons/ftp16.png</file>
+        <file>icons/ftp48.png</file>
+        <file>icons/goto16.png</file>
+        <file>icons/goto32.png</file>
+        <file>icons/goto48.png</file>
+        <file>icons/header16.png</file>
+        <file>icons/header32.png</file>
+        <file>icons/header48.png</file>
+        <file>icons/help16.png</file>
+        <file>icons/horizontalline16.png</file>
+        <file>icons/horizontalline32.png</file>
+        <file>icons/horizontalline48.png</file>
+        <file>icons/image16.png</file>
+        <file>icons/image32.png</file>
+        <file>icons/image48.png</file>
+        <file>icons/indentless16.png</file>
+        <file>icons/indentless48.png</file>
+        <file>icons/indentmore16.png</file>
+        <file>icons/indentmore48.png</file>
+        <file>icons/italic16.png</file>
+        <file>icons/italic48.png</file>
+        <file>icons/linespacing16.png</file>
+        <file>icons/linespacing32.png</file>
+        <file>icons/linespacing48.png</file>
+        <file>icons/link16.png</file>
+        <file>icons/link32.png</file>
+        <file>icons/link48.png</file>
+        <file>icons/ltr16.png</file>
+        <file>icons/ltr32.png</file>
+        <file>icons/ltr48.png</file>
+        <file>icons/new16.png</file>
+        <file>icons/new32.png</file>
+        <file>icons/new48.png</file>
+        <file>icons/numberlist16.png</file>
+        <file>icons/numberlist48.png</file>
+        <file>icons/options16.png</file>
+        <file>icons/options32.png</file>
+        <file>icons/options48.png</file>
+        <file>icons/pagebackground16.png</file>
+        <file>icons/pagebackground32.png</file>
+        <file>icons/pagebackground48.png</file>
+        <file>icons/pagemargins32.png</file>
+        <file>icons/pagemargins48.png</file>
+        <file>icons/pagesize32.png</file>
+        <file>icons/paste16.png</file>
+        <file>icons/paste32.png</file>
+        <file>icons/paste48.png</file>
+        <file>icons/print16.png</file>
+        <file>icons/print32.png</file>
+        <file>icons/print48.png</file>
+        <file>icons/redo16.png</file>
+        <file>icons/redo32.png</file>
+        <file>icons/redo48.png</file>
+        <file>icons/replace16.png</file>
+        <file>icons/replace32.png</file>
+        <file>icons/replace48.png</file>
+        <file>icons/rtl16.png</file>
+        <file>icons/rtl32.png</file>
+        <file>icons/rtl48.png</file>
+        <file>icons/ruler16.png</file>
+        <file>icons/ruler32.png</file>
+        <file>icons/ruler48.png</file>
+        <file>icons/save16.png</file>
+        <file>icons/save48.png</file>
+        <file>icons/saveas16.png</file>
+        <file>icons/saveas48.png</file>
+        <file>icons/selectall16.png</file>
+        <file>icons/selectall32.png</file>
+        <file>icons/selectall48.png</file>
+        <file>icons/shape16.png</file>
+        <file>icons/shape32.png</file>
+        <file>icons/shape48.png</file>
+        <file>icons/sound16.png</file>
+        <file>icons/sound48.png</file>
+        <file>icons/spellcheck16.png</file>
+        <file>icons/spellcheck32.png</file>
+        <file>icons/spellcheck48.png</file>
+        <file>icons/statusbar16.png</file>
+        <file>icons/statusbar32.png</file>
+        <file>icons/statusbar48.png</file>
+        <file>icons/strikethrough16.png</file>
+        <file>icons/strikethrough48.png</file>
+        <file>icons/subscript16.png</file>
+        <file>icons/subscript32.png</file>
+        <file>icons/subscript48.png</file>
+        <file>icons/superscript16.png</file>
+        <file>icons/superscript32.png</file>
+        <file>icons/superscript48.png</file>
+        <file>icons/symbol16.png</file>
+        <file>icons/symbol32.png</file>
+        <file>icons/symbol48.png</file>
+        <file>icons/table16.png</file>
+        <file>icons/table32.png</file>
+        <file>icons/table48.png</file>
+        <file>icons/time16.png</file>
+        <file>icons/time32.png</file>
+        <file>icons/time48.png</file>
+        <file>icons/translate16.png</file>
+        <file>icons/translate32.png</file>
+        <file>icons/translate48.png</file>
+        <file>icons/underline16.png</file>
+        <file>icons/underline48.png</file>
+        <file>icons/undo16.png</file>
+        <file>icons/undo32.png</file>
+        <file>icons/undo48.png</file>
+        <file>icons/updates16.png</file>
+        <file>icons/updates48.png</file>
+        <file>icons/video16.png</file>
+        <file>icons/video32.png</file>
+        <file>icons/video48.png</file>
+        <file>icons/website16.png</file>
+        <file>icons/website32.png</file>
+        <file>icons/website48.png</file>
+        <file>icons/xps16.png</file>
+        <file>icons/xps48.png</file>
+        <file>icons/zoomin16.png</file>
+        <file>icons/zoomin32.png</file>
+        <file>icons/zoomin48.png</file>
+        <file>icons/zoomout16.png</file>
+        <file>icons/zoomout32.png</file>
+        <file>icons/zoomout48.png</file>
+        <file>icons/zoomreset16.png</file>
+        <file>icons/zoomreset32.png</file>
+        <file>icons/zoomreset48.png</file>
     </qresource>
 </RCC>
