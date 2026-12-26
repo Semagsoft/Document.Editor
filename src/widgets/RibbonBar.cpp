@@ -1021,6 +1021,11 @@ void RibbonBar::setImageTabVisible(bool visible)
 
     if (visible)
     {
+        // Image tab only activates when no table context is active — a cell
+        // can be both in a table and on an image, in which case the table
+        // tab takes precedence (it was set first by setTableTabVisible).
+        if (m_tableTabVisible())
+            return;
         m_contextTabBar->setCurrentIndex(1);
         m_contextTabBar->show();
         m_contextStack->show();
