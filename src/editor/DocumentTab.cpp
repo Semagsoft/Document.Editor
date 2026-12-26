@@ -33,6 +33,8 @@
 #include <QMenu>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QShowEvent>
+#include <QTimer>
 #include <QTextCursor>
 #include <QTime>
 #include <QUuid>
@@ -91,15 +93,13 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
         &DocumentTab::tableContextChanged);
     connect(m_editor, &DocumentEditor::imageContextChanged, this,
         &DocumentTab::imageContextChanged);
+
+    // Defer initial centering until the widget is shown and sized.
+    QTimer::singleShot(0, this, &DocumentTab::centerEditor);
 }
 
-void DocumentTab::resizeEvent(QResizeEvent* event)
+void DocumentTab::centerEditor()
 {
-    QWidget::resizeEvent(event);
-    // Center the sheet of paper within the scroll area viewport (the "desk").
-    // When the viewport is smaller than the page the editor keeps its fixed
-    // page size and the scroll bars appear; clamping at 0 keeps the page
-    // reachable.
     if (m_editor && m_scrollArea)
     {
         const QRect vp = m_scrollArea->viewport()->rect();
@@ -107,6 +107,18 @@ void DocumentTab::resizeEvent(QResizeEvent* event)
         const int y = qMax(0, (vp.height() - m_editor->height()) / 2);
         m_editor->move(x, y);
     }
+}
+
+void DocumentTab::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    centerEditor();
+}
+
+void DocumentTab::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    centerEditor();
 }
 
 DocumentEditor* DocumentTab::editor() const
