@@ -995,20 +995,29 @@ void RibbonBar::setTableTabVisible(bool visible)
 
     if (visible)
     {
+        // Option B: only the matching header shows at a time.
+        while (m_contextTabBar->count() > 0)
+            m_contextTabBar->removeTab(0);
+        m_contextTabBar->addTab(tr("Table"));
         m_contextTabBar->setCurrentIndex(0);
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(m_tablePage);
-        // Contextual content overlays the main content pane (same full
-        // width) but the main tab bar stays visible above it.
     }
     else
     {
-        // Only hide the whole contextual area if we're not showing the image tab.
         if (!m_imageTabVisible())
         {
             m_contextTabBar->hide();
             m_contextStack->hide();
+        }
+        else
+        {
+            // Switch to showing only the Image header.
+            while (m_contextTabBar->count() > 0)
+                m_contextTabBar->removeTab(0);
+            m_contextTabBar->addTab(tr("Image"));
+            m_contextTabBar->setCurrentIndex(0);
         }
     }
     updateContextualGeometry();
@@ -1021,12 +1030,14 @@ void RibbonBar::setImageTabVisible(bool visible)
 
     if (visible)
     {
-        // Image tab only activates when no table context is active — a cell
-        // can be both in a table and on an image, in which case the table
-        // tab takes precedence (it was set first by setTableTabVisible).
+        // Table takes precedence.
         if (m_tableTabVisible())
             return;
-        m_contextTabBar->setCurrentIndex(1);
+        // Option B: only the matching header shows at a time.
+        while (m_contextTabBar->count() > 0)
+            m_contextTabBar->removeTab(0);
+        m_contextTabBar->addTab(tr("Image"));
+        m_contextTabBar->setCurrentIndex(0);
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(m_imagePage);
@@ -1038,20 +1049,28 @@ void RibbonBar::setImageTabVisible(bool visible)
             m_contextTabBar->hide();
             m_contextStack->hide();
         }
+        else
+        {
+            // Switch to showing only the Table header.
+            while (m_contextTabBar->count() > 0)
+                m_contextTabBar->removeTab(0);
+            m_contextTabBar->addTab(tr("Table"));
+            m_contextTabBar->setCurrentIndex(0);
+        }
     }
     updateContextualGeometry();
 }
 
 bool RibbonBar::m_tableTabVisible()
 {
-    return m_contextTabBar && m_contextTabBar->isVisible()
-        && m_contextTabBar->currentIndex() == 0;
+    return m_contextStack && m_contextStack->isVisible()
+        && m_contextStack->currentWidget() == m_tablePage;
 }
 
 bool RibbonBar::m_imageTabVisible()
 {
-    return m_contextTabBar && m_contextTabBar->isVisible()
-        && m_contextTabBar->currentIndex() == 1;
+    return m_contextStack && m_contextStack->isVisible()
+        && m_contextStack->currentWidget() == m_imagePage;
 }
 
 void RibbonBar::setCurrentEditor(DocumentEditor* editor)
