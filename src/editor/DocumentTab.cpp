@@ -33,8 +33,8 @@
 #include <QMenu>
 #include <QResizeEvent>
 #include <QScrollArea>
-#include <QShowEvent>
-#include <QTimer>
+#include <QMenu>
+#include <QScrollArea>
 #include <QTextCursor>
 #include <QTime>
 #include <QUuid>
@@ -58,6 +58,7 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_scrollArea->setFrameShape(QFrame::NoFrame);
+    m_scrollArea->setAlignment(Qt::AlignCenter);
     // Page surround (the "desk" around the sheet of paper).
     QPalette vp = m_scrollArea->viewport()->palette();
     vp.setColor(QPalette::Window, QColor(230, 230, 230));
@@ -84,8 +85,6 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     m_scrollArea->setWidget(m_pageContainer);
     layout->addWidget(m_scrollArea);
 
-    m_scrollArea->viewport()->installEventFilter(this);
-
     // Initial page container size will be set on first show/resize.
     updatePageContainerSize();
 
@@ -108,39 +107,6 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
         &DocumentTab::tableContextChanged);
     connect(m_editor, &DocumentEditor::imageContextChanged, this,
         &DocumentTab::imageContextChanged);
-
-    // Defer initial centering until the widget is shown and sized.
-    QTimer::singleShot(250, this, &DocumentTab::centerPageContainer);
-}
-
-void DocumentTab::centerPageContainer()
-{
-    if (m_pageContainer && m_scrollArea)
-    {
-        const QRect vp = m_scrollArea->viewport()->rect();
-        const int x = qMax(0, (vp.width() - m_pageContainer->width()) / 2);
-        const int y = qMax(0, (vp.height() - m_pageContainer->height()) / 2);
-        m_pageContainer->move(x, y);
-    }
-}
-
-bool DocumentTab::eventFilter(QObject* obj, QEvent* event)
-{
-    if (obj == m_scrollArea->viewport() && event->type() == QEvent::Resize)
-        centerPageContainer();
-    return QWidget::eventFilter(obj, event);
-}
-
-void DocumentTab::showEvent(QShowEvent* event)
-{
-    QWidget::showEvent(event);
-    centerPageContainer();
-}
-
-void DocumentTab::resizeEvent(QResizeEvent* event)
-{
-    QWidget::resizeEvent(event);
-    centerPageContainer();
 }
 
 void DocumentTab::updatePageContainerSize()

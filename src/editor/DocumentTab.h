@@ -28,9 +28,6 @@
 class QScrollArea;
 class QVBoxLayout;
 class QMenu;
-class QResizeEvent;
-class QShowEvent;
-class QTimer;
 
 class DocumentEditor;
 class RulerWidget;
@@ -69,10 +66,6 @@ private:
     void createContextMenu();
     void updateTitle();
     void updateRulerChip();
-    void resizeEvent(QResizeEvent* event) override;
-    void showEvent(QShowEvent* event) override;
-    bool eventFilter(QObject* obj, QEvent* event) override;
-    void centerPageContainer();
     void updatePageContainerSize();
 
     DocumentEditor* m_editor = nullptr;
