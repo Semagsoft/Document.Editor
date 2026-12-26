@@ -156,6 +156,13 @@ void RibbonBar::buildRibbon()
     const int tabBarHeight = m_tabWidget->tabBar()->sizeHint().height();
     m_tabWidget->setFixedHeight(tabBarHeight + kRibbonBodyHeight + 12);
 
+    // Keep the ribbon at a stable height whether the main tab widget or the
+    // contextual content stack is active. The stack is positioned absolutely
+    // (setGeometry) and doesn't contribute to layout size, so without this
+    // the ribbon would collapse to just the top strip when m_tabWidget is
+    // hidden for a contextual tab.
+    setFixedHeight(40 + tabBarHeight + kRibbonBodyHeight + 12);
+
     mainLayout->addWidget(m_tabWidget);
 }
 
@@ -962,11 +969,15 @@ void RibbonBar::updateContextualGeometry()
     const int tabBarHeight = m_contextTabBar->sizeHint().height();
     const int barWidth = 150; // enough for "Table"/"Image" labels
 
-    // Top-right corner: tab bar at the top, content stack directly below it.
-    const int x = width() - barWidth;
-    m_contextTabBar->setGeometry(x, topStripHeight, barWidth, tabBarHeight);
-    m_contextStack->setGeometry(x, topStripHeight + tabBarHeight,
-        barWidth, kRibbonBodyHeight);
+    // Contextual tab header stays pinned to the top-right.
+    m_contextTabBar->setGeometry(width() - barWidth, topStripHeight,
+        barWidth, tabBarHeight);
+
+    // Contextual content takes the full ribbon body width, same as the
+    // main tabs' content pane. It sits directly below the top strip +
+    // contextual header height.
+    m_contextStack->setGeometry(0, topStripHeight + tabBarHeight,
+        width(), kRibbonBodyHeight);
 }
 
 void RibbonBar::setTableTabVisible(bool visible)
@@ -980,6 +991,9 @@ void RibbonBar::setTableTabVisible(bool visible)
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(m_tablePage);
+        // Contextual content takes over the full ribbon body width, so the
+        // main tab widget (header + content) steps aside while it's active.
+        m_tabWidget->hide();
     }
     else
     {
@@ -988,6 +1002,7 @@ void RibbonBar::setTableTabVisible(bool visible)
         {
             m_contextTabBar->hide();
             m_contextStack->hide();
+            m_tabWidget->show();
         }
     }
     updateContextualGeometry();
@@ -1004,6 +1019,7 @@ void RibbonBar::setImageTabVisible(bool visible)
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(m_imagePage);
+        m_tabWidget->hide();
     }
     else
     {
@@ -1011,6 +1027,7 @@ void RibbonBar::setImageTabVisible(bool visible)
         {
             m_contextTabBar->hide();
             m_contextStack->hide();
+            m_tabWidget->show();
         }
     }
     updateContextualGeometry();
