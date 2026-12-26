@@ -170,6 +170,40 @@ void DocumentEditor::connectDocumentSignals()
     connect(this, &QTextEdit::cursorPositionChanged, this, [this]() {
         scheduleStatsUpdate();
         emit cursorPositionUpdated();
+
+        // Contextual tab detection: table / image under the cursor.
+        QTextCursor cursor = textCursor();
+        if (!cursor.hasSelection())
+        {
+            QTextTable* table = cursor.currentTable();
+            bool inTable = (table != nullptr);
+            if (inTable != m_inTable)
+            {
+                m_inTable = inTable;
+                emit tableContextChanged(inTable);
+            }
+
+            bool onImage = cursor.charFormat().isImageFormat();
+            if (onImage != m_onImage)
+            {
+                m_onImage = onImage;
+                emit imageContextChanged(onImage);
+            }
+        }
+        else
+        {
+            // A text selection clears contextual state.
+            if (m_inTable)
+            {
+                m_inTable = false;
+                emit tableContextChanged(false);
+            }
+            if (m_onImage)
+            {
+                m_onImage = false;
+                emit imageContextChanged(false);
+            }
+        }
     });
 }
 
@@ -382,6 +416,93 @@ void DocumentEditor::updateStats()
             text.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
         m_wordCount = words.size();
     }
+}
+
+// ============================================================
+// Table operations (contextual tab)
+// ============================================================
+
+void DocumentEditor::insertTableRowAbove()
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table)
+        return;
+    const int row = table->cellAt(cursor).row();
+    table->insertRows(row, 1);
+    cursor = table->cellAt(row, 0).firstCursorPosition();
+    setTextCursor(cursor);
+}
+
+void DocumentEditor::insertTableRowBelow()
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table)
+        return;
+    const int row = table->cellAt(cursor).row();
+    table->insertRows(row + 1, 1);
+    cursor = table->cellAt(row + 1, 0).firstCursorPosition();
+    setTextCursor(cursor);
+}
+
+void DocumentEditor::deleteTableRow()
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table || table->rows() <= 1)
+        return;
+    const int row = table->cellAt(cursor).row();
+    table->removeRows(row, 1);
+    const int targetRow = qMin(row, table->rows() - 1);
+    cursor = table->cellAt(targetRow, 0).firstCursorPosition();
+    setTextCursor(cursor);
+}
+
+void DocumentEditor::insertTableColumnLeft()
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table)
+        return;
+    const int col = table->cellAt(cursor).column();
+    table->insertColumns(col, 1);
+}
+
+void DocumentEditor::insertTableColumnRight()
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table)
+        return;
+    const int col = table->cellAt(cursor).column();
+    table->insertColumns(col + 1, 1);
+}
+
+void DocumentEditor::deleteTableColumn()
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table || table->columns() <= 1)
+        return;
+    const int col = table->cellAt(cursor).column();
+    table->removeColumns(col, 1);
+}
+
+// ============================================================
+// Image operations (contextual tab)
+// ============================================================
+
+void DocumentEditor::resetImageSize()
+{
+    QTextCursor cursor = textCursor();
+    if (!cursor.charFormat().isImageFormat())
+        return;
+    QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+    // Width/height of 0 lets Qt render the image at its natural size.
+    fmt.setWidth(0);
+    fmt.setHeight(0);
+    cursor.mergeCharFormat(fmt);
 }
 
 int DocumentEditor::lineCount() const

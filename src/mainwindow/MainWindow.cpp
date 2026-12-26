@@ -1315,6 +1315,25 @@ void MainWindow::connectDocumentSignals()
         clearRecoveryFile(editor);
     });
     connect(m_docManager, &DocumentManager::activeTabChanged, this, [this](DocumentTab* tab) {
+        // Contextual tabs: show/hide the table/image ribbon tabs based on the
+        // active editor's cursor context. Reconnect when the tab changes.
+        if (m_contextTab)
+        {
+            disconnect(m_contextTab, &DocumentTab::tableContextChanged,
+                m_ribbonBar, &RibbonBar::setTableTabVisible);
+            disconnect(m_contextTab, &DocumentTab::imageContextChanged,
+                m_ribbonBar, &RibbonBar::setImageTabVisible);
+        }
+        m_contextTab = tab;
+        if (tab)
+        {
+            connect(tab, &DocumentTab::tableContextChanged,
+                m_ribbonBar, &RibbonBar::setTableTabVisible);
+            connect(tab, &DocumentTab::imageContextChanged,
+                m_ribbonBar, &RibbonBar::setImageTabVisible);
+        }
+        m_ribbonBar->setCurrentEditor(tab ? tab->editor() : nullptr);
+
         connectEditorActionSignals(tab ? tab->editor() : nullptr);
         m_actionManager->updateEditorActions(currentEditor(), m_docManager, m_statusBarManager);
         if (tab)

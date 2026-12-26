@@ -20,6 +20,7 @@
 ***************************************************************************/
 #include "RibbonBar.h"
 
+#include "editor/DocumentEditor.h"
 #include "mainwindow/ActionManager.h"
 
 #include <QAction>
@@ -143,6 +144,13 @@ void RibbonBar::buildRibbon()
     buildReviewTab();
     buildViewTab();
     buildHelpTab();
+
+    // Contextual tabs: built up front but hidden until the relevant object
+    // is selected (their indices are stored so they can be shown/hidden).
+    m_tableTabIndex = m_tabWidget->addTab(buildTableTab(), tr("Table"));
+    m_tabWidget->setTabVisible(m_tableTabIndex, false);
+    m_imageTabIndex = m_tabWidget->addTab(buildImageTab(), tr("Image"));
+    m_tabWidget->setTabVisible(m_imageTabIndex, false);
 
     // Cap the tab widget at tab bar + body + page margins (4 top + 8
     // bottom). Without this the pane stretches taller than the groups,
@@ -834,4 +842,108 @@ void RibbonBar::buildHelpTab()
 
     finishTabPage(groupsLayout);
     m_tabWidget->addTab(page, tr("Help"));
+}
+
+// ====================================================================
+// Contextual tab: Table
+// ====================================================================
+QWidget* RibbonBar::buildTableTab()
+{
+    auto* page = buildTabPage();
+    auto* container = page->findChild<QWidget*>(QStringLiteral("RibbonGroupsContainer"));
+    auto* groupsLayout = qobject_cast<QHBoxLayout*>(container->layout());
+
+    // Table actions operate on the current editor's table (set via
+    // setCurrentEditor()). The lambdas capture 'this' so they read the
+    // live editor pointer at trigger time.
+    auto* insertRowAbove = new QAction(tr("Insert Row Above"), this);
+    connect(insertRowAbove, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->insertTableRowAbove();
+    });
+    auto* insertRowBelow = new QAction(tr("Insert Row Below"), this);
+    connect(insertRowBelow, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->insertTableRowBelow();
+    });
+    auto* deleteRow = new QAction(tr("Delete Row"), this);
+    connect(deleteRow, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->deleteTableRow();
+    });
+    auto* insertColLeft = new QAction(tr("Insert Column Left"), this);
+    connect(insertColLeft, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->insertTableColumnLeft();
+    });
+    auto* insertColRight = new QAction(tr("Insert Column Right"), this);
+    connect(insertColRight, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->insertTableColumnRight();
+    });
+    auto* deleteCol = new QAction(tr("Delete Column"), this);
+    connect(deleteCol, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->deleteTableColumn();
+    });
+
+    // ---- Table ----
+    auto* tableGroup = buildGroup(page, tr("Table"));
+    auto* tableLayout = new QHBoxLayout(tableGroup);
+    tableLayout->setContentsMargins(4, 4, 4, 4);
+    tableLayout->setSpacing(4);
+    tableLayout->addWidget(makeToolButton(insertRowAbove));
+    tableLayout->addWidget(makeToolButton(insertRowBelow));
+    tableLayout->addWidget(makeToolButton(deleteRow));
+    tableLayout->addWidget(makeToolButton(insertColLeft));
+    tableLayout->addWidget(makeToolButton(insertColRight));
+    tableLayout->addWidget(makeToolButton(deleteCol));
+    groupsLayout->addWidget(tableGroup);
+
+    finishTabPage(groupsLayout);
+    return page;
+}
+
+// ====================================================================
+// Contextual tab: Image
+// ====================================================================
+QWidget* RibbonBar::buildImageTab()
+{
+    auto* page = buildTabPage();
+    auto* container = page->findChild<QWidget*>(QStringLiteral("RibbonGroupsContainer"));
+    auto* groupsLayout = qobject_cast<QHBoxLayout*>(container->layout());
+
+    auto* resetSize = new QAction(tr("Reset Size"), this);
+    connect(resetSize, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->resetImageSize();
+    });
+
+    // ---- Image ----
+    auto* imageGroup = buildGroup(page, tr("Image"));
+    auto* imageLayout = new QHBoxLayout(imageGroup);
+    imageLayout->setContentsMargins(4, 4, 4, 4);
+    imageLayout->setSpacing(4);
+    imageLayout->addWidget(makeToolButton(resetSize));
+    groupsLayout->addWidget(imageGroup);
+
+    finishTabPage(groupsLayout);
+    return page;
+}
+
+void RibbonBar::setTableTabVisible(bool visible)
+{
+    if (m_tableTabIndex >= 0)
+        m_tabWidget->setTabVisible(m_tableTabIndex, visible);
+}
+
+void RibbonBar::setImageTabVisible(bool visible)
+{
+    if (m_imageTabIndex >= 0)
+        m_tabWidget->setTabVisible(m_imageTabIndex, visible);
+}
+
+void RibbonBar::setCurrentEditor(DocumentEditor* editor)
+{
+    m_currentEditor = editor;
 }

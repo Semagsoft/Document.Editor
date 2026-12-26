@@ -36,6 +36,7 @@ class QSlider;
 class QLabel;
 class QMenu;
 class QWidget;
+class DocumentEditor;
 
 // RibbonBar replaces the traditional menu bar + toolbars with an Office-style
 // ribbon: an application button (File), a quick access toolbar, and tabbed
@@ -48,6 +49,12 @@ class RibbonBar : public QWidget
 public:
     explicit RibbonBar(ActionManager* actionManager, QWidget* parent = nullptr);
     ~RibbonBar() override;
+
+    // Contextual tab visibility (called by MainWindow when the active editor
+    // enters/leaves a table or image context).
+    void setTableTabVisible(bool visible);
+    void setImageTabVisible(bool visible);
+    void setCurrentEditor(DocumentEditor* editor);
 
 private:
     // Per-button data captured at creation, used by staged collapsing.
@@ -77,6 +84,9 @@ private:
     QToolBar* m_quickAccessToolbar = nullptr;
     QHash<QToolButton*, ButtonInfo> m_buttonInfo;
     QList<GroupInfo> m_groups;
+    int m_tableTabIndex = -1;
+    int m_imageTabIndex = -1;
+    DocumentEditor* m_currentEditor = nullptr;
 
     void resizeEvent(QResizeEvent* event) override;
     void applyCollapse();
@@ -103,4 +113,8 @@ private:
     void buildReviewTab();
     void buildViewTab();
     void buildHelpTab();
+
+    // Contextual tabs (shown only when the relevant object is selected).
+    QWidget* buildTableTab();
+    QWidget* buildImageTab();
 };

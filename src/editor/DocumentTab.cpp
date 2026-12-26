@@ -82,6 +82,11 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
                 m_editor->lineCount(),
                 m_editor->columnCount());
     });
+
+    connect(m_editor, &DocumentEditor::tableContextChanged, this,
+        &DocumentTab::tableContextChanged);
+    connect(m_editor, &DocumentEditor::imageContextChanged, this,
+        &DocumentTab::imageContextChanged);
 }
 
 DocumentEditor* DocumentTab::editor() const

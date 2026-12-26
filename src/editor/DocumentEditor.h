@@ -78,6 +78,17 @@ public:
     QTextCursor findWord(const QString& word, const QTextCursor& start = QTextCursor());
     void goToLine(int lineNumber);
 
+    // Table operations (contextual tab)
+    void insertTableRowAbove();
+    void insertTableRowBelow();
+    void deleteTableRow();
+    void insertTableColumnLeft();
+    void insertTableColumnRight();
+    void deleteTableColumn();
+
+    // Image operations (contextual tab)
+    void resetImageSize();
+
     // Formatting toggles
     void toggleBold();
     void toggleItalic();
@@ -133,6 +144,10 @@ public:
 signals:
     void modifiedChanged(bool changed);
     void cursorPositionUpdated();
+    // Emitted when the cursor enters or leaves a table.
+    void tableContextChanged(bool inTable);
+    // Emitted when the cursor moves onto or off an image.
+    void imageContextChanged(bool onImage);
     void saved(const QString& fileName);
 
 protected:
@@ -166,4 +181,8 @@ private:
     int m_wordCount = 0;
     int m_selectedLine = 0;
     int m_selectedColumn = 0;
+
+    // Context state (tracked to avoid redundant signal emissions)
+    bool m_inTable = false;
+    bool m_onImage = false;
 };

@@ -59,6 +59,8 @@ public:
 signals:
     void titleChanged(const QString& title);
     void cursorPositionChanged(int line, int column, int totalLines, int totalColumns);
+    void tableContextChanged(bool inTable);
+    void imageContextChanged(bool onImage);
 
 private:
     void createContextMenu();

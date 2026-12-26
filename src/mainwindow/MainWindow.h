@@ -137,6 +137,7 @@ private:
     qreal m_zoomPendingLevel = 1.0;
     QPointer<DocumentEditor> m_zoomPendingEditor;
     QPointer<DocumentEditor> m_actionSignalsEditor;
+    QPointer<DocumentTab> m_contextTab;
 
     // Find / replace live highlight
     QList<QTextEdit::ExtraSelection> m_findSelections;
