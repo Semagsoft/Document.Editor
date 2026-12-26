@@ -36,6 +36,7 @@
 #include <QFontDatabase>
 #include <QKeyEvent>
 #include <QMimeData>
+#include <QPrinter>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTextBlock>
@@ -126,10 +127,36 @@ DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
     setLineWrapMode(QTextEdit::WidgetWidth);
     setWordWrapMode(QTextOption::WordWrap);
 
+    // Default page size and margins come from the system default printer so
+    // new documents are WYSIWYG from startup (Letter in the US, A4 most
+    // elsewhere, with the printer's default margins). Fall back to Letter +
+    // 1-inch margins when no default printer is available.
     constexpr QSizeF kLetterSize(816, 1056);
+    QSizeF pageSize = kLetterSize;
+    QMarginsF pageMargins(96, 96, 96, 96); // 1 inch at 96 DPI
+    QPrinter printer(QPrinter::HighResolution);
+    if (printer.isValid())
+    {
+        const QPageSize ps = printer.pageLayout().pageSize();
+        if (ps.isValid())
+            pageSize = ps.sizePixels(96);
+        const QMarginsF pm = printer.pageLayout().marginsPixels(96);
+        if (pm.left() >= 0 && pm.top() >= 0 && pm.right() >= 0 && pm.bottom() >= 0)
+            pageMargins = pm;
+    }
     QTextDocument* doc = document();
-    doc->setPageSize(kLetterSize);
+    doc->setPageSize(pageSize);
     doc->setDocumentMargin(0);
+    // Apply margins to the root frame so new documents are WYSIWYG from
+    // startup (root frame margins default to 0 otherwise, which would clip
+    // content to the page edge despite m_pageMargins holding the right value).
+    m_pageMargins = pageMargins;
+    QTextFrameFormat frameFmt = doc->rootFrame()->frameFormat();
+    frameFmt.setLeftMargin(m_pageMargins.left());
+    frameFmt.setRightMargin(m_pageMargins.right());
+    frameFmt.setTopMargin(m_pageMargins.top());
+    frameFmt.setBottomMargin(m_pageMargins.bottom());
+    doc->rootFrame()->setFrameFormat(frameFmt);
 
     // Default font
     m_baseFont = QFont(QStringLiteral("Segoe UI"), 12);

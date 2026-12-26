@@ -43,7 +43,6 @@ void PrintService::pageSetup(DocumentEditor* editor, QWidget* parentWidget)
     if (!editor)
         return;
     QPrinter printer(QPrinter::HighResolution);
-    printer.setPageSize(QPageSize(QPageSize::Letter));
     QPageSetupDialog dlg(&printer, parentWidget);
     if (dlg.exec() == QDialog::Accepted)
     {

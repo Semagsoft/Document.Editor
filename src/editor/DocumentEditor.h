@@ -166,7 +166,7 @@ private:
     qreal m_zoomLevel = 1.0;
     qreal m_baseFontPointSize = 12.0;
     QFont m_baseFont;
-    QMarginsF m_pageMargins {96, 96, 96, 96};
+    QMarginsF m_pageMargins {};
     QColor m_pageBackground {Qt::white};
 
     QTimer* m_statsTimer = nullptr;
