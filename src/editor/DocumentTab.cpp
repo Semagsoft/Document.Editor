@@ -468,8 +468,11 @@ void DocumentTab::updateRulerChip()
     if (!m_ruler->isVisible())
         return;
     const QRect cursorRect = m_editor->cursorRect();
-    const QPoint topLeft = m_editor->viewport()->mapTo(m_ruler, cursorRect.topLeft());
-    const QPoint bottomRight = m_editor->viewport()->mapTo(m_ruler, cursorRect.bottomRight());
+    // Route through global screen coordinates: mapTo() between the editor's
+    // viewport and the ruler can fail with "parent must be in parent
+    // hierarchy" when the MDI subwindow is activating or tearing down.
+    const QPoint topLeft = m_ruler->mapFromGlobal(m_editor->viewport()->mapToGlobal(cursorRect.topLeft()));
+    const QPoint bottomRight = m_ruler->mapFromGlobal(m_editor->viewport()->mapToGlobal(cursorRect.bottomRight()));
     m_ruler->setChipPosition((topLeft.x() + bottomRight.x()) / 2.0);
 }
 
