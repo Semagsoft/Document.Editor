@@ -139,6 +139,14 @@ void RibbonBar::buildRibbon()
     m_tabWidget->setElideMode(Qt::ElideRight);
     connect(m_tabWidget, &QTabWidget::currentChanged, this,
         [this](int) { applyCollapse(); });
+    // Clicking a main tab header dismisses the contextual overlay so the
+    // main tab's content becomes visible again.
+    connect(m_tabWidget->tabBar(), &QTabBar::currentChanged, this, [this]() {
+        if (m_contextStack)
+            m_contextStack->hide();
+        if (m_contextTabBar)
+            m_contextTabBar->hide();
+    });
 
     buildHomeTab();
     buildInsertTab();
@@ -991,9 +999,8 @@ void RibbonBar::setTableTabVisible(bool visible)
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(m_tablePage);
-        // Contextual content takes over the full ribbon body width, so the
-        // main tab widget (header + content) steps aside while it's active.
-        m_tabWidget->hide();
+        // Contextual content overlays the main content pane (same full
+        // width) but the main tab bar stays visible above it.
     }
     else
     {
@@ -1002,7 +1009,6 @@ void RibbonBar::setTableTabVisible(bool visible)
         {
             m_contextTabBar->hide();
             m_contextStack->hide();
-            m_tabWidget->show();
         }
     }
     updateContextualGeometry();
@@ -1019,7 +1025,6 @@ void RibbonBar::setImageTabVisible(bool visible)
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(m_imagePage);
-        m_tabWidget->hide();
     }
     else
     {
@@ -1027,7 +1032,6 @@ void RibbonBar::setImageTabVisible(bool visible)
         {
             m_contextTabBar->hide();
             m_contextStack->hide();
-            m_tabWidget->show();
         }
     }
     updateContextualGeometry();
