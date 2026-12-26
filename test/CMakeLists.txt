@@ -52,6 +52,46 @@ if(TARGET ExamplePlugin)
     add_dependencies(test_PluginManager ExamplePlugin)
 endif()
 
+# ---------------------------------------------------------------------------
+# Test plugin with a mismatched apiVersion (refusal-path test).
+#
+# Declares apiVersion 99 in its metadata while IPlugin::InterfaceVersion is 1,
+# so PluginManager must refuse it before any plugin code runs. Used by
+# test_PluginManager::testMismatchedApiVersionRefused.
+# ---------------------------------------------------------------------------
+add_library(MismatchedApiVersionPlugin SHARED
+    fixtures/MismatchedApiVersionPlugin.cpp
+    fixtures/MismatchedApiVersionPlugin.h
+)
+
+target_include_directories(MismatchedApiVersionPlugin PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+
+target_link_libraries(MismatchedApiVersionPlugin PRIVATE Qt6::Core)
+
+# Qt 6.7.0-6.7.2 qcomparehelpers.h _Float16 workaround (mirrors the top-level
+# CMakeLists.txt and plugins/example/CMakeLists.txt).
+if(NOT DEFINED Document_Editor_ALLOW_MULTIPLE_DEFINITION)
+    set(Document_Editor_ALLOW_MULTIPLE_DEFINITION FALSE)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+            AND Qt6_VERSION VERSION_GREATER_EQUAL "6.7.0"
+            AND Qt6_VERSION VERSION_LESS "6.7.3")
+        set(Document_Editor_ALLOW_MULTIPLE_DEFINITION TRUE)
+    endif()
+endif()
+if(Document_Editor_ALLOW_MULTIPLE_DEFINITION)
+    target_link_options(MismatchedApiVersionPlugin PRIVATE -Wl,--allow-multiple-definition)
+endif()
+
+# Point the test at the built mismatched plugin so it can copy it into a
+# temporary directory and load from there.
+target_compile_definitions(test_PluginManager PRIVATE
+    MISMATCHED_PLUGIN_PATH="$<TARGET_FILE:MismatchedApiVersionPlugin>")
+if(TARGET MismatchedApiVersionPlugin)
+    add_dependencies(test_PluginManager MismatchedApiVersionPlugin)
+endif()
+
 # Settings test
 add_document_editor_test(test_Settings test_Settings.cpp)
 
@@ -70,10 +110,12 @@ add_document_editor_test(test_RoundTrip test_RoundTrip.cpp)
 # ---------------------------------------------------------------------------
 # libFuzzer target for the DOCX converter (security hardening).
 #
+# MANUAL ONLY — intentionally NOT registered with add_test(). It runs until it
+# finds a crash or hits a time limit, which is incompatible with ctest's
+# per-test timeout model. Build and run it manually (see below).
+#
 # Built with AddressSanitizer + UndefinedBehaviorSanitizer + libFuzzer.
-# Requires clang++ (g++ does not support -fsanitize=fuzzer). Not registered
-# with add_test() — it runs until it finds a crash or hits a time limit,
-# which is incompatible with ctest's per-test timeout model.
+# Requires clang++ (g++ does not support -fsanitize=fuzzer).
 #
 # Build manually:
 #   CXX=clang++ cmake -B build -DCMAKE_BUILD_TYPE=Debug

@@ -1,7 +1,29 @@
+/****************************************************************************
+**
+** Document.Editor - A cross-platform rich text document editor built with Qt6 and C++17.
+** Copyright (C) 2027  Semagsoft
+**
+** This program is free software; you can redistribute it and/or modify
+** it under the terms of the GNU General Public License as published by
+** the Free Software Foundation; either version 2 of the License, or
+** (at your option) any later version.
+**
+** This program is distributed in the hope that it will be useful,
+** but WITHOUT ANY WARRANTY; without even the implied warranty of
+** MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+** GNU General Public License for more details.
+**
+** You should have received a copy of the GNU General Public License along
+** with this program; if not, write to the Free Software Foundation, Inc.,
+** 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+**
+***************************************************************************/
 #include "plugins/IPlugin.h"
 #include "plugins/PluginContext.h"
 #include "plugins/PluginManager.h"
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QLibrary>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -118,6 +140,46 @@ private slots:
 
         m_manager->unloadPlugins();
         QCOMPARE(m_manager->pluginCount(), 0);
+    }
+
+    void testMismatchedApiVersionRefused()
+    {
+        // A plugin whose metadata declares apiVersion 99 (IPlugin::InterfaceVersion
+        // is 1) must be refused before any of its code runs. initialize() must
+        // never be called, and the plugin must not appear in the loaded list.
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+
+        QString srcPlugin = QStringLiteral(MISMATCHED_PLUGIN_PATH);
+        QVERIFY2(QFile::exists(srcPlugin),
+            qPrintable(QStringLiteral("Mismatched plugin missing: ") + srcPlugin));
+
+        QString dstPlugin = tempDir.path() + QLatin1Char('/') + QFileInfo(srcPlugin).fileName();
+        QVERIFY(QFile::copy(srcPlugin, dstPlugin));
+
+        QSignalSpy errorSpy(m_manager, &PluginManager::pluginError);
+
+        m_manager->loadPlugins(tempDir.path());
+
+        QCOMPARE(m_manager->pluginCount(), 0);
+        QVERIFY(m_manager->plugins().isEmpty());
+        QVERIFY(m_manager->loadedPluginNames().isEmpty());
+        QVERIFY(!m_manager->hasPlugin(QStringLiteral("MismatchedApiVersionPlugin")));
+        QVERIFY(errorSpy.count() >= 1);
+
+        // The error message should mention the API version mismatch.
+        bool sawVersionError = false;
+        for (int i = 0; i < errorSpy.count(); ++i)
+        {
+            QList<QVariant> args = errorSpy.at(i);
+            if (args.size() >= 2)
+            {
+                QString error = args.at(1).toString();
+                if (error.contains(QStringLiteral("API version"), Qt::CaseInsensitive))
+                    sawVersionError = true;
+            }
+        }
+        QVERIFY(sawVersionError);
     }
 };
 

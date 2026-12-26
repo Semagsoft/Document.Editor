@@ -138,7 +138,10 @@ set(CPACK_DEBIAN_PACKAGE_DESCRIPTION
  Supports XAML, DOCX, HTML, RTF and plain text, multi-tab editing,\n\
  plugins, themes, page layout and print support.")
 set(CPACK_DEBIAN_PACKAGE_DEPENDS
-    "libqt6core6, libqt6gui6, libqt6widgets6, libqt6network6, libqt6printsupport6, libqt6texttospeech6, libqt6xml6, libqt6charts6, libqt6concurrent6")
+    "libqt6core6, libqt6gui6, libqt6widgets6, libqt6network6, libqt6printsupport6, libqt6xml6, libqt6charts6, libqt6concurrent6")
+if(Document_Editor_HAVE_TTS)
+    list(APPEND CPACK_DEBIAN_PACKAGE_DEPENDS "libqt6texttospeech6")
+endif()
 set(CPACK_PACKAGE_CONTACT "Semagsoft")
 
 include(CPack)

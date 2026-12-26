@@ -1,0 +1,6 @@
+{
+    "name": "MismatchedApiVersionPlugin",
+    "version": "1.0.0",
+    "description": "Test plugin declaring a mismatched apiVersion",
+    "apiVersion": 99
+}
