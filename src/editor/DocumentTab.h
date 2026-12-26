@@ -23,6 +23,8 @@
 #include <QString>
 #include <QWidget>
 
+#include "widgets/RulerWidget.h"
+
 class QScrollArea;
 class QVBoxLayout;
 class QMenu;
@@ -32,8 +34,6 @@ class QTimer;
 
 class DocumentEditor;
 class RulerWidget;
-
-#include "widgets/RulerWidget.h"
 
 class DocumentTab : public QWidget
 {
@@ -71,10 +71,12 @@ private:
     void updateRulerChip();
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
-    void centerEditor();
+    void centerPageContainer();
+    void updatePageContainerSize();
 
     DocumentEditor* m_editor = nullptr;
     QScrollArea* m_scrollArea = nullptr;
+    QWidget* m_pageContainer = nullptr;
     QMenu* m_contextMenu = nullptr;
     RulerWidget* m_ruler = nullptr;
     QString m_tabTitle;

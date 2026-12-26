@@ -53,10 +53,6 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    m_ruler = new RulerWidget(this);
-    m_ruler->setVisible(false);
-    layout->addWidget(m_ruler);
-
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setWidgetResizable(false);
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
@@ -71,8 +67,25 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     m_editor = new DocumentEditor(this);
     // DocumentEditor fixes itself to one sheet of paper; no min/max needed here.
 
-    m_scrollArea->setWidget(m_editor);
+    // Page container: ruler stacked above the editor, both sized to the page.
+    // The container is centered inside the scroll area viewport so the whole
+    // page (ruler + sheet) stays centered at all times.
+    m_pageContainer = new QWidget(this);
+    auto* pageLayout = new QVBoxLayout(m_pageContainer);
+    pageLayout->setContentsMargins(0, 0, 0, 0);
+    pageLayout->setSpacing(0);
+
+    m_ruler = new RulerWidget(m_pageContainer);
+    m_ruler->setVisible(false);
+    pageLayout->addWidget(m_ruler);
+
+    pageLayout->addWidget(m_editor);
+
+    m_scrollArea->setWidget(m_pageContainer);
     layout->addWidget(m_scrollArea);
+
+    // Initial page container size will be set on first show/resize.
+    updatePageContainerSize();
 
     createContextMenu();
     updateTitle();
@@ -95,30 +108,41 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
         &DocumentTab::imageContextChanged);
 
     // Defer initial centering until the widget is shown and sized.
-    QTimer::singleShot(0, this, &DocumentTab::centerEditor);
+    QTimer::singleShot(0, this, &DocumentTab::centerPageContainer);
 }
 
-void DocumentTab::centerEditor()
+void DocumentTab::centerPageContainer()
 {
-    if (m_editor && m_scrollArea)
+    if (m_pageContainer && m_scrollArea)
     {
         const QRect vp = m_scrollArea->viewport()->rect();
-        const int x = qMax(0, (vp.width() - m_editor->width()) / 2);
-        const int y = qMax(0, (vp.height() - m_editor->height()) / 2);
-        m_editor->move(x, y);
+        const int x = qMax(0, (vp.width() - m_pageContainer->width()) / 2);
+        const int y = qMax(0, (vp.height() - m_pageContainer->height()) / 2);
+        m_pageContainer->move(x, y);
     }
 }
 
 void DocumentTab::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
-    centerEditor();
+    centerPageContainer();
 }
 
 void DocumentTab::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    centerEditor();
+    centerPageContainer();
+}
+
+void DocumentTab::updatePageContainerSize()
+{
+    if (!m_pageContainer || !m_editor)
+        return;
+
+    const int pageW = m_editor->width();
+    const int pageH = m_editor->height();
+    const int rulerH = m_ruler->isVisible() ? m_ruler->height() : 0;
+    m_pageContainer->setFixedSize(pageW, pageH + rulerH);
 }
 
 DocumentEditor* DocumentTab::editor() const
@@ -160,6 +184,7 @@ void DocumentTab::setPageSize(qreal width, qreal height)
     m_editor->setPageWidth(width);
     m_editor->setPageHeight(height);
     syncRuler();
+    updatePageContainerSize();
 }
 
 void DocumentTab::updateTitle()
@@ -516,6 +541,7 @@ void DocumentTab::updateRulerChip()
 void DocumentTab::setRulerVisible(bool visible)
 {
     m_ruler->setVisible(visible);
+    updatePageContainerSize();
     if (visible)
         syncRuler();
 }
