@@ -55,6 +55,7 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
+#include <QCheckBox>
 #include <QSlider>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -1754,6 +1755,10 @@ void MainWindow::showWelcomeDialog()
     auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Cancel, dlg);
     layout->addWidget(buttonBox);
 
+    auto* showOnStartupCheck = new QCheckBox(tr("Show on startup"), dlg);
+    showOnStartupCheck->setChecked(m_settings->showStartupDialog());
+    layout->addWidget(showOnStartupCheck);
+
     QPointer<QDialog> safeDlg(dlg);
     bool newDocRequested = false;
     connect(list, &QListWidget::itemDoubleClicked, this, [this, safeDlg](QListWidgetItem* item) {
@@ -1780,6 +1785,8 @@ void MainWindow::showWelcomeDialog()
         if (safeDlg)
             safeDlg->reject();
     });
+    connect(showOnStartupCheck, &QCheckBox::toggled, this,
+        [this](bool show) { m_settings->setShowStartupDialog(show); });
 
     dlg->exec();
 
