@@ -27,6 +27,8 @@
 #include <QWidget>
 class ActionManager;
 class QHBoxLayout;
+class QTabBar;
+class QStackedWidget;
 class QTabWidget;
 class QToolBar;
 class QToolButton;
@@ -84,8 +86,14 @@ private:
     QToolBar* m_quickAccessToolbar = nullptr;
     QHash<QToolButton*, ButtonInfo> m_buttonInfo;
     QList<GroupInfo> m_groups;
-    int m_tableTabIndex = -1;
-    int m_imageTabIndex = -1;
+
+    // Contextual tabs: positioned in the top-right of the ribbon, shown only
+    // when the cursor is in a table or on an image.
+    QTabBar* m_contextTabBar = nullptr;
+    QStackedWidget* m_contextStack = nullptr;
+    QWidget* m_tablePage = nullptr;
+    QWidget* m_imagePage = nullptr;
+
     DocumentEditor* m_currentEditor = nullptr;
 
     void resizeEvent(QResizeEvent* event) override;
@@ -96,6 +104,10 @@ private:
 
     void buildRibbon();
     void buildAppButton();
+    void setupContextualTabBar();
+    void updateContextualGeometry();
+    bool m_tableTabVisible();
+    bool m_imageTabVisible();
 
     QWidget* buildTabPage();
     QGroupBox* buildGroup(QWidget* parent, const QString& title);

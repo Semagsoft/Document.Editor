@@ -27,6 +27,8 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QResizeEvent>
+#include <QStackedWidget>
+#include <QTabBar>
 #include <QWidgetAction>
 #include <QSlider>
 #include <QTabWidget>
@@ -145,12 +147,7 @@ void RibbonBar::buildRibbon()
     buildViewTab();
     buildHelpTab();
 
-    // Contextual tabs: built up front but hidden until the relevant object
-    // is selected (their indices are stored so they can be shown/hidden).
-    m_tableTabIndex = m_tabWidget->addTab(buildTableTab(), tr("Table"));
-    m_tabWidget->setTabVisible(m_tableTabIndex, false);
-    m_imageTabIndex = m_tabWidget->addTab(buildImageTab(), tr("Image"));
-    m_tabWidget->setTabVisible(m_imageTabIndex, false);
+    setupContextualTabBar();
 
     // Cap the tab widget at tab bar + body + page margins (4 top + 8
     // bottom). Without this the pane stretches taller than the groups,
@@ -381,6 +378,7 @@ void RibbonBar::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     applyCollapse();
+    updateContextualGeometry();
 }
 
 void RibbonBar::setGroupIconOnly(const GroupInfo& info, bool iconOnly)
@@ -931,16 +929,103 @@ QWidget* RibbonBar::buildImageTab()
     return page;
 }
 
+void RibbonBar::setupContextualTabBar()
+{
+    // Build the contextual pages but do NOT add them to the main tab widget.
+    m_tablePage = buildTableTab();
+    m_imagePage = buildImageTab();
+
+    // Contextual tab bar sits in the top-right of the ribbon.
+    m_contextTabBar = new QTabBar(this);
+    m_contextTabBar->setObjectName(QStringLiteral("RibbonContextualTabBar"));
+    m_contextTabBar->addTab(tr("Table"));
+    m_contextTabBar->addTab(tr("Image"));
+    m_contextTabBar->hide();
+
+    // Stacked widget holds the two contextual pages.
+    m_contextStack = new QStackedWidget(this);
+    m_contextStack->setObjectName(QStringLiteral("RibbonContextualStack"));
+    m_contextStack->addWidget(m_tablePage);
+    m_contextStack->addWidget(m_imagePage);
+    m_contextStack->hide();
+
+    connect(m_contextTabBar, &QTabBar::currentChanged,
+        m_contextStack, qOverload<int>(&QStackedWidget::setCurrentIndex));
+}
+
+void RibbonBar::updateContextualGeometry()
+{
+    if (!m_contextTabBar || !m_contextStack)
+        return;
+
+    const int topStripHeight = 40; // matches RibbonTopStrip::fixedHeight
+    const int tabBarHeight = m_contextTabBar->sizeHint().height();
+    const int barWidth = 150; // enough for "Table"/"Image" labels
+
+    // Top-right corner: tab bar at the top, content stack directly below it.
+    const int x = width() - barWidth;
+    m_contextTabBar->setGeometry(x, topStripHeight, barWidth, tabBarHeight);
+    m_contextStack->setGeometry(x, topStripHeight + tabBarHeight,
+        barWidth, kRibbonBodyHeight);
+}
+
 void RibbonBar::setTableTabVisible(bool visible)
 {
-    if (m_tableTabIndex >= 0)
-        m_tabWidget->setTabVisible(m_tableTabIndex, visible);
+    if (!m_contextTabBar || !m_contextStack)
+        return;
+
+    if (visible)
+    {
+        m_contextTabBar->setCurrentIndex(0);
+        m_contextTabBar->show();
+        m_contextStack->show();
+        m_contextStack->setCurrentWidget(m_tablePage);
+    }
+    else
+    {
+        // Only hide the whole contextual area if we're not showing the image tab.
+        if (!m_imageTabVisible())
+        {
+            m_contextTabBar->hide();
+            m_contextStack->hide();
+        }
+    }
+    updateContextualGeometry();
 }
 
 void RibbonBar::setImageTabVisible(bool visible)
 {
-    if (m_imageTabIndex >= 0)
-        m_tabWidget->setTabVisible(m_imageTabIndex, visible);
+    if (!m_contextTabBar || !m_contextStack)
+        return;
+
+    if (visible)
+    {
+        m_contextTabBar->setCurrentIndex(1);
+        m_contextTabBar->show();
+        m_contextStack->show();
+        m_contextStack->setCurrentWidget(m_imagePage);
+    }
+    else
+    {
+        if (!m_tableTabVisible())
+        {
+            m_contextTabBar->hide();
+            m_contextStack->hide();
+        }
+    }
+    updateContextualGeometry();
+}
+
+bool RibbonBar::m_tableTabVisible()
+{
+    return m_contextTabBar && m_contextTabBar->isVisible()
+        && m_contextTabBar->currentIndex() == 0;
+}
+
+bool RibbonBar::m_imageTabVisible()
+{
+    return m_contextTabBar && m_contextTabBar->isVisible()
+        && m_contextTabBar->currentIndex() == 1;
 }
 
 void RibbonBar::setCurrentEditor(DocumentEditor* editor)
