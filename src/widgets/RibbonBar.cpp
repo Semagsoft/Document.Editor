@@ -953,8 +953,8 @@ void RibbonBar::setupContextualTabBar()
     // Contextual tab bar sits in the top-right of the ribbon.
     m_contextTabBar = new QTabBar(this);
     m_contextTabBar->setObjectName(QStringLiteral("RibbonContextualTabBar"));
-    m_contextTabBar->addTab(tr("Table"));
-    m_contextTabBar->addTab(tr("Image"));
+    m_tableTabIndex = m_contextTabBar->addTab(tr("Table"));
+    m_imageTabIndex = m_contextTabBar->addTab(tr("Image"));
     m_contextTabBar->hide();
 
     // Stacked widget holds the two contextual pages.
@@ -990,87 +990,60 @@ void RibbonBar::updateContextualGeometry()
 
 void RibbonBar::setTableTabVisible(bool visible)
 {
-    if (!m_contextTabBar || !m_contextStack)
-        return;
-
-    if (visible)
-    {
-        // Option B: only the matching header shows at a time.
-        while (m_contextTabBar->count() > 0)
-            m_contextTabBar->removeTab(0);
-        m_contextTabBar->addTab(tr("Table"));
-        m_contextTabBar->setCurrentIndex(0);
-        m_contextTabBar->show();
-        m_contextStack->show();
-        m_contextStack->setCurrentWidget(m_tablePage);
-    }
-    else
-    {
-        if (!m_imageTabVisible())
-        {
-            m_contextTabBar->hide();
-            m_contextStack->hide();
-        }
-        else
-        {
-            // Switch to showing only the Image header.
-            while (m_contextTabBar->count() > 0)
-                m_contextTabBar->removeTab(0);
-            m_contextTabBar->addTab(tr("Image"));
-            m_contextTabBar->setCurrentIndex(0);
-        }
-    }
-    updateContextualGeometry();
+    m_tableContextActive = visible;
+    updateContextualVisibility();
 }
 
 void RibbonBar::setImageTabVisible(bool visible)
 {
+    m_imageContextActive = visible;
+    updateContextualVisibility();
+}
+
+void RibbonBar::updateContextualVisibility()
+{
     if (!m_contextTabBar || !m_contextStack)
         return;
 
-    if (visible)
+    // Table takes precedence; both tabs stay registered and Option B
+    // (only the active header shows) is done via setTabVisible.
+    QWidget* targetPage = nullptr;
+    int targetIndex = -1;
+    int otherIndex = -1;
+    if (m_tableContextActive)
     {
-        // Table takes precedence.
-        if (m_tableTabVisible())
-            return;
-        // Option B: only the matching header shows at a time.
-        while (m_contextTabBar->count() > 0)
-            m_contextTabBar->removeTab(0);
-        m_contextTabBar->addTab(tr("Image"));
-        m_contextTabBar->setCurrentIndex(0);
-        m_contextTabBar->show();
-        m_contextStack->show();
-        m_contextStack->setCurrentWidget(m_imagePage);
+        targetPage = m_tablePage;
+        targetIndex = m_tableTabIndex;
+        otherIndex = m_imageTabIndex;
+    }
+    else if (m_imageContextActive)
+    {
+        targetPage = m_imagePage;
+        targetIndex = m_imageTabIndex;
+        otherIndex = m_tableTabIndex;
+    }
+
+    if (!targetPage)
+    {
+        m_contextTabBar->hide();
+        m_contextStack->hide();
     }
     else
     {
-        if (!m_tableTabVisible())
+        // Reveal and select the target first, so hiding the other tab
+        // cannot leave the bar with no current tab.
+        if (targetIndex >= 0)
         {
-            m_contextTabBar->hide();
-            m_contextStack->hide();
+            m_contextTabBar->setTabVisible(targetIndex, true);
+            m_contextTabBar->setCurrentIndex(targetIndex);
         }
-        else
-        {
-            // Switch to showing only the Table header.
-            while (m_contextTabBar->count() > 0)
-                m_contextTabBar->removeTab(0);
-            m_contextTabBar->addTab(tr("Table"));
-            m_contextTabBar->setCurrentIndex(0);
-        }
+        if (otherIndex >= 0)
+            m_contextTabBar->setTabVisible(otherIndex, false);
+        m_contextTabBar->show();
+        m_contextStack->show();
+        m_contextStack->setCurrentWidget(targetPage);
     }
     updateContextualGeometry();
-}
-
-bool RibbonBar::m_tableTabVisible()
-{
-    return m_contextStack && m_contextStack->isVisible()
-        && m_contextStack->currentWidget() == m_tablePage;
-}
-
-bool RibbonBar::m_imageTabVisible()
-{
-    return m_contextStack && m_contextStack->isVisible()
-        && m_contextStack->currentWidget() == m_imagePage;
 }
 
 void RibbonBar::setCurrentEditor(DocumentEditor* editor)

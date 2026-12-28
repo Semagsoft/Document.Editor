@@ -93,6 +93,10 @@ private:
     QStackedWidget* m_contextStack = nullptr;
     QWidget* m_tablePage = nullptr;
     QWidget* m_imagePage = nullptr;
+    int m_tableTabIndex = -1;
+    int m_imageTabIndex = -1;
+    bool m_tableContextActive = false;
+    bool m_imageContextActive = false;
 
     DocumentEditor* m_currentEditor = nullptr;
 
@@ -106,8 +110,7 @@ private:
     void buildAppButton();
     void setupContextualTabBar();
     void updateContextualGeometry();
-    bool m_tableTabVisible();
-    bool m_imageTabVisible();
+    void updateContextualVisibility();
 
     QWidget* buildTabPage();
     QGroupBox* buildGroup(QWidget* parent, const QString& title);
