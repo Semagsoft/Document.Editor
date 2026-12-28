@@ -17,7 +17,7 @@
 ** with this program; if not, write to the Free Software Foundation, Inc.,
 ** 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 **
-***************************************************************************/
+****************************************************************************/
 #pragma once
 
 #include <QDateTime>
@@ -25,11 +25,15 @@
 #include <QMainWindow>
 #include <QPointer>
 #include <QTextEdit>
+#include <QVector>
 #include <memory>
 
 #include "ThemeManager.h"
 
 class QMdiArea;
+class QMdiSubWindow;
+class QSplitter;
+class QTabBar;
 class QTimer;
 
 class ActionManager;
@@ -47,12 +51,20 @@ class RibbonBar;
 class QTextToSpeech;
 #endif
 
+// MainWindow is the document window chrome. Each window (primary or tear-off)
+// owns its own QMdiArea(s), ribbon bar and status bar, but shares the app-wide
+// managers (DocumentManager, DocumentService, ThemeManager, Settings, ...)
+// owned by Application.
+//
+// When sharedFrom is provided (tear-off window), the shared managers are
+// borrowed from it; otherwise they are fetched from Application (primary
+// window).
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
 
 public:
-    explicit MainWindow(QWidget* parent = nullptr);
+    explicit MainWindow(MainWindow* sharedFrom = nullptr, QWidget* widgetParent = nullptr);
     ~MainWindow() override;
 
     void closeCurrentDocument();
@@ -66,10 +78,16 @@ public:
 
     ActionManager* actionManager() const;
 
+    // The window's MDI areas (one by default, more in split-pane mode).
+    QList<QMdiArea*> mdiAreas() const;
+    QMdiArea* primaryMdiArea() const;
+
 protected:
     void closeEvent(QCloseEvent* event) override;
+    bool eventFilter(QObject* obj, QEvent* event) override;
 
 private:
+    void initSharedManagers(MainWindow* sharedFrom);
     void createCentralArea();
     void createRibbonBar();
     void createStatusBar();
@@ -88,6 +106,7 @@ private:
     void loadSettings();
     void saveSettings();
     void applyTabSettings();
+    void applyTabSettingsToMdiArea(QMdiArea* mdiArea);
     void applyRulerToTabs();
     void applyEditorSettings(DocumentEditor* editor);
     void applyTtsSettings();
@@ -113,11 +132,24 @@ private:
 
     DocumentEditor* currentEditor() const;
 
+    // Split pane support
+    void addMdiAreaToSplitter(QMdiArea* mdiArea);
+    void removeMdiAreaFromSplitter(QMdiArea* mdiArea);
+    QSplitter* splitter() const { return m_splitter; }
+    bool splitEnabled() const { return m_splitEnabled; }
+
+    // Tear-off support: drag detection on the MDI tab bar.
+    bool tearOffEnabled() const { return m_tearOffEnabled; }
+    bool m_tearOffEnabled = true;
+    bool m_splitEnabled = true;
+    Qt::Orientation m_splitOrientation = Qt::Horizontal;
+
     // Core widgets
-    QMdiArea* m_mdiArea = nullptr;
+    QSplitter* m_splitter = nullptr;
+    QList<QMdiArea*> m_mdiAreas;
     RibbonBar* m_ribbonBar = nullptr;
 
-    // Managers
+    // Managers (shared with other windows; owned by Application).
     ActionManager* m_actionManager = nullptr;
     DocumentService* m_docService = nullptr;
     ThemeManager* m_themeManager = nullptr;
@@ -138,6 +170,11 @@ private:
     QPointer<DocumentEditor> m_zoomPendingEditor;
     QPointer<DocumentEditor> m_actionSignalsEditor;
     QPointer<DocumentTab> m_contextTab;
+
+    // Tear-off drag state
+    QPoint m_tearOffDragStart;
+    QTabBar* m_tearOffTabBar = nullptr;
+    int m_tearOffTabIndex = -1;
 
     // Find / replace live highlight
     QList<QTextEdit::ExtraSelection> m_findSelections;

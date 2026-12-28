@@ -45,7 +45,8 @@ private slots:
         m_mainWindow = new QMainWindow();
         m_mdiArea = new QMdiArea(m_mainWindow);
         m_mainWindow->setCentralWidget(m_mdiArea);
-        m_manager = new DocumentManager(m_mdiArea, m_mainWindow, m_mainWindow);
+        m_manager = new DocumentManager();
+        m_manager->registerMdiArea(m_mdiArea, m_mainWindow);
         qRegisterMetaType<DocumentTab*>("DocumentTab*");
     }
 

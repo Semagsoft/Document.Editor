@@ -17,28 +17,47 @@
 ** with this program; if not, write to the Free Software Foundation, Inc.,
 ** 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 **
-***************************************************************************/
+****************************************************************************/
 #pragma once
 
 #include <QObject>
+#include <QHash>
+#include <QList>
 #include <QString>
 
 class QMdiArea;
 class QMdiSubWindow;
+class QMainWindow;
 class DocumentTab;
 class DocumentEditor;
 class QWidget;
 
+// DocumentManager tracks documents across multiple QMdiArea instances (which
+// may live in different QMainWindow windows: the primary window, tear-off
+// windows, and split panes). All query methods iterate every registered MDI
+// area so callers see documents regardless of which window they are in.
 class DocumentManager : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit DocumentManager(
-        QMdiArea* mdiArea, QWidget* mainWindowWidget, QObject* parent = nullptr);
+    explicit DocumentManager(QObject* parent = nullptr);
 
-    DocumentTab* createDocument(const QString& title = QString());
-    DocumentTab* openDocument(const QString& path);
+    // Register a QMdiArea (owned by a QMainWindow) so its documents are
+    // tracked. The first registered MDI area is the "primary" one where new
+    // documents are opened by default.
+    void registerMdiArea(QMdiArea* mdiArea, QMainWindow* ownerWindow);
+    void unregisterMdiArea(QMdiArea* mdiArea);
+
+    QMdiArea* primaryMdiArea() const;
+    QList<QMdiArea*> mdiAreas() const;
+    QMainWindow* ownerWindow(QMdiArea* mdiArea) const;
+    QMdiArea* mdiAreaForWindow(QMainWindow* window) const;
+
+    DocumentTab* createDocument(const QString& title = QString(),
+        QMdiArea* targetMdiArea = nullptr);
+    DocumentTab* openDocument(const QString& path,
+        QMdiArea* targetMdiArea = nullptr);
     bool saveDocument(DocumentTab* tab = nullptr);
     bool saveDocumentAs(DocumentTab* tab = nullptr);
     bool saveDocumentCopy(DocumentTab* tab = nullptr);
@@ -54,13 +73,15 @@ public:
 
     int tabCount() const;
 
+    // Move a tab's QMdiSubWindow from its current MDI area to another.
+    bool moveTabToMdiArea(DocumentTab* tab, QMdiArea* targetMdiArea);
+
 signals:
     void activeTabChanged(DocumentTab* tab);
     void statusLineColumnChanged(int line, int col, int totalLines, int lineCount);
     void statusWordCountChanged(int wordCount);
     // Emitted when a tab is committed to closing (the save prompt, if any,
-    // has been resolved) but before it is removed and destroyed. Receivers
-    // can use this to discard per-tab state such as crash-recovery files.
+    // has been resolved) but before it is removed and destroyed.
     void tabAboutToClose(DocumentTab* tab);
 
 protected:
@@ -70,6 +91,7 @@ private:
     void setupSubWindow(QMdiSubWindow* subWindow, DocumentTab* tab);
     void onSubWindowActivated(QMdiSubWindow* subWindow);
 
-    QMdiArea* m_mdiArea = nullptr;
-    QWidget* m_mainWindow = nullptr;
+    QList<QMdiArea*> m_mdiAreas;
+    QHash<QMdiArea*, QMainWindow*> m_windowForMdiArea;
+    QWidget* m_mainWindow = nullptr; // legacy fallback for QMessageBox parents
 };

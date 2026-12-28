@@ -17,9 +17,20 @@
 ** with this program; if not, write to the Free Software Foundation, Inc.,
 ** 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 **
-***************************************************************************/
+****************************************************************************/
 #include "Application.h"
 #include "Settings.h"
+
+#include "editor/DocumentManager.h"
+#include "mainwindow/ThemeManager.h"
+#include "plugins/PluginManager.h"
+#include "plugins/PluginContext.h"
+#include "services/DocumentService.h"
+#include "utils/SpellChecker.h"
+
+#ifdef Document_Editor_HAVE_TTS
+#include <QTextToSpeech>
+#endif
 
 #include <QStyleFactory>
 
@@ -36,6 +47,21 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
     m_settings = new Settings(this);
 
+    // App-wide shared managers (owned by Application, outlive any window).
+    m_docManager = new DocumentManager(this);
+    m_themeManager = new ThemeManager(this);
+    m_docService = new DocumentService(m_docManager, nullptr);
+    m_pluginManager = new PluginManager(this);
+    m_pluginContext = new PluginContext(this);
+    m_pluginContext->setDocumentManager(m_docManager);
+    m_pluginContext->setSettings(m_settings);
+    m_pluginContext->setPluginManager(m_pluginManager);
+    m_pluginManager->setContext(m_pluginContext);
+    m_spellChecker = std::make_shared<SpellChecker>();
+#ifdef Document_Editor_HAVE_TTS
+    m_tts = new QTextToSpeech(this);
+#endif
+
     for (int i = 1; i < argc; ++i)
         m_startupFiles.append(QString::fromLocal8Bit(argv[i]));
 }
@@ -50,6 +76,43 @@ Settings* Application::settings() const
 {
     return m_settings;
 }
+
+DocumentManager* Application::docManager() const
+{
+    return m_docManager;
+}
+
+DocumentService* Application::docService() const
+{
+    return m_docService;
+}
+
+ThemeManager* Application::themeManager() const
+{
+    return m_themeManager;
+}
+
+PluginManager* Application::pluginManager() const
+{
+    return m_pluginManager;
+}
+
+PluginContext* Application::pluginContext() const
+{
+    return m_pluginContext;
+}
+
+std::shared_ptr<SpellChecker> Application::spellChecker() const
+{
+    return m_spellChecker;
+}
+
+#ifdef Document_Editor_HAVE_TTS
+QTextToSpeech* Application::tts() const
+{
+    return m_tts;
+}
+#endif
 
 QStringList Application::startupFiles() const
 {

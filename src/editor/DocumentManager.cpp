@@ -17,7 +17,7 @@
 ** with this program; if not, write to the Free Software Foundation, Inc.,
 ** 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 **
-***************************************************************************/
+****************************************************************************/
 #include "DocumentManager.h"
 #include "DocumentEditor.h"
 #include "DocumentTab.h"
@@ -29,52 +29,131 @@
 #include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QMainWindow>
 #include <QMdiArea>
 #include <QMdiSubWindow>
 #include <QMessageBox>
 #include <QPointer>
 #include <QStyle>
 
-DocumentManager::DocumentManager(QMdiArea* mdiArea, QWidget* mainWindow, QObject* parent)
-    : QObject(parent), m_mdiArea(mdiArea), m_mainWindow(mainWindow)
+DocumentManager::DocumentManager(QObject* parent)
+    : QObject(parent)
 {
-    connect(m_mdiArea, &QMdiArea::subWindowActivated, this, &DocumentManager::onSubWindowActivated);
 }
 
-DocumentTab* DocumentManager::createDocument(const QString& title)
+void DocumentManager::registerMdiArea(QMdiArea* mdiArea, QMainWindow* ownerWindow)
 {
+    if (!mdiArea || m_mdiAreas.contains(mdiArea))
+        return;
+
+    m_mdiAreas.append(mdiArea);
+    m_windowForMdiArea.insert(mdiArea, ownerWindow);
+
+    connect(mdiArea, &QMdiArea::subWindowActivated, this,
+        &DocumentManager::onSubWindowActivated);
+
+    // If no legacy main window is set yet, use this window as fallback for
+    // QMessageBox parents (e.g. save prompts).
+    if (!m_mainWindow && ownerWindow)
+        m_mainWindow = ownerWindow;
+
+    // Connect subWindowActivated to update editor actions in the owning
+    // window. Each MainWindow connects its own mdi area to its own ribbon
+    // status updates; DocumentManager just emits activeTabChanged.
+    Q_UNUSED(ownerWindow);
+}
+
+void DocumentManager::unregisterMdiArea(QMdiArea* mdiArea)
+{
+    if (!mdiArea)
+        return;
+
+    disconnect(mdiArea, &QMdiArea::subWindowActivated, this,
+        &DocumentManager::onSubWindowActivated);
+
+    m_mdiAreas.removeAll(mdiArea);
+    m_windowForMdiArea.remove(mdiArea);
+
+    if (m_mainWindow && m_windowForMdiArea.values().contains(m_mainWindow) == false)
+    {
+        // The window that owned m_mainWindow is gone; pick a new fallback.
+        if (!m_windowForMdiArea.isEmpty())
+            m_mainWindow = m_windowForMdiArea.values().first();
+        else
+            m_mainWindow = nullptr;
+    }
+}
+
+QMdiArea* DocumentManager::primaryMdiArea() const
+{
+    return m_mdiAreas.isEmpty() ? nullptr : m_mdiAreas.first();
+}
+
+QList<QMdiArea*> DocumentManager::mdiAreas() const
+{
+    return m_mdiAreas;
+}
+
+QMainWindow* DocumentManager::ownerWindow(QMdiArea* mdiArea) const
+{
+    return m_windowForMdiArea.value(mdiArea, nullptr);
+}
+
+QMdiArea* DocumentManager::mdiAreaForWindow(QMainWindow* window) const
+{
+    if (!window)
+        return nullptr;
+    for (QMdiArea* mdiArea : m_mdiAreas)
+    {
+        if (m_windowForMdiArea.value(mdiArea) == window)
+            return mdiArea;
+    }
+    return nullptr;
+}
+
+DocumentTab* DocumentManager::createDocument(const QString& title, QMdiArea* targetMdiArea)
+{
+    QMdiArea* mdiArea = targetMdiArea ? targetMdiArea : primaryMdiArea();
+    if (!mdiArea)
+        return nullptr;
+
     QString tabTitle = title.isEmpty() ? tr("Untitled") : title;
     DocumentTab* tab = new DocumentTab(tabTitle);
 
-    QMdiSubWindow* subWindow = m_mdiArea->addSubWindow(tab);
+    QMdiSubWindow* subWindow = mdiArea->addSubWindow(tab);
     setupSubWindow(subWindow, tab);
 
     subWindow->show();
-    m_mdiArea->setActiveSubWindow(subWindow);
+    mdiArea->setActiveSubWindow(subWindow);
 
     return tab;
 }
 
-DocumentTab* DocumentManager::openDocument(const QString& path)
+DocumentTab* DocumentManager::openDocument(const QString& path, QMdiArea* targetMdiArea)
 {
+    QMdiArea* mdiArea = targetMdiArea ? targetMdiArea : primaryMdiArea();
+    if (!mdiArea)
+        return nullptr;
+
     DocumentTab* tab = new DocumentTab();
     QString errorDetail;
     if (!tab->editor()->loadFromFile(path, &errorDetail))
     {
         QString detail = errorDetail.isEmpty() ? tr("Unknown error.") : errorDetail;
         QMessageBox::warning(
-            m_mainWindow, tr("Error"), tr("Could not open file:\n%1\n\n%2").arg(path, detail));
+            m_mainWindow ? m_mainWindow : QApplication::activeWindow(), tr("Error"),
+            tr("Could not open file:\n%1\n\n%2").arg(path, detail));
         delete tab;
         return nullptr;
     }
 
     tab->setDocumentName(path);
 
-    QMdiSubWindow* subWindow = m_mdiArea->addSubWindow(tab);
+    QMdiSubWindow* subWindow = mdiArea->addSubWindow(tab);
     setupSubWindow(subWindow, tab);
 
     subWindow->show();
-    m_mdiArea->setActiveSubWindow(subWindow);
+    mdiArea->setActiveSubWindow(subWindow);
 
     return tab;
 }
@@ -92,7 +171,12 @@ bool DocumentManager::saveDocument(DocumentTab* tab)
 
     if (editor->isReadOnlyFile())
     {
-        QMessageBox::warning(m_mainWindow,
+        QWidget* parent = m_mainWindow;
+        if (QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget()))
+            if (QMdiArea* area = qobject_cast<QMdiArea*>(sub->parentWidget()))
+                if (QMainWindow* w = ownerWindow(area))
+                    parent = w;
+        QMessageBox::warning(parent,
             tr("Read-Only File"),
             tr("The file is read-only.\nSave a copy with File > Save As."));
         return false;
@@ -101,7 +185,12 @@ bool DocumentManager::saveDocument(DocumentTab* tab)
     QString errorDetail;
     if (!editor->saveToFile(editor->documentName(), true, &errorDetail))
     {
-        QMessageBox::warning(m_mainWindow,
+        QWidget* parent = m_mainWindow;
+        if (QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget()))
+            if (QMdiArea* area = qobject_cast<QMdiArea*>(sub->parentWidget()))
+                if (QMainWindow* w = ownerWindow(area))
+                    parent = w;
+        QMessageBox::warning(parent,
             tr("Error"),
             errorDetail.isEmpty() ? tr("Could not save file:\n%1").arg(editor->documentName())
                                   : errorDetail);
@@ -118,7 +207,13 @@ bool DocumentManager::saveDocumentAs(DocumentTab* tab)
     if (!tab)
         return false;
 
-    QString path = QFileDialog::getSaveFileName(m_mainWindow,
+    QWidget* parent = m_mainWindow;
+    if (QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget()))
+        if (QMdiArea* area = qobject_cast<QMdiArea*>(sub->parentWidget()))
+            if (QMainWindow* w = ownerWindow(area))
+                parent = w;
+
+    QString path = QFileDialog::getSaveFileName(parent,
         tr("Save As"),
         tab->documentName().isEmpty() ? QStringLiteral("Untitled.xaml") : tab->documentName(),
         tr("XAML Document (*.xaml);;"
@@ -135,7 +230,7 @@ bool DocumentManager::saveDocumentAs(DocumentTab* tab)
     QString errorDetail;
     if (!editor->saveToFile(path, true, &errorDetail))
     {
-        QMessageBox::warning(m_mainWindow,
+        QMessageBox::warning(parent,
             tr("Error"),
             errorDetail.isEmpty() ? tr("Could not save file:\n%1").arg(path) : errorDetail);
         return false;
@@ -152,7 +247,13 @@ bool DocumentManager::saveDocumentCopy(DocumentTab* tab)
     if (!tab)
         return false;
 
-    QString path = QFileDialog::getSaveFileName(m_mainWindow,
+    QWidget* parent = m_mainWindow;
+    if (QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget()))
+        if (QMdiArea* area = qobject_cast<QMdiArea*>(sub->parentWidget()))
+            if (QMainWindow* w = ownerWindow(area))
+                parent = w;
+
+    QString path = QFileDialog::getSaveFileName(parent,
         tr("Save Copy"),
         tab->documentName(),
         tr("XAML Document (*.xaml);;"
@@ -170,7 +271,7 @@ bool DocumentManager::saveDocumentCopy(DocumentTab* tab)
     QString errorDetail;
     if (!tab->editor()->saveToFile(path, false, &errorDetail))
     {
-        QMessageBox::warning(m_mainWindow,
+        QMessageBox::warning(parent,
             tr("Error"),
             errorDetail.isEmpty() ? tr("Could not save file:\n%1").arg(path) : errorDetail);
         return false;
@@ -198,7 +299,13 @@ bool DocumentManager::closeDocument(DocumentTab* tab)
     DocumentEditor* editor = tab->editor();
     if (editor->isModified())
     {
-        QMessageBox::StandardButton btn = QMessageBox::question(m_mainWindow,
+        QWidget* parent = m_mainWindow;
+        if (QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget()))
+            if (QMdiArea* area = qobject_cast<QMdiArea*>(sub->parentWidget()))
+                if (QMainWindow* w = ownerWindow(area))
+                    parent = w;
+
+        QMessageBox::StandardButton btn = QMessageBox::question(parent,
             tr("Unsaved Changes"),
             tr("Save changes to '%1'?").arg(tab->tabTitle()),
             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
@@ -219,11 +326,15 @@ bool DocumentManager::closeDocument(DocumentTab* tab)
     QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget());
     if (sub)
     {
-        m_mdiArea->removeSubWindow(sub);
-        // closeDocument() can be called from within the subwindow's own Close
-        // event (via eventFilter); deleting the receiver mid-event dispatch is
-        // unsafe, so defer destruction. WA_DeleteOnClose also set — either path
-        // ends with the subwindow deleted exactly once.
+        // Remove the subwindow from whichever MDI area owns it.
+        for (QMdiArea* area : m_mdiAreas)
+        {
+            if (area->subWindowList().contains(sub))
+            {
+                area->removeSubWindow(sub);
+                break;
+            }
+        }
         sub->setAttribute(Qt::WA_DeleteOnClose, false);
         sub->deleteLater();
     }
@@ -261,10 +372,14 @@ void DocumentManager::closeAllButCurrent()
 
 DocumentTab* DocumentManager::activeTab() const
 {
-    QMdiSubWindow* active = m_mdiArea->activeSubWindow();
-    if (!active)
-        return nullptr;
-    return qobject_cast<DocumentTab*>(active->widget());
+    // Find the active subwindow across all MDI areas.
+    for (QMdiArea* mdiArea : m_mdiAreas)
+    {
+        QMdiSubWindow* active = mdiArea->activeSubWindow();
+        if (active)
+            return qobject_cast<DocumentTab*>(active->widget());
+    }
+    return nullptr;
 }
 
 DocumentEditor* DocumentManager::activeEditor() const
@@ -276,14 +391,20 @@ DocumentEditor* DocumentManager::activeEditor() const
 QList<DocumentTab*> DocumentManager::allTabs() const
 {
     QList<DocumentTab*> tabs;
-    for (QMdiSubWindow* sub : m_mdiArea->subWindowList())
-        tabs.append(qobject_cast<DocumentTab*>(sub->widget()));
+    for (QMdiArea* mdiArea : m_mdiAreas)
+    {
+        for (QMdiSubWindow* sub : mdiArea->subWindowList())
+            tabs.append(qobject_cast<DocumentTab*>(sub->widget()));
+    }
     return tabs;
 }
 
 int DocumentManager::tabCount() const
 {
-    return m_mdiArea->subWindowList().size();
+    int count = 0;
+    for (QMdiArea* mdiArea : m_mdiAreas)
+        count += mdiArea->subWindowList().size();
+    return count;
 }
 
 void DocumentManager::setupSubWindow(QMdiSubWindow* subWindow, DocumentTab* tab)
@@ -342,4 +463,38 @@ void DocumentManager::onSubWindowActivated(QMdiSubWindow* subWindow)
             editor->columnCount());
         emit statusWordCountChanged(editor->wordCount());
     }
+}
+
+bool DocumentManager::moveTabToMdiArea(DocumentTab* tab, QMdiArea* targetMdiArea)
+{
+    if (!tab || !targetMdiArea)
+        return false;
+
+    QMdiSubWindow* sub = qobject_cast<QMdiSubWindow*>(tab->parentWidget());
+    if (!sub)
+        return false;
+
+    // Find the MDI area that currently owns the subwindow.
+    QMdiArea* currentArea = nullptr;
+    for (QMdiArea* area : m_mdiAreas)
+    {
+        if (area->subWindowList().contains(sub))
+        {
+            currentArea = area;
+            break;
+        }
+    }
+    if (!currentArea || currentArea == targetMdiArea)
+        return false;
+
+    // Remove from current area without deleting.
+    currentArea->removeSubWindow(sub);
+    sub->setAttribute(Qt::WA_DeleteOnClose, false);
+
+    // Add to target area.
+    targetMdiArea->addSubWindow(sub);
+    targetMdiArea->setActiveSubWindow(sub);
+    sub->show();
+
+    return true;
 }

@@ -60,7 +60,8 @@ private slots:
         m_mainWindow = new QMainWindow();
         m_mdiArea = new QMdiArea(m_mainWindow);
         m_mainWindow->setCentralWidget(m_mdiArea);
-        m_docManager = new DocumentManager(m_mdiArea, m_mainWindow, m_mainWindow);
+        m_docManager = new DocumentManager();
+        m_docManager->registerMdiArea(m_mdiArea, m_mainWindow);
 
         m_service = new DocumentService(m_docManager, m_mainWindow);
     }

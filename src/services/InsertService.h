@@ -57,10 +57,11 @@ public:
     static void embedImageInDocument(
         DocumentEditor* editor, const QString& path, qreal width = 0, qreal height = 0);
 
-private:
     // Defense-in-depth for URLs that end up inside an href attribute: only
     // schemes the app supports may pass. A javascript:/data: href would
     // otherwise sail straight into exported HTML. An empty scheme is treated
     // as a relative/local link and allowed.
     static QString sanitizedHref(const QString& url, const QStringList& allowedSchemes);
+
+private:
 };
