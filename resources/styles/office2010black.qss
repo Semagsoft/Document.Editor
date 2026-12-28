@@ -12,4 +12,12 @@ QMenu { background: #444; border: 1px solid #666; color: white; }
 QMenu::item:selected { background: #6699ff; }
 QTabBar#RibbonContextualTabBar::tab { background: #f59e0b; color: #1c1917; border: 1px solid #b45309; font-weight: bold; }
 QTabBar#RibbonContextualTabBar::tab:selected { background: #fbbf24; color: #1c1917; }
+QTabBar#RibbonContextualTabBar[contextType="table"]::tab { background: #3b82f6; color: #ffffff; border: 1px solid #2563eb; font-weight: bold; }
+QTabBar#RibbonContextualTabBar[contextType="table"]::tab:selected { background: #2563eb; color: #ffffff; }
+QTabBar#RibbonContextualTabBar[contextType="image"]::tab { background: #10b981; color: #1c1917; border: 1px solid #059669; font-weight: bold; }
+QTabBar#RibbonContextualTabBar[contextType="image"]::tab:selected { background: #059669; color: #1c1917; }
+QTabBar#RibbonContextualTabBar[contextType="shape"]::tab { background: #8b5cf6; color: #ffffff; border: 1px solid #7c3aed; font-weight: bold; }
+QTabBar#RibbonContextualTabBar[contextType="shape"]::tab:selected { background: #7c3aed; color: #ffffff; }
+QTabBar#RibbonContextualTabBar[contextType="chart"]::tab { background: #f59e0b; color: #1c1917; border: 1px solid #d97706; font-weight: bold; }
+QTabBar#RibbonContextualTabBar[contextType="chart"]::tab:selected { background: #d97706; color: #1c1917; }
 QTabWidget[contextualActive="true"] QTabBar::tab:selected { background: transparent; color: #ffffff; }

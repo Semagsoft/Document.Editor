@@ -1035,6 +1035,10 @@ void RibbonBar::setupContextualTabBar()
     // Stacked widget holds the four contextual pages.
     m_contextStack = new QStackedWidget(this);
     m_contextStack->setObjectName(QStringLiteral("RibbonContextualStack"));
+    m_tablePage->setObjectName(QStringLiteral("RibbonContextualPageTable"));
+    m_imagePage->setObjectName(QStringLiteral("RibbonContextualPageImage"));
+    m_shapePage->setObjectName(QStringLiteral("RibbonContextualPageShape"));
+    m_chartPage->setObjectName(QStringLiteral("RibbonContextualPageChart"));
     m_contextStack->addWidget(m_tablePage);
     m_contextStack->addWidget(m_imagePage);
     m_contextStack->addWidget(m_shapePage);
@@ -1123,6 +1127,9 @@ void RibbonBar::updateContextualVisibility()
     {
         // No contextual tab selected: restore the main tabs' selection.
         setMainTabsDeselected(false);
+        m_contextTabBar->setProperty("contextType", QString());
+        m_contextTabBar->style()->unpolish(m_contextTabBar);
+        m_contextTabBar->style()->polish(m_contextTabBar);
         m_contextTabBar->hide();
         m_contextStack->hide();
     }
@@ -1143,6 +1150,20 @@ void RibbonBar::updateContextualVisibility()
             if (i != targetIndex)
                 m_contextTabBar->setTabVisible(i, false);
         }
+        // Tag the bar with the active context type so the theme QSS can
+        // paint each contextual tab with its own color.
+        QString contextType;
+        if (targetPage == m_tablePage)
+            contextType = QStringLiteral("table");
+        else if (targetPage == m_shapePage)
+            contextType = QStringLiteral("shape");
+        else if (targetPage == m_chartPage)
+            contextType = QStringLiteral("chart");
+        else if (targetPage == m_imagePage)
+            contextType = QStringLiteral("image");
+        m_contextTabBar->setProperty("contextType", contextType);
+        m_contextTabBar->style()->unpolish(m_contextTabBar);
+        m_contextTabBar->style()->polish(m_contextTabBar);
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(targetPage);
