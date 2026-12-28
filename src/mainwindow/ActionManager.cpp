@@ -451,6 +451,11 @@ QAction* ActionManager::showStatusBarAction() const
     return m_showStatusBarAction;
 }
 
+QAction* ActionManager::splitPaneAction() const
+{
+    return m_splitPaneAction;
+}
+
 // Help actions
 QAction* ActionManager::aboutAction() const
 {
@@ -791,6 +796,10 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_showStatusBarAction = m_viewMenu->addAction(QObject::tr("Show &Status Bar"));
     m_showStatusBarAction->setCheckable(true);
     m_showStatusBarAction->setChecked(true);
+    m_splitPaneAction = m_viewMenu->addAction(QObject::tr("&Split Pane"));
+    m_splitPaneAction->setCheckable(true);
+    m_splitPaneAction->setChecked(false);
+    m_splitPaneAction->setEnabled(true);
     m_viewMenu->addSeparator();
 
     // Review actions. These were previously created in setupToolBars() on the

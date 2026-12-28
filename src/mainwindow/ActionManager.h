@@ -160,6 +160,7 @@ public:
     QLabel* zoomLabel() const;
     QAction* showRulerAction() const;
     QAction* showStatusBarAction() const;
+    QAction* splitPaneAction() const;
 
     // Help actions
     QAction* aboutAction() const;
@@ -320,6 +321,7 @@ private:
     QLabel* m_zoomLabel = nullptr;
     QAction* m_showRulerAction = nullptr;
     QAction* m_showStatusBarAction = nullptr;
+    QAction* m_splitPaneAction = nullptr;
 
     // Help actions
     QAction* m_aboutAction = nullptr;

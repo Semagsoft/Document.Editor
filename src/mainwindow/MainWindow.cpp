@@ -433,53 +433,24 @@ void MainWindow::applyTheme(ThemeManager::Theme theme)
 
 void MainWindow::createCentralArea()
 {
-    if (m_splitEnabled && m_mdiAreas.isEmpty())
-    {
-        // Split-pane mode: central widget is a QSplitter holding QMdiAreas.
-        m_splitter = new QSplitter(this);
-        m_splitter->setOrientation(m_splitOrientation);
-        m_splitter->setChildrenCollapsible(false);
-        setCentralWidget(m_splitter);
-    }
-    else
-    {
-        // Single MDI area (default, or split disabled).
-        m_splitter = nullptr;
-        QMdiArea* mdiArea = new QMdiArea(this);
-        mdiArea->setAttribute(Qt::WA_StyledBackground, true);
-        mdiArea->setAutoFillBackground(true);
-        mdiArea->setViewMode(QMdiArea::TabbedView);
-        mdiArea->setTabsMovable(true);
-        mdiArea->setDocumentMode(true);
-        m_mdiAreas.append(mdiArea);
-        setCentralWidget(mdiArea);
-    }
+    // Always use a QSplitter wrapper so we can add panes later (split pane
+    // support). Start with a single MDI area; additional panes are added via
+    // splitPane().
+    m_splitter = new QSplitter(this);
+    m_splitter->setOrientation(m_splitOrientation);
+    m_splitter->setChildrenCollapsible(false);
 
-    applyTabSettings();
+    QMdiArea* mdiArea = new QMdiArea(this);
+    mdiArea->setAttribute(Qt::WA_StyledBackground, true);
+    mdiArea->setAutoFillBackground(true);
+    mdiArea->setViewMode(QMdiArea::TabbedView);
+    mdiArea->setTabsMovable(true);
+    mdiArea->setDocumentMode(true);
+    m_mdiAreas.append(mdiArea);
+    m_splitter->addWidget(mdiArea);
+    applyTabSettingsToMdiArea(mdiArea);
 
-    // In split-pane mode, create the MDI areas now (after the splitter exists).
-    if (m_splitter)
-    {
-        auto createMdiArea = [this]() -> QMdiArea* {
-            QMdiArea* mdiArea = new QMdiArea(this);
-            mdiArea->setAttribute(Qt::WA_StyledBackground, true);
-            mdiArea->setAutoFillBackground(true);
-            mdiArea->setViewMode(QMdiArea::TabbedView);
-            mdiArea->setTabsMovable(true);
-            mdiArea->setDocumentMode(true);
-            m_mdiAreas.append(mdiArea);
-            m_splitter->addWidget(mdiArea);
-            applyTabSettingsToMdiArea(mdiArea);
-            return mdiArea;
-        };
-        // Start with two panes.
-        createMdiArea();
-        createMdiArea();
-    }
-    else
-    {
-        applyTabSettingsToMdiArea(m_mdiAreas.first());
-    }
+    setCentralWidget(m_splitter);
 }
 
 void MainWindow::applyTabSettingsToMdiArea(QMdiArea* mdiArea)
@@ -520,6 +491,40 @@ void MainWindow::addMdiAreaToSplitter(QMdiArea* mdiArea)
         if (QTabBar* tabBar = findMdiTabBar(mdiArea))
             tabBar->installEventFilter(this);
     }
+}
+
+void MainWindow::splitPane()
+{
+    if (!m_splitter)
+        return;
+
+    QMdiArea* mdiArea = new QMdiArea(this);
+    mdiArea->setAttribute(Qt::WA_StyledBackground, true);
+    mdiArea->setAutoFillBackground(true);
+    mdiArea->setViewMode(QMdiArea::TabbedView);
+    mdiArea->setTabsMovable(true);
+    mdiArea->setDocumentMode(true);
+    m_mdiAreas.append(mdiArea);
+    m_splitter->addWidget(mdiArea);
+    applyTabSettingsToMdiArea(mdiArea);
+
+    m_docManager->registerMdiArea(mdiArea, this);
+    connect(mdiArea, &QMdiArea::subWindowActivated, this, [this]() {
+        m_actionManager->updateEditorActions(currentEditor(), m_docManager, m_statusBarManager);
+    });
+    if (m_tearOffEnabled)
+    {
+        if (QTabBar* tabBar = findMdiTabBar(mdiArea))
+            tabBar->installEventFilter(this);
+    }
+
+    // Update the splitter stretch factors so existing panes don't collapse.
+    QList<int> sizes;
+    for (int i = 0; i < m_splitter->count(); ++i)
+        sizes.append(m_splitter->size().width() / m_splitter->count());
+    m_splitter->setSizes(sizes);
+
+    m_actionManager->splitPaneAction()->setChecked(true);
 }
 
 void MainWindow::removeMdiAreaFromSplitter(QMdiArea* mdiArea)
@@ -1101,6 +1106,9 @@ void MainWindow::connectViewActions()
 {
     connect(m_actionManager->showRulerAction(), &QAction::triggered, this, [this]() {
         applyRulerToTabs();
+    });
+    connect(m_actionManager->splitPaneAction(), &QAction::triggered, this, [this]() {
+        splitPane();
     });
     connect(m_actionManager->zoomInAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())

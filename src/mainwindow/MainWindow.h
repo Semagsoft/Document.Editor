@@ -89,6 +89,7 @@ protected:
 private:
     void initSharedManagers(MainWindow* sharedFrom);
     void createCentralArea();
+    void splitPane();
     void createRibbonBar();
     void createStatusBar();
 
