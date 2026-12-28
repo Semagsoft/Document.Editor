@@ -172,6 +172,9 @@ DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
     m_baseFont = QFont(QStringLiteral("Segoe UI"), 12);
     setFont(m_baseFont);
     doc->setDefaultFont(m_baseFont);
+    // Default foreground (text) color is black, independent of the theme
+    // palette which may tint WindowText (e.g. light gray in the Dark theme).
+    setTextColor(Qt::black);
 
     // Set default paragraph format: 1.15 line spacing
     QTextBlockFormat blockFmt;
