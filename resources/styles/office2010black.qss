@@ -10,3 +10,6 @@ QStatusBar { background: #585858; color: white; }
 QMdiArea { background: #505050; }
 QMenu { background: #444; border: 1px solid #666; color: white; }
 QMenu::item:selected { background: #6699ff; }
+QTabBar#RibbonContextualTabBar::tab { background: #f59e0b; color: #1c1917; border: 1px solid #b45309; font-weight: bold; }
+QTabBar#RibbonContextualTabBar::tab:selected { background: #fbbf24; color: #1c1917; }
+QTabWidget[contextualActive="true"] QTabBar::tab:selected { background: transparent; color: #ffffff; }

@@ -111,6 +111,7 @@ private:
     void setupContextualTabBar();
     void updateContextualGeometry();
     void updateContextualVisibility();
+    void setMainTabsDeselected(bool deselected);
 
     QWidget* buildTabPage();
     QGroupBox* buildGroup(QWidget* parent, const QString& title);

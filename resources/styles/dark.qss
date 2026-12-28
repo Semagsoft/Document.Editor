@@ -36,6 +36,9 @@ QComboBox::drop-down { border: none; }
 QTabWidget::pane { border: 1px solid #555555; background: #2d2d30; }
 QTabBar::tab { background: #3e3e42; color: #e0e0e0; padding: 6px 12px; border: 1px solid #555555; }
 QTabBar::tab:selected { background: #007acc; }
+QTabBar#RibbonContextualTabBar::tab { background: #f59e0b; color: #1c1917; border: 1px solid #b45309; font-weight: bold; }
+QTabBar#RibbonContextualTabBar::tab:selected { background: #fbbf24; color: #1c1917; }
+QTabWidget[contextualActive="true"] QTabBar::tab:selected { background: transparent; color: #ffffff; }
 QGroupBox { color: #e0e0e0; border: 1px solid #555555; border-radius: 4px; margin-top: 12px; }
 QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
 QHeaderView::section { background: #3e3e42; color: #e0e0e0; border: 1px solid #555555; padding: 4px; }

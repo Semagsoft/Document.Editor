@@ -31,6 +31,7 @@
 #include <QTabBar>
 #include <QWidgetAction>
 #include <QSlider>
+#include <QStyle>
 #include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
@@ -140,13 +141,29 @@ void RibbonBar::buildRibbon()
     connect(m_tabWidget, &QTabWidget::currentChanged, this,
         [this](int) { applyCollapse(); });
     // Clicking a main tab header dismisses the contextual overlay so the
-    // main tab's content becomes visible again.
+    // main tab's content becomes visible again, and the main tab becomes
+    // the only selected ribbon tab.
     connect(m_tabWidget->tabBar(), &QTabBar::currentChanged, this, [this]() {
+        setMainTabsDeselected(false);
         if (m_contextStack)
             m_contextStack->hide();
         if (m_contextTabBar)
             m_contextTabBar->hide();
     });
+    // tabBarClicked also fires when the already-current main tab is clicked
+    // (no currentChanged then), so transfer selection back from the
+    // contextual tabs here too.
+    connect(m_tabWidget->tabBar(), &QTabBar::tabBarClicked, this,
+        [this](int index) {
+            if (m_contextStack && m_contextStack->isVisible())
+            {
+                setMainTabsDeselected(false);
+                if (m_contextTabBar)
+                    m_contextTabBar->hide();
+                m_contextStack->hide();
+                m_tabWidget->setCurrentIndex(index);
+            }
+        });
 
     buildHomeTab();
     buildInsertTab();
@@ -1025,11 +1042,15 @@ void RibbonBar::updateContextualVisibility()
 
     if (!targetPage)
     {
+        // No contextual tab selected: restore the main tabs' selection.
+        setMainTabsDeselected(false);
         m_contextTabBar->hide();
         m_contextStack->hide();
     }
     else
     {
+        // The contextual tab is the only selected ribbon tab.
+        setMainTabsDeselected(true);
         // Reveal and select the target first, so hiding the other tab
         // cannot leave the bar with no current tab.
         if (targetIndex >= 0)
@@ -1044,6 +1065,30 @@ void RibbonBar::updateContextualVisibility()
         m_contextStack->setCurrentWidget(targetPage);
     }
     updateContextualGeometry();
+}
+
+void RibbonBar::setMainTabsDeselected(bool deselected)
+{
+    if (!m_tabWidget)
+        return;
+    // QTabWidget/QTabBar ignore setCurrentIndex(-1) while tabs exist, so
+    // the main selection is only suppressed visually: the dynamic property
+    // lets the theme QSS drop the :selected highlight (see
+    // QTabWidget[contextualActive="true"] ... in resources/styles/*.qss).
+    // The internal current page is preserved, so restoring is just
+    // clearing the property, and applyCollapse() state stays valid.
+    if (m_tabWidget->property("contextualActive").toBool() == deselected)
+        return;
+    m_tabWidget->setProperty("contextualActive", deselected);
+    m_tabWidget->style()->unpolish(m_tabWidget);
+    m_tabWidget->style()->polish(m_tabWidget);
+    if (QTabBar* bar = m_tabWidget->tabBar())
+    {
+        bar->style()->unpolish(bar);
+        bar->style()->polish(bar);
+        bar->update();
+    }
+    m_tabWidget->update();
 }
 
 void RibbonBar::setCurrentEditor(DocumentEditor* editor)
