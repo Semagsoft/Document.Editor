@@ -149,6 +149,10 @@ signals:
     void tableContextChanged(bool inTable);
     // Emitted when the cursor moves onto or off an image.
     void imageContextChanged(bool onImage);
+    // Emitted when the cursor moves onto or off a shape.
+    void shapeContextChanged(bool onShape);
+    // Emitted when the cursor moves onto or off a chart.
+    void chartContextChanged(bool onChart);
     void saved(const QString& fileName);
 
 protected:
@@ -187,4 +191,6 @@ private:
     // Context state (tracked to avoid redundant signal emissions)
     bool m_inTable = false;
     bool m_onImage = false;
+    bool m_onShape = false;
+    bool m_onChart = false;
 };

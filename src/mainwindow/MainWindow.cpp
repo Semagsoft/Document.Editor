@@ -1323,6 +1323,10 @@ void MainWindow::connectDocumentSignals()
                 m_ribbonBar, &RibbonBar::setTableTabVisible);
             disconnect(m_contextTab, &DocumentTab::imageContextChanged,
                 m_ribbonBar, &RibbonBar::setImageTabVisible);
+            disconnect(m_contextTab, &DocumentTab::shapeContextChanged,
+                m_ribbonBar, &RibbonBar::setShapeTabVisible);
+            disconnect(m_contextTab, &DocumentTab::chartContextChanged,
+                m_ribbonBar, &RibbonBar::setChartTabVisible);
         }
         m_contextTab = tab;
         if (tab)
@@ -1331,6 +1335,10 @@ void MainWindow::connectDocumentSignals()
                 m_ribbonBar, &RibbonBar::setTableTabVisible);
             connect(tab, &DocumentTab::imageContextChanged,
                 m_ribbonBar, &RibbonBar::setImageTabVisible);
+            connect(tab, &DocumentTab::shapeContextChanged,
+                m_ribbonBar, &RibbonBar::setShapeTabVisible);
+            connect(tab, &DocumentTab::chartContextChanged,
+                m_ribbonBar, &RibbonBar::setChartTabVisible);
         }
         m_ribbonBar->setCurrentEditor(tab ? tab->editor() : nullptr);
 

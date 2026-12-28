@@ -72,8 +72,18 @@ void InsertService::insertShapeInteractive(QWidget* parent, DocumentEditor* edit
         QPixmap shape = dlg.generateShape(dlg.shapeName());
         if (!shape.isNull())
         {
+            QTextImageFormat fmt;
+            const QString resourceName =
+                QStringLiteral("shape_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+            editor->document()->addResource(
+                QTextDocument::ImageResource, QUrl(resourceName), shape.toImage());
+            fmt.setName(resourceName);
+            fmt.setWidth(shape.width());
+            fmt.setHeight(shape.height());
+            fmt.setProperty(QTextFormat::ImageName, resourceName);
+            fmt.setProperty(QTextFormat::UserProperty, QStringLiteral("shape"));
             QTextCursor cursor = editor->textCursor();
-            cursor.insertImage(shape.toImage());
+            cursor.insertImage(fmt);
             editor->setTextCursor(cursor);
         }
     }

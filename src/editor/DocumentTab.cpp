@@ -107,6 +107,10 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
         &DocumentTab::tableContextChanged);
     connect(m_editor, &DocumentEditor::imageContextChanged, this,
         &DocumentTab::imageContextChanged);
+    connect(m_editor, &DocumentEditor::shapeContextChanged, this,
+        &DocumentTab::shapeContextChanged);
+    connect(m_editor, &DocumentEditor::chartContextChanged, this,
+        &DocumentTab::chartContextChanged);
 }
 
 void DocumentTab::updatePageContainerSize()

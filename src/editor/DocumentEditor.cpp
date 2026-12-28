@@ -220,7 +220,7 @@ void DocumentEditor::connectDocumentSignals()
         scheduleStatsUpdate();
         emit cursorPositionUpdated();
 
-        // Contextual tab detection: table / image under the cursor.
+        // Contextual tab detection: table / shape / chart / image under the cursor.
         QTextCursor cursor = textCursor();
         if (!cursor.hasSelection())
         {
@@ -232,11 +232,32 @@ void DocumentEditor::connectDocumentSignals()
                 emit tableContextChanged(inTable);
             }
 
-            bool onImage = cursor.charFormat().isImageFormat();
-            if (onImage != m_onImage)
+            const QTextCharFormat fmt = cursor.charFormat();
+            const bool isImage = fmt.isImageFormat();
+            const QVariant userProp = fmt.property(QTextFormat::UserProperty);
+            const QString userPropStr = userProp.isValid() ? userProp.toString() : QString();
+
+            // Shapes and charts are tagged via UserProperty when inserted
+            // (see InsertService). Regular images carry no tag.
+            bool onShape = (userPropStr == QStringLiteral("shape"));
+            bool onChart = isImage && userProp.isValid() && userPropStr != QStringLiteral("shape");
+
+            if (onShape != m_onShape)
             {
-                m_onImage = onImage;
-                emit imageContextChanged(onImage);
+                m_onShape = onShape;
+                emit shapeContextChanged(onShape);
+            }
+            if (onChart != m_onChart)
+            {
+                m_onChart = onChart;
+                emit chartContextChanged(onChart);
+            }
+            // Regular images only (no shape/chart tag).
+            bool onRegularImage = isImage && !onShape && !onChart;
+            if (onRegularImage != m_onImage)
+            {
+                m_onImage = onRegularImage;
+                emit imageContextChanged(onRegularImage);
             }
         }
         else
@@ -251,6 +272,16 @@ void DocumentEditor::connectDocumentSignals()
             {
                 m_onImage = false;
                 emit imageContextChanged(false);
+            }
+            if (m_onShape)
+            {
+                m_onShape = false;
+                emit shapeContextChanged(false);
+            }
+            if (m_onChart)
+            {
+                m_onChart = false;
+                emit chartContextChanged(false);
             }
         }
     });

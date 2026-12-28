@@ -961,24 +961,84 @@ QWidget* RibbonBar::buildImageTab()
     return page;
 }
 
+// ====================================================================
+// Contextual tab: Shape
+// ====================================================================
+QWidget* RibbonBar::buildShapeTab()
+{
+    auto* page = buildTabPage();
+    auto* container = page->findChild<QWidget*>(QStringLiteral("RibbonGroupsContainer"));
+    auto* groupsLayout = qobject_cast<QHBoxLayout*>(container->layout());
+
+    auto* resetSize = new QAction(tr("Reset Size"), this);
+    connect(resetSize, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->resetImageSize();
+    });
+
+    // ---- Shape ----
+    auto* shapeGroup = buildGroup(page, tr("Shape"));
+    auto* shapeLayout = new QHBoxLayout(shapeGroup);
+    shapeLayout->setContentsMargins(4, 4, 4, 4);
+    shapeLayout->setSpacing(4);
+    shapeLayout->addWidget(makeToolButton(resetSize));
+    groupsLayout->addWidget(shapeGroup);
+
+    finishTabPage(groupsLayout);
+    return page;
+}
+
+// ====================================================================
+// Contextual tab: Chart
+// ====================================================================
+QWidget* RibbonBar::buildChartTab()
+{
+    auto* page = buildTabPage();
+    auto* container = page->findChild<QWidget*>(QStringLiteral("RibbonGroupsContainer"));
+    auto* groupsLayout = qobject_cast<QHBoxLayout*>(container->layout());
+
+    auto* resetSize = new QAction(tr("Reset Size"), this);
+    connect(resetSize, &QAction::triggered, this, [this]() {
+        if (m_currentEditor)
+            m_currentEditor->resetImageSize();
+    });
+
+    // ---- Chart ----
+    auto* chartGroup = buildGroup(page, tr("Chart"));
+    auto* chartLayout = new QHBoxLayout(chartGroup);
+    chartLayout->setContentsMargins(4, 4, 4, 4);
+    chartLayout->setSpacing(4);
+    chartLayout->addWidget(makeToolButton(resetSize));
+    groupsLayout->addWidget(chartGroup);
+
+    finishTabPage(groupsLayout);
+    return page;
+}
+
 void RibbonBar::setupContextualTabBar()
 {
     // Build the contextual pages but do NOT add them to the main tab widget.
     m_tablePage = buildTableTab();
     m_imagePage = buildImageTab();
+    m_shapePage = buildShapeTab();
+    m_chartPage = buildChartTab();
 
     // Contextual tab bar sits in the top-right of the ribbon.
     m_contextTabBar = new QTabBar(this);
     m_contextTabBar->setObjectName(QStringLiteral("RibbonContextualTabBar"));
     m_tableTabIndex = m_contextTabBar->addTab(tr("Table"));
     m_imageTabIndex = m_contextTabBar->addTab(tr("Image"));
+    m_shapeTabIndex = m_contextTabBar->addTab(tr("Shape"));
+    m_chartTabIndex = m_contextTabBar->addTab(tr("Chart"));
     m_contextTabBar->hide();
 
-    // Stacked widget holds the two contextual pages.
+    // Stacked widget holds the four contextual pages.
     m_contextStack = new QStackedWidget(this);
     m_contextStack->setObjectName(QStringLiteral("RibbonContextualStack"));
     m_contextStack->addWidget(m_tablePage);
     m_contextStack->addWidget(m_imagePage);
+    m_contextStack->addWidget(m_shapePage);
+    m_contextStack->addWidget(m_chartPage);
     m_contextStack->hide();
 
     connect(m_contextTabBar, &QTabBar::currentChanged,
@@ -992,7 +1052,7 @@ void RibbonBar::updateContextualGeometry()
 
     const int topStripHeight = 40; // matches RibbonTopStrip::fixedHeight
     const int tabBarHeight = m_contextTabBar->sizeHint().height();
-    const int barWidth = 150; // enough for "Table"/"Image" labels
+    const int barWidth = 170; // enough for "Table"/"Image"/"Shape"/"Chart" labels
 
     // Contextual tab header stays pinned to the top-right.
     m_contextTabBar->setGeometry(width() - barWidth, topStripHeight,
@@ -1017,27 +1077,46 @@ void RibbonBar::setImageTabVisible(bool visible)
     updateContextualVisibility();
 }
 
+void RibbonBar::setShapeTabVisible(bool visible)
+{
+    m_shapeContextActive = visible;
+    updateContextualVisibility();
+}
+
+void RibbonBar::setChartTabVisible(bool visible)
+{
+    m_chartContextActive = visible;
+    updateContextualVisibility();
+}
+
 void RibbonBar::updateContextualVisibility()
 {
     if (!m_contextTabBar || !m_contextStack)
         return;
 
-    // Table takes precedence; both tabs stay registered and Option B
-    // (only the active header shows) is done via setTabVisible.
+    // Table takes precedence, then shape, chart, image. All tabs stay
+    // registered; only the active header shows via setTabVisible.
     QWidget* targetPage = nullptr;
     int targetIndex = -1;
-    int otherIndex = -1;
     if (m_tableContextActive)
     {
         targetPage = m_tablePage;
         targetIndex = m_tableTabIndex;
-        otherIndex = m_imageTabIndex;
+    }
+    else if (m_shapeContextActive)
+    {
+        targetPage = m_shapePage;
+        targetIndex = m_shapeTabIndex;
+    }
+    else if (m_chartContextActive)
+    {
+        targetPage = m_chartPage;
+        targetIndex = m_chartTabIndex;
     }
     else if (m_imageContextActive)
     {
         targetPage = m_imagePage;
         targetIndex = m_imageTabIndex;
-        otherIndex = m_tableTabIndex;
     }
 
     if (!targetPage)
@@ -1051,15 +1130,19 @@ void RibbonBar::updateContextualVisibility()
     {
         // The contextual tab is the only selected ribbon tab.
         setMainTabsDeselected(true);
-        // Reveal and select the target first, so hiding the other tab
+        // Reveal and select the target first, so hiding the other tabs
         // cannot leave the bar with no current tab.
         if (targetIndex >= 0)
         {
             m_contextTabBar->setTabVisible(targetIndex, true);
             m_contextTabBar->setCurrentIndex(targetIndex);
         }
-        if (otherIndex >= 0)
-            m_contextTabBar->setTabVisible(otherIndex, false);
+        // Hide every non-target contextual tab.
+        for (int i = 0; i < m_contextTabBar->count(); ++i)
+        {
+            if (i != targetIndex)
+                m_contextTabBar->setTabVisible(i, false);
+        }
         m_contextTabBar->show();
         m_contextStack->show();
         m_contextStack->setCurrentWidget(targetPage);

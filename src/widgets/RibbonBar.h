@@ -56,6 +56,8 @@ public:
     // enters/leaves a table or image context).
     void setTableTabVisible(bool visible);
     void setImageTabVisible(bool visible);
+    void setShapeTabVisible(bool visible);
+    void setChartTabVisible(bool visible);
     void setCurrentEditor(DocumentEditor* editor);
 
 private:
@@ -93,10 +95,16 @@ private:
     QStackedWidget* m_contextStack = nullptr;
     QWidget* m_tablePage = nullptr;
     QWidget* m_imagePage = nullptr;
+    QWidget* m_shapePage = nullptr;
+    QWidget* m_chartPage = nullptr;
     int m_tableTabIndex = -1;
     int m_imageTabIndex = -1;
+    int m_shapeTabIndex = -1;
+    int m_chartTabIndex = -1;
     bool m_tableContextActive = false;
     bool m_imageContextActive = false;
+    bool m_shapeContextActive = false;
+    bool m_chartContextActive = false;
 
     DocumentEditor* m_currentEditor = nullptr;
 
@@ -133,4 +141,6 @@ private:
     // Contextual tabs (shown only when the relevant object is selected).
     QWidget* buildTableTab();
     QWidget* buildImageTab();
+    QWidget* buildShapeTab();
+    QWidget* buildChartTab();
 };

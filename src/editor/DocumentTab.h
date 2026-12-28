@@ -61,6 +61,8 @@ signals:
     void cursorPositionChanged(int line, int column, int totalLines, int totalColumns);
     void tableContextChanged(bool inTable);
     void imageContextChanged(bool onImage);
+    void shapeContextChanged(bool onShape);
+    void chartContextChanged(bool onChart);
 
 private:
     void createContextMenu();
