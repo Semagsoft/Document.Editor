@@ -1101,6 +1101,11 @@ void MainWindow::connectReviewActions()
         SpellCheckDialog dlg(m_spellChecker.get(), QStringList(), this);
         dlg.exec();
     });
+    connect(m_actionManager->ttsAction(), &QAction::triggered, this, [this]() {
+        if (!m_tts || !currentEditor())
+            return;
+        m_tts->say(currentEditor()->toPlainText());
+    });
 }
 
 void MainWindow::connectViewActions()
