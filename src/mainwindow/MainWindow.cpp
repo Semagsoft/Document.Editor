@@ -1107,6 +1107,7 @@ void MainWindow::connectReviewActions()
         QString text = currentEditor()->textCursor().selectedText();
         if (text.isEmpty())
             text = currentEditor()->toPlainText();
+        m_tts->stop();
         m_tts->say(text);
     });
 }
