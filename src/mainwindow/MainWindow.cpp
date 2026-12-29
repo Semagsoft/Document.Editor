@@ -1435,8 +1435,16 @@ void MainWindow::checkForUpdates()
                 tr("Version %1 is available. Go to Help > Check for Updates.").arg(version),
                 8000);
         });
-    connect(netUtils, &NetworkUtils::upToDate, netUtils, &QObject::deleteLater);
-    connect(netUtils, &NetworkUtils::updateCheckError, netUtils, &QObject::deleteLater);
+    connect(netUtils, &NetworkUtils::upToDate, this, [this, safeNet]() {
+        if (safeNet)
+            safeNet->deleteLater();
+        statusBar()->showMessage(tr("You are up to date."), 3000);
+    });
+    connect(netUtils, &NetworkUtils::updateCheckError, this, [this, safeNet](const QString& error) {
+        if (safeNet)
+            safeNet->deleteLater();
+        statusBar()->showMessage(tr("Update check failed: %1").arg(error), 5000);
+    });
     netUtils->checkForUpdates(QApplication::applicationVersion());
 }
 
