@@ -234,6 +234,8 @@ MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent)
         [this](const QString& msg, int timeout) { statusBar()->showMessage(msg, timeout); });
 
     m_actionManager->showRulerAction()->setChecked(m_settings->showRuler());
+    m_actionManager->showStatusBarAction()->setChecked(m_settings->showStatusBar());
+    statusBar()->setVisible(m_settings->showStatusBar());
 
     connectActions();
     loadSettings();
@@ -1176,6 +1178,11 @@ void MainWindow::connectViewActions()
     connect(m_actionManager->showRulerAction(), &QAction::triggered, this, [this]() {
         applyRulerToTabs();
     });
+    connect(m_actionManager->showStatusBarAction(), &QAction::triggered, this,
+        [this](bool checked) {
+            statusBar()->setVisible(checked);
+            m_settings->setShowStatusBar(checked);
+        });
     connect(m_actionManager->themeOffice2010Action(), &QAction::triggered, this, [this]() {
         applyTheme(ThemeManager::Office2010Blue);
     });
