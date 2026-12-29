@@ -412,6 +412,9 @@ void DocumentManager::setupSubWindow(QMdiSubWindow* subWindow, DocumentTab* tab)
     subWindow->setAttribute(Qt::WA_DeleteOnClose);
     subWindow->setWindowIcon(qApp->style()->standardIcon(QStyle::SP_FileIcon));
 
+    // Documents always fill the whole MDI viewport (maximized within the pane).
+    subWindow->setWindowState(Qt::WindowMaximized);
+
     // Route the tab close button (and any other subwindow close) through
     // closeDocument() so unsaved changes prompt and are not silently lost.
     subWindow->installEventFilter(this);
@@ -494,6 +497,8 @@ bool DocumentManager::moveTabToMdiArea(DocumentTab* tab, QMdiArea* targetMdiArea
     // Add to target area.
     targetMdiArea->addSubWindow(sub);
     targetMdiArea->setActiveSubWindow(sub);
+    // Documents always fill the whole MDI viewport (maximized within the pane).
+    sub->setWindowState(Qt::WindowMaximized);
     sub->show();
 
     return true;
