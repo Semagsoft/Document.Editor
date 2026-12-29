@@ -746,10 +746,10 @@ void RibbonBar::buildPageLayoutTab()
     auto* pageSetupLayout = new QHBoxLayout(pageSetup);
     pageSetupLayout->setContentsMargins(4, 4, 4, 4);
     pageSetupLayout->setSpacing(4);
-    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageSizeAction()));
-    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageMarginsAction()));
-    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageOrientationAction()));
-    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageBackgroundAction()));
+    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageSizeAction(), true));
+    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageMarginsAction(), true));
+    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageOrientationAction(), true));
+    pageSetupLayout->addWidget(makeToolButton(m_actionManager->pageBackgroundAction(), true));
     groupsLayout->addWidget(pageSetup);
 
     finishTabPage(groupsLayout);
@@ -770,9 +770,9 @@ void RibbonBar::buildReviewTab()
     auto* proofingLayout = new QHBoxLayout(proofing);
     proofingLayout->setContentsMargins(4, 4, 4, 4);
     proofingLayout->setSpacing(4);
-    proofingLayout->addWidget(makeToolButton(m_actionManager->spellCheckAction()));
-    proofingLayout->addWidget(makeToolButton(m_actionManager->translateAction()));
-    proofingLayout->addWidget(makeToolButton(m_actionManager->wordCountAction()));
+    proofingLayout->addWidget(makeToolButton(m_actionManager->spellCheckAction(), true));
+    proofingLayout->addWidget(makeToolButton(m_actionManager->translateAction(), true));
+    proofingLayout->addWidget(makeToolButton(m_actionManager->wordCountAction(), true));
     groupsLayout->addWidget(proofing);
 
     // ---- Speech ----
@@ -780,7 +780,7 @@ void RibbonBar::buildReviewTab()
     auto* speechLayout = new QVBoxLayout(speech);
     speechLayout->setContentsMargins(4, 4, 4, 4);
     speechLayout->setSpacing(4);
-    speechLayout->addWidget(makeToolButton(m_actionManager->ttsAction()));
+    speechLayout->addWidget(makeToolButton(m_actionManager->ttsAction(), true));
     groupsLayout->addWidget(speech);
 
     finishTabPage(groupsLayout);
@@ -804,9 +804,9 @@ void RibbonBar::buildViewTab()
 
     auto* zoomBtnRow = new QHBoxLayout();
     zoomBtnRow->setSpacing(4);
-    zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomOutAction()));
-    zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomResetAction()));
-    zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomInAction()));
+    zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomOutAction(), true));
+    zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomResetAction(), true));
+    zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomInAction(), true));
     zoomLayout->addLayout(zoomBtnRow);
 
     auto* zoomSliderRow = new QHBoxLayout();
@@ -822,8 +822,8 @@ void RibbonBar::buildViewTab()
     auto* showHideLayout = new QHBoxLayout(showHide);
     showHideLayout->setContentsMargins(4, 4, 4, 4);
     showHideLayout->setSpacing(4);
-    showHideLayout->addWidget(makeToolButton(m_actionManager->showRulerAction()));
-    showHideLayout->addWidget(makeToolButton(m_actionManager->showStatusBarAction()));
+    showHideLayout->addWidget(makeToolButton(m_actionManager->showRulerAction(), true));
+    showHideLayout->addWidget(makeToolButton(m_actionManager->showStatusBarAction(), true));
     groupsLayout->addWidget(showHide);
 
     finishTabPage(groupsLayout);
@@ -844,12 +844,12 @@ void RibbonBar::buildHelpTab()
     auto* helpLayout = new QHBoxLayout(help);
     helpLayout->setContentsMargins(4, 4, 4, 4);
     helpLayout->setSpacing(4);
-    helpLayout->addWidget(makeToolButton(m_actionManager->onlineHelpAction()));
-    helpLayout->addWidget(makeToolButton(m_actionManager->websiteAction()));
-    helpLayout->addWidget(makeToolButton(m_actionManager->checkUpdatesAction()));
-    helpLayout->addWidget(makeToolButton(m_actionManager->pluginsAction()));
-    helpLayout->addWidget(makeToolButton(m_actionManager->keyboardShortcutsAction()));
-    helpLayout->addWidget(makeToolButton(m_actionManager->aboutAction()));
+    helpLayout->addWidget(makeToolButton(m_actionManager->onlineHelpAction(), true));
+    helpLayout->addWidget(makeToolButton(m_actionManager->websiteAction(), true));
+    helpLayout->addWidget(makeToolButton(m_actionManager->checkUpdatesAction(), true));
+    helpLayout->addWidget(makeToolButton(m_actionManager->pluginsAction(), true));
+    helpLayout->addWidget(makeToolButton(m_actionManager->keyboardShortcutsAction(), true));
+    helpLayout->addWidget(makeToolButton(m_actionManager->aboutAction(), true));
     groupsLayout->addWidget(help);
 
     finishTabPage(groupsLayout);
