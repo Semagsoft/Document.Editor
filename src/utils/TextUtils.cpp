@@ -114,29 +114,38 @@ QList<QPair<QString, QString>> discoverPiperVoices()
     if (!dir.exists())
         return voices;
 
-    const QStringList onnxFiles = dir.entryList(
-        QStringList() << QStringLiteral("*.onnx"),
-        QDir::Files | QDir::NoSymLinks,
+    // Piper voice models are organized in subdirectories, one per voice:
+    //   /usr/share/piper-voices/en_US-lessac-medium/en_US-lessac-medium.onnx
+    const QStringList subDirs = dir.entryList(
+        QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks,
         QDir::Name);
 
-    for (const QString& fileName : onnxFiles)
+    for (const QString& subDir : subDirs)
     {
-        const QString modelPath = dir.absoluteFilePath(fileName);
+        QDir subDirDir(dir.absoluteFilePath(subDir));
+        const QStringList onnxFiles = subDirDir.entryList(
+            QStringList() << QStringLiteral("*.onnx"),
+            QDir::Files | QDir::NoSymLinks,
+            QDir::Name);
 
-        // Derive a human-readable display name from the directory name.
-        // Directory names follow patterns like:
-        //   en_US-lessac-medium
-        //   en_GB-southern_english_female-low
-        //   en_US-amy-medium
-        const QString dirName = QFileInfo(fileName).completeBaseName();
-        QString displayName = dirName;
+        for (const QString& fileName : onnxFiles)
+        {
+            const QString modelPath = subDirDir.absoluteFilePath(fileName);
 
-        // Replace underscores with spaces, hyphens with " - "
-        displayName.replace(QLatin1Char('_'), QLatin1Char(' '));
-        displayName.replace(QLatin1String("-"), QLatin1String(" - "));
-        displayName = TextUtils::titleCase(displayName);
+            // Derive a human-readable display name from the subdirectory name.
+            // Directory names follow patterns like:
+            //   en_US-lessac-medium
+            //   en_GB-southern_english_female-low
+            //   en_US-amy-medium
+            QString displayName = subDir;
 
-        voices.append(qMakePair(displayName, modelPath));
+            // Replace underscores with spaces, hyphens with " - "
+            displayName.replace(QLatin1Char('_'), QLatin1Char(' '));
+            displayName.replace(QLatin1String("-"), QLatin1String(" - "));
+            displayName = TextUtils::titleCase(displayName);
+
+            voices.append(qMakePair(displayName, modelPath));
+        }
     }
 
     return voices;
