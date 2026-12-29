@@ -1237,6 +1237,9 @@ void MainWindow::connectHelpActions()
     connect(m_actionManager->onlineHelpAction(), &QAction::triggered, this, []() {
         QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/Semagsoft/Document.Editor")));
     });
+    connect(m_actionManager->websiteAction(), &QAction::triggered, this, []() {
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://semagsoft.com")));
+    });
 }
 
 void MainWindow::connectDocumentSignals()
