@@ -69,6 +69,7 @@
 #include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QProcess>
 #include <QClipboard>
 
 #include "dialogs/AboutDialog.h"
@@ -111,6 +112,34 @@ static QTextDocument::FindFlags buildFindFlags(
     if (backward)
         flags |= QTextDocument::FindBackward;
     return flags;
+}
+
+static bool speakTextViaDispatcher(const QString& text)
+{
+    if (text.isEmpty())
+        return false;
+
+    // Use spd-say directly to bypass Qt's QTextToSpeech speech-dispatcher
+    // backend, which plays its own startup/debug audio on initialization.
+    QProcess proc;
+    proc.start(QStringLiteral("spd-say"), {text});
+    if (proc.waitForStarted(1000))
+    {
+        proc.waitForFinished(30000);
+        if (proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0)
+            return true;
+    }
+
+    // Fallback to espeak.
+    proc.start(QStringLiteral("espeak"), {text});
+    if (proc.waitForStarted(1000))
+    {
+        proc.waitForFinished(30000);
+        if (proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0)
+            return true;
+    }
+
+    return false;
 }
 
 // Helper: find the QTabBar used by a QMdiArea in TabbedView mode. Qt keeps the
@@ -1102,13 +1131,12 @@ void MainWindow::connectReviewActions()
         dlg.exec();
     });
     connect(m_actionManager->ttsAction(), &QAction::triggered, this, [this]() {
-        if (!m_tts || !currentEditor())
+        if (!currentEditor())
             return;
         QString text = currentEditor()->textCursor().selectedText();
         if (text.isEmpty())
             text = currentEditor()->toPlainText();
-        m_tts->stop();
-        m_tts->say(text);
+        speakTextViaDispatcher(text);
     });
 }
 
