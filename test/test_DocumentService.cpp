@@ -23,6 +23,7 @@
 #include "editor/DocumentTab.h"
 #include "services/ArchiveService.h"
 #include "services/DocumentService.h"
+#include "services/ExportService.h"
 #include "services/InsertService.h"
 #include <QDir>
 #include <QFile>
@@ -274,17 +275,20 @@ private slots:
         QTextCursor cursor(editor->document());
         cursor.insertText(QStringLiteral("test content for image export"));
 
+        // Regression: after editing, QTextEdit rewrites the document page
+        // size (height = -1); the editor's tracked page size must stay valid.
+        QVERIFY(editor->pageWidth() > 0);
+        QVERIFY(editor->pageHeight() > 0);
+
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QString imagePath = dir.path() + QStringLiteral("/document.png");
 
-        QTextDocument* doc = editor->document();
-        QSizeF pageSize = doc->pageSize();
-        QPixmap pixmap(qRound(pageSize.width()), qRound(pageSize.height()));
-        pixmap.fill(Qt::white);
-        QPainter painter(&pixmap);
-        doc->drawContents(&painter);
-        painter.end();
+        // Exercise the real export rendering path (no file dialog).
+        const QPixmap pixmap = ExportService::renderDocumentImage(editor);
+        QVERIFY(!pixmap.isNull());
+        QVERIFY(pixmap.width() > 0);
+        QVERIFY(pixmap.height() > 0);
 
         QVERIFY(pixmap.save(imagePath));
         QVERIFY(QFile::exists(imagePath));

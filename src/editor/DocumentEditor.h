@@ -173,6 +173,11 @@ private:
     qreal m_baseFontPointSize = 12.0;
     QFont m_baseFont;
     QMarginsF m_pageMargins {};
+    // The logical page size, tracked independently of QTextDocument::pageSize():
+    // QTextEdit in WidgetWidth wrap mode rewrites the document page size on
+    // layout (width = viewport width, height = -1), so the document's value is
+    // not a reliable source for pageWidth()/pageHeight() after editing.
+    QSizeF m_pageSize {816, 1056};
     QColor m_pageBackground {Qt::white};
 
     QTimer* m_statsTimer = nullptr;

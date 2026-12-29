@@ -140,12 +140,14 @@ DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
     if (printer.isValid())
     {
         const QPageSize ps = printer.pageLayout().pageSize();
-        if (ps.isValid())
-            pageSize = ps.sizePixels(96);
+        const QSizeF printerSize = ps.sizePixels(96);
+        if (ps.isValid() && printerSize.width() > 0 && printerSize.height() > 0)
+            pageSize = printerSize;
         const QMarginsF pm = printer.pageLayout().marginsPixels(96);
         if (pm.left() >= 0 && pm.top() >= 0 && pm.right() >= 0 && pm.bottom() >= 0)
             pageMargins = pm;
     }
+    m_pageSize = pageSize;
     QTextDocument* doc = document();
     doc->setPageSize(pageSize);
     doc->setDocumentMargin(0);
@@ -358,26 +360,24 @@ void DocumentEditor::setPageMargins(const QMarginsF& margins)
 
 qreal DocumentEditor::pageWidth() const
 {
-    return document()->pageSize().width();
+    return m_pageSize.width();
 }
 
 void DocumentEditor::setPageWidth(qreal width)
 {
-    QSizeF size = document()->pageSize();
-    size.setWidth(width);
-    document()->setPageSize(size);
+    m_pageSize.setWidth(width);
+    document()->setPageSize(m_pageSize);
 }
 
 qreal DocumentEditor::pageHeight() const
 {
-    return document()->pageSize().height();
+    return m_pageSize.height();
 }
 
 void DocumentEditor::setPageHeight(qreal height)
 {
-    QSizeF size = document()->pageSize();
-    size.setHeight(height);
-    document()->setPageSize(size);
+    m_pageSize.setHeight(height);
+    document()->setPageSize(m_pageSize);
 }
 
 // ============================================================
@@ -839,11 +839,11 @@ void DocumentEditor::setLineSpacing(qreal spacing)
 
 void DocumentEditor::togglePageOrientation()
 {
-    QSizeF size = document()->pageSize();
-    qreal temp = size.width();
-    size.setWidth(size.height());
-    size.setHeight(temp);
-    document()->setPageSize(size);
+    const qreal temp = m_pageSize.width();
+    m_pageSize.setWidth(m_pageSize.height());
+    m_pageSize.setHeight(temp);
+    document()->setPageSize(m_pageSize);
+    setFixedSize(qRound(m_pageSize.width()), qRound(m_pageSize.height()));
 }
 
 // ============================================================
@@ -1030,7 +1030,7 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
     // Load into a temporary document so a failed parse never partially mutates
     // the live editor document.
     QTextDocument tempDoc;
-    tempDoc.setPageSize(document()->pageSize());
+    tempDoc.setPageSize(m_pageSize);
     tempDoc.setDocumentMargin(document()->documentMargin());
 
     QString ext = fi.suffix().toLower();
@@ -1138,7 +1138,9 @@ void DocumentEditor::restoreDocument(const QTextDocument* source)
     // Page margins live on the root frame's format; page size and document
     // margin alone don't round-trip them, so copy the root frame too.
     doc->rootFrame()->setFrameFormat(source->rootFrame()->frameFormat());
-    doc->setPageSize(pageSize);
+    if (pageSize.width() > 0 && pageSize.height() > 0)
+        m_pageSize = pageSize;
+    doc->setPageSize(m_pageSize);
     doc->setDocumentMargin(margin);
     doc->setModified(false);
 }

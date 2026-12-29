@@ -296,27 +296,33 @@ void ExportService::runArchiveExportAsync(
         QtConcurrent::run([src, path]() { return ArchiveService::runArchiveExport(src, path); }));
 }
 
-void ExportService::exportImage()
+QPixmap ExportService::renderDocumentImage(DocumentEditor* editor)
 {
-    DocumentEditor* editor = activeEditor();
     if (!editor)
-        return;
-    QString path = QFileDialog::getSaveFileName(
-        m_parentWidget, tr("Export as Image"), QString(), tr("PNG (*.png)"));
-    if (path.isEmpty())
-        return;
+        return QPixmap();
+
     QTextDocument* doc = editor->document();
-    QSizeF pageSize = doc->pageSize();
+    // Use the editor's tracked page size, not QTextDocument::pageSize():
+    // QTextEdit rewrites the latter on layout (height becomes -1 in
+    // WidgetWidth wrap mode), which would allocate a null pixmap.
+    // Fall back to Letter (8.5"x11" at 96 DPI) per dimension if invalid.
+    int pageW = qRound(editor->pageWidth());
+    int pageH = qRound(editor->pageHeight());
+    if (pageW <= 0)
+        pageW = 816;
+    if (pageH <= 0)
+        pageH = 1056;
+
     int pageCount = doc->pageCount();
     if (pageCount < 1)
         pageCount = 1;
 
-    int pageW = qRound(pageSize.width());
-    int pageH = qRound(pageSize.height());
     // Render every page stacked vertically so multi-page documents export
     // completely (drawContents only paints page one when the pixmap is
     // single-page sized).
     QPixmap pixmap(pageW, pageH * pageCount);
+    if (pixmap.isNull())
+        return pixmap;
     pixmap.fill(Qt::white);
 
     // Inset the content by the configured page margins so the image matches
@@ -328,7 +334,22 @@ void ExportService::exportImage()
     doc->drawContents(&painter);
     painter.end();
 
-    if (!pixmap.save(path))
+    return pixmap;
+}
+
+void ExportService::exportImage()
+{
+    DocumentEditor* editor = activeEditor();
+    if (!editor)
+        return;
+    QString path = QFileDialog::getSaveFileName(
+        m_parentWidget, tr("Export as Image"), QString(), tr("PNG (*.png)"));
+    if (path.isEmpty())
+        return;
+
+    const int pageCount = qMax(1, editor->document()->pageCount());
+    const QPixmap pixmap = renderDocumentImage(editor);
+    if (pixmap.isNull() || !pixmap.save(path))
         QMessageBox::warning(m_parentWidget, tr("Export Error"), tr("Could not save image."));
     else
         emit statusMessage(tr("Exported %1 page(s) as image").arg(pageCount), 3000);

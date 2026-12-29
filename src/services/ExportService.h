@@ -21,6 +21,7 @@
 #pragma once
 
 #include <QObject>
+#include <QPixmap>
 #include <QString>
 
 class ArchiveService;
@@ -49,6 +50,12 @@ public:
     void exportArchive();
     void exportImage();
     void exportSound();
+
+    // Renders every page of the editor's document stacked vertically into a
+    // single pixmap. Returns a null pixmap if there is no editor or the
+    // pixmap cannot be allocated. Static and dialog-free so tests can
+    // exercise the real rendering path headlessly.
+    static QPixmap renderDocumentImage(DocumentEditor* editor);
 
 signals:
     void statusMessage(const QString& message, int timeout);
