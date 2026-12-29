@@ -41,6 +41,11 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
     setApplicationVersion(QStringLiteral(APP_VERSION));
     setOrganizationDomain(QStringLiteral("com.Semagsoft"));
 
+    // Wayland app-id / desktop entry name shown by the compositor (e.g. Hyprland)
+    // and used for window matching. Without this Qt auto-derives a mangled id from
+    // the organization/application strings (e.g. "Semagsoft.com.Document").
+    setDesktopFileName(QStringLiteral("com.Semagsoft.Document.Editor"));
+
     QStyle* style = QStyleFactory::create(QStringLiteral("Fusion"));
     if (style)
         setStyle(style);
