@@ -1232,6 +1232,8 @@ void MainWindow::connectHelpActions()
         AboutDialog dlg(this);
         dlg.exec();
     });
+    connect(m_actionManager->keyboardShortcutsAction(), &QAction::triggered, this,
+        &MainWindow::showKeyboardShortcuts);
 }
 
 void MainWindow::connectDocumentSignals()
@@ -1413,6 +1415,72 @@ void MainWindow::clearFindHighlight()
 
 void MainWindow::showKeyboardShortcuts()
 {
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("Keyboard Shortcuts"));
+    dlg.resize(500, 400);
+
+    auto* layout = new QVBoxLayout(&dlg);
+
+    auto* table = new QTableWidget(&dlg);
+    table->setColumnCount(2);
+    table->setHorizontalHeaderLabels({tr("Action"), tr("Shortcut")});
+    table->horizontalHeader()->setStretchLastSection(true);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->verticalHeader()->hide();
+
+    QStringList actions = {
+        tr("New"), tr("Open"), tr("Close"), tr("Save"), tr("Save As"),
+        tr("Print"), tr("Exit"), tr("Undo"), tr("Redo"), tr("Cut"),
+        tr("Copy"), tr("Paste"), tr("Delete"), tr("Select All"),
+        tr("Find"), tr("Replace"), tr("Go To"), tr("Bold"), tr("Italic"),
+        tr("Underline"), tr("Zoom In"), tr("Zoom Out"), tr("Zoom Reset")
+    };
+
+    QStringList shortcuts = {
+        QKeySequence(QKeySequence::New).toString(),
+        QKeySequence(QKeySequence::Open).toString(),
+        QKeySequence(Qt::CTRL | Qt::Key_W).toString(),
+        QKeySequence(QKeySequence::Save).toString(),
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S).toString(),
+        QKeySequence(QKeySequence::Print).toString(),
+        QKeySequence(QKeySequence::Quit).toString(),
+        QKeySequence(QKeySequence::Undo).toString(),
+        QKeySequence(QKeySequence::Redo).toString(),
+        QKeySequence(QKeySequence::Cut).toString(),
+        QKeySequence(QKeySequence::Copy).toString(),
+        QKeySequence(QKeySequence::Paste).toString(),
+        QKeySequence(QKeySequence::Delete).toString(),
+        QKeySequence(QKeySequence::SelectAll).toString(),
+        QKeySequence(QKeySequence::Find).toString(),
+        QKeySequence(QKeySequence::Replace).toString(),
+        QKeySequence(Qt::CTRL | Qt::Key_G).toString(),
+        QKeySequence(QKeySequence::Bold).toString(),
+        QKeySequence(QKeySequence::Italic).toString(),
+        QKeySequence(QKeySequence::Underline).toString(),
+        QKeySequence(QKeySequence::ZoomIn).toString(),
+        QKeySequence(QKeySequence::ZoomOut).toString(),
+        QKeySequence(Qt::CTRL | Qt::Key_0).toString()
+    };
+
+    table->setRowCount(actions.size());
+    for (int i = 0; i < actions.size(); ++i)
+    {
+        table->setItem(i, 0, new QTableWidgetItem(actions[i]));
+        table->setItem(i, 1, new QTableWidgetItem(shortcuts[i]));
+    }
+
+    layout->addWidget(table);
+
+    auto* btnLayout = new QHBoxLayout();
+    btnLayout->addStretch();
+    auto* closeBtn = new QPushButton(tr("Close"));
+    btnLayout->addWidget(closeBtn);
+    layout->addLayout(btnLayout);
+
+    connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+
+    dlg.exec();
 }
 
 void MainWindow::showWelcomeDialog()
