@@ -61,6 +61,7 @@
 #include <QCheckBox>
 #include <QSlider>
 #include <QSplitter>
+#include <QTemporaryFile>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QTabBar>
@@ -114,27 +115,31 @@ static QTextDocument::FindFlags buildFindFlags(
     return flags;
 }
 
-static bool speakTextViaDispatcher(const QString& text)
+static bool speakTextViaPiper(const QString& text)
 {
     if (text.isEmpty())
         return false;
 
-    // Use spd-say directly to bypass Qt's QTextToSpeech speech-dispatcher
-    // backend, which plays its own startup/debug audio on initialization.
-    QProcess proc;
-    proc.start(QStringLiteral("spd-say"), {text});
-    if (proc.waitForStarted(1000))
-    {
-        proc.waitForFinished(30000);
-        if (proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0)
-            return true;
-    }
+    const QString modelPath =
+        QStringLiteral("/usr/share/piper-voices/en_US-lessac-medium/en_US-lessac-medium.onnx");
 
-    // Fallback to espeak.
-    proc.start(QStringLiteral("espeak"), {text});
+    // Write text to a temp file so it's passed safely to piper-tts (no shell
+    // injection risk from special characters in the text).
+    QTemporaryFile tempFile;
+    if (!tempFile.open())
+        return false;
+    tempFile.write(text.toUtf8());
+    tempFile.close();
+
+    // Synthesize with Piper and play the WAV output via aplay.
+    QString command = QStringLiteral("piper-tts -i %1 -m %2 -f - | aplay")
+        .arg(QDir::toNativeSeparators(tempFile.fileName()), modelPath);
+
+    QProcess proc;
+    proc.start(QStringLiteral("sh"), {QStringLiteral("-c"), command});
     if (proc.waitForStarted(1000))
     {
-        proc.waitForFinished(30000);
+        proc.waitForFinished(60000);
         if (proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0)
             return true;
     }
@@ -1136,7 +1141,7 @@ void MainWindow::connectReviewActions()
         QString text = currentEditor()->textCursor().selectedText();
         if (text.isEmpty())
             text = currentEditor()->toPlainText();
-        speakTextViaDispatcher(text);
+        speakTextViaPiper(text);
     });
 }
 
