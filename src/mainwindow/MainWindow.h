@@ -32,6 +32,7 @@
 
 class QMdiArea;
 class QMdiSubWindow;
+class QProcess;
 class QSplitter;
 class QTabBar;
 class QTimer;
@@ -133,6 +134,9 @@ private:
 
     DocumentEditor* currentEditor() const;
 
+    // Text-to-speech
+    void speakTextViaPiper(const QString& text, const QString& modelPath);
+
     // Split pane support
     void addMdiAreaToSplitter(QMdiArea* mdiArea);
     void removeMdiAreaFromSplitter(QMdiArea* mdiArea);
@@ -176,6 +180,9 @@ private:
     QPoint m_tearOffDragStart;
     QTabBar* m_tearOffTabBar = nullptr;
     int m_tearOffTabIndex = -1;
+
+    // Text-to-speech state
+    QProcess* m_ttsProcess = nullptr; // active Piper TTS process (null when idle)
 
     // Find / replace live highlight
     QList<QTextEdit::ExtraSelection> m_findSelections;

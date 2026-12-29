@@ -38,6 +38,7 @@
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDesktopServices>
+#include <QFile>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -115,33 +116,61 @@ static QTextDocument::FindFlags buildFindFlags(
     return flags;
 }
 
-static bool speakTextViaPiper(const QString& text, const QString& modelPath)
+void MainWindow::speakTextViaPiper(const QString& text, const QString& modelPath)
 {
     if (text.isEmpty() || modelPath.isEmpty())
-        return false;
+        return;
+
+    // Stop any currently speaking process so overlapping TTS requests don't
+    // stack up.
+    if (m_ttsProcess) {
+        m_ttsProcess->kill();
+        m_ttsProcess->deleteLater();
+        m_ttsProcess = nullptr;
+    }
 
     // Write text to a temp file so it's passed safely to piper-tts (no shell
-    // injection risk from special characters in the text).
+    // injection risk from special characters in the text). Keep the file
+    // alive until the process finishes reading it.
     QTemporaryFile tempFile;
     if (!tempFile.open())
-        return false;
+        return;
     tempFile.write(text.toUtf8());
     tempFile.close();
+    QString tempPath = tempFile.fileName();
+    tempFile.setAutoRemove(false);
 
     // Synthesize with Piper and play the WAV output via aplay.
     QString command = QStringLiteral("piper-tts -i %1 -m %2 -f - | aplay")
-        .arg(QDir::toNativeSeparators(tempFile.fileName()), modelPath);
+        .arg(QDir::toNativeSeparators(tempPath), modelPath);
 
-    QProcess proc;
-    proc.start(QStringLiteral("sh"), {QStringLiteral("-c"), command});
-    if (proc.waitForStarted(1000))
-    {
-        proc.waitForFinished(60000);
-        if (proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0)
-            return true;
-    }
+    m_ttsProcess = new QProcess(this);
+    connect(m_ttsProcess, &QProcess::finished, this, [this, tempPath]() {
+        QFile::remove(tempPath);
+        this->m_ttsProcess->deleteLater();
+        this->m_ttsProcess = nullptr;
+        if (m_actionManager)
+            m_actionManager->ttsAction()->setEnabled(true);
+    });
+    connect(m_ttsProcess, &QProcess::errorOccurred, this,
+        [this, tempPath](QProcess::ProcessError error) {
+            Q_UNUSED(error);
+            QFile::remove(tempPath);
+            if (this->m_ttsProcess) {
+                this->m_ttsProcess->deleteLater();
+                this->m_ttsProcess = nullptr;
+            }
+            if (m_actionManager)
+                m_actionManager->ttsAction()->setEnabled(true);
+            statusBar()->showMessage(tr("Text-to-speech failed."), 3000);
+        });
 
-    return false;
+    // Disable the Speak button while playback is in progress so the UI
+    // stays responsive and the user can't trigger overlapping TTS.
+    if (m_actionManager)
+        m_actionManager->ttsAction()->setEnabled(false);
+
+    m_ttsProcess->start(QStringLiteral("sh"), {QStringLiteral("-c"), command});
 }
 
 // Helper: find the QTabBar used by a QMdiArea in TabbedView mode. Qt keeps the
