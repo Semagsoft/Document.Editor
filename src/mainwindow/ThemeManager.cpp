@@ -61,17 +61,33 @@ struct SystemColors {
 
 // Parse a single TOML line `key = value` into key and value, trimming
 // whitespace and stripping surrounding quotes from the value. Handles
-// arbitrary whitespace around the `=`.
+// arbitrary whitespace around the `=` and TOML inline comments (#...).
 static bool parseTomlLine(const QString& line, QString& key, QString& value)
 {
     int eqIdx = line.indexOf(QLatin1Char('='));
     if (eqIdx < 0)
         return false;
     key = line.left(eqIdx).trimmed();
-    value = line.mid(eqIdx + 1).trimmed();
-    if (value.startsWith(QLatin1Char('"')) && value.endsWith(QLatin1Char('"'))
-        && value.size() >= 2)
-        value = value.mid(1, value.size() - 2);
+
+    // Extract the raw value after '=', stripping TOML inline comments.
+    // A '#' outside quotes starts a comment; handle quoted values first.
+    QString raw = line.mid(eqIdx + 1).trimmed();
+    if (raw.startsWith(QLatin1Char('"')))
+    {
+        int end = raw.indexOf(QLatin1Char('"'), 1);
+        if (end > 0)
+            value = raw.mid(1, end - 1);
+        else
+            value = raw.mid(1); // unterminated quote, take the rest
+    }
+    else
+    {
+        // Unquoted value: strip inline comment.
+        int commentIdx = raw.indexOf(QLatin1Char('#'));
+        if (commentIdx >= 0)
+            raw = raw.left(commentIdx).trimmed();
+        value = raw;
+    }
     return true;
 }
 

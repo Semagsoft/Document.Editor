@@ -691,7 +691,7 @@ void MainWindow::connectFileActions()
         {
             m_settings->save();
             int themeIdx = m_settings->theme();
-            if (themeIdx >= ThemeManager::Office2010Blue && themeIdx <= ThemeManager::Dark)
+            if (themeIdx >= ThemeManager::Office2010Blue && themeIdx <= ThemeManager::System)
                 applyTheme(static_cast<ThemeManager::Theme>(themeIdx));
             applyTabSettings();
             applyRulerToTabs();
@@ -1108,6 +1108,27 @@ void MainWindow::connectViewActions()
     connect(m_actionManager->showRulerAction(), &QAction::triggered, this, [this]() {
         applyRulerToTabs();
     });
+    connect(m_actionManager->themeOffice2010Action(), &QAction::triggered, this, [this]() {
+        applyTheme(ThemeManager::Office2010Blue);
+    });
+    connect(m_actionManager->themeOffice2010SilverAction(), &QAction::triggered, this, [this]() {
+        applyTheme(ThemeManager::Office2010Silver);
+    });
+    connect(m_actionManager->themeOffice2010BlackAction(), &QAction::triggered, this, [this]() {
+        applyTheme(ThemeManager::Office2010Black);
+    });
+    connect(m_actionManager->themeOffice2013Action(), &QAction::triggered, this, [this]() {
+        applyTheme(ThemeManager::Office2013);
+    });
+    connect(m_actionManager->themeWindows8Action(), &QAction::triggered, this, [this]() {
+        applyTheme(ThemeManager::Windows8);
+    });
+    connect(m_actionManager->themeDarkAction(), &QAction::triggered, this, [this]() {
+        applyTheme(ThemeManager::Dark);
+    });
+    connect(m_actionManager->themeSystemAction(), &QAction::triggered, this, [this]() {
+        applyTheme(ThemeManager::System);
+    });
     connect(m_actionManager->splitPaneAction(), &QAction::triggered, this, [this]() {
         splitPane();
     });
@@ -1223,7 +1244,7 @@ void MainWindow::loadSettings()
         restoreState(state);
 
     int themeIdx = m_settings->theme();
-    if (themeIdx >= ThemeManager::Office2010Blue && themeIdx <= ThemeManager::Dark)
+    if (themeIdx >= ThemeManager::Office2010Blue && themeIdx <= ThemeManager::System)
         applyTheme(static_cast<ThemeManager::Theme>(themeIdx));
 
     applyTabSettings();
