@@ -1234,6 +1234,9 @@ void MainWindow::connectHelpActions()
     });
     connect(m_actionManager->keyboardShortcutsAction(), &QAction::triggered, this,
         &MainWindow::showKeyboardShortcuts);
+    connect(m_actionManager->onlineHelpAction(), &QAction::triggered, this, []() {
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/Semagsoft/Document.Editor")));
+    });
 }
 
 void MainWindow::connectDocumentSignals()
