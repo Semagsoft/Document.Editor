@@ -826,24 +826,6 @@ void RibbonBar::buildViewTab()
     showHideLayout->addWidget(makeToolButton(m_actionManager->showStatusBarAction()));
     groupsLayout->addWidget(showHide);
 
-    // ---- Theme ----
-    auto* theme = buildGroup(page, tr("Theme"));
-    auto* themeLayout = new QVBoxLayout(theme);
-    themeLayout->setContentsMargins(4, 4, 4, 4);
-    themeLayout->setSpacing(4);
-
-    auto* themeRow = new QHBoxLayout();
-    themeRow->setSpacing(4);
-    themeRow->addWidget(makeToolButton(m_actionManager->themeOffice2010Action()));
-    themeRow->addWidget(makeToolButton(m_actionManager->themeOffice2010SilverAction()));
-    themeRow->addWidget(makeToolButton(m_actionManager->themeOffice2010BlackAction()));
-    themeRow->addWidget(makeToolButton(m_actionManager->themeOffice2013Action()));
-    themeRow->addWidget(makeToolButton(m_actionManager->themeWindows8Action()));
-    themeRow->addWidget(makeToolButton(m_actionManager->themeDarkAction()));
-    themeLayout->addLayout(themeRow);
-
-    groupsLayout->addWidget(theme);
-
     finishTabPage(groupsLayout);
     m_tabWidget->addTab(page, tr("View"));
 }
