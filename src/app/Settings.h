@@ -115,6 +115,8 @@ public:
     // Text-to-Speech
     int ttsVoice() const;
     void setTtsVoice(int voice);
+    QString ttsVoiceModel() const;
+    void setTtsVoiceModel(const QString& model);
     int ttsSpeed() const;
     void setTtsSpeed(int speed);
 

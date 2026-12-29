@@ -22,6 +22,7 @@
 
 #include <QObject>
 #include <QSettings>
+#include <QString>
 
 class TtsSettings : public QObject
 {
@@ -36,6 +37,8 @@ public:
     // Text-to-Speech
     int ttsVoice() const { return m_ttsVoice; }
     void setTtsVoice(int voice);
+    QString ttsVoiceModel() const { return m_ttsVoiceModel; }
+    void setTtsVoiceModel(const QString& model);
     int ttsSpeed() const { return m_ttsSpeed; }
     void setTtsSpeed(int speed);
 
@@ -44,5 +47,6 @@ signals:
 
 private:
     int m_ttsVoice = 0;
+    QString m_ttsVoiceModel;
     int m_ttsSpeed = 0;
 };

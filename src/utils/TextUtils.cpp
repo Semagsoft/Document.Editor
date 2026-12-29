@@ -20,6 +20,7 @@
 ***************************************************************************/
 #include "TextUtils.h"
 
+#include <QDir>
 #include <QRegularExpression>
 
 namespace TextUtils
@@ -102,6 +103,43 @@ int characterCount(const QString& text, bool includeSpaces)
             ++count;
     }
     return count;
+}
+
+QList<QPair<QString, QString>> discoverPiperVoices()
+{
+    QList<QPair<QString, QString>> voices;
+
+    const QString voicesDir = QStringLiteral("/usr/share/piper-voices");
+    QDir dir(voicesDir);
+    if (!dir.exists())
+        return voices;
+
+    const QStringList onnxFiles = dir.entryList(
+        QStringList() << QStringLiteral("*.onnx"),
+        QDir::Files | QDir::NoSymLinks,
+        QDir::Name);
+
+    for (const QString& fileName : onnxFiles)
+    {
+        const QString modelPath = dir.absoluteFilePath(fileName);
+
+        // Derive a human-readable display name from the directory name.
+        // Directory names follow patterns like:
+        //   en_US-lessac-medium
+        //   en_GB-southern_english_female-low
+        //   en_US-amy-medium
+        const QString dirName = QFileInfo(fileName).completeBaseName();
+        QString displayName = dirName;
+
+        // Replace underscores with spaces, hyphens with " - "
+        displayName.replace(QLatin1Char('_'), QLatin1Char(' '));
+        displayName.replace(QLatin1String("-"), QLatin1String(" - "));
+        displayName = TextUtils::titleCase(displayName);
+
+        voices.append(qMakePair(displayName, modelPath));
+    }
+
+    return voices;
 }
 
 } // namespace TextUtils

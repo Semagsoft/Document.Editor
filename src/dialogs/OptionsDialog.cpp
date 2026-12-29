@@ -21,6 +21,7 @@
 #include "OptionsDialog.h"
 #include "app/Application.h"
 #include "app/Settings.h"
+#include "utils/TextUtils.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -33,9 +34,6 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QApplication>
-#ifdef Document_Editor_HAVE_TTS
-#include <QTextToSpeech>
-#endif
 #include <QVBoxLayout>
 
 OptionsDialog::OptionsDialog(Settings* settings, QWidget* parent)
@@ -94,6 +92,7 @@ void OptionsDialog::accept()
 
 #ifdef Document_Editor_HAVE_TTS
     m_settings->setTtsVoice(m_voiceCombo->currentIndex());
+    m_settings->setTtsVoiceModel(m_voiceCombo->currentData().toString());
     m_settings->setTtsSpeed(m_speedSpin->value());
 #endif
 
@@ -261,20 +260,20 @@ QWidget* OptionsDialog::createTtsTab()
 #ifdef Document_Editor_HAVE_TTS
     auto* layout = new QFormLayout(widget);
     auto* voiceCombo = new QComboBox();
-    // Use the shared Application TTS instance to enumerate voices instead of
-    // creating a throwaway QTextToSpeech, which would initialize (and shut
-    // down) the speech-dispatcher backend and can produce audible output.
-    if (auto* app = qobject_cast<Application*>(QApplication::instance()))
-        if (auto* tts = app->tts())
-        {
-            const QList<QVoice> voices = tts->availableVoices();
-            voiceCombo->addItem(tr("Default"));
-            for (const QVoice& voice : voices)
-                voiceCombo->addItem(voice.name());
-        }
-    int voiceIdx = m_settings->ttsVoice();
-    if (voiceIdx >= 0 && voiceIdx < voiceCombo->count())
-        voiceCombo->setCurrentIndex(voiceIdx);
+
+    // Populate with Piper voice models discovered on the system.
+    const auto voices = TextUtils::discoverPiperVoices();
+    int currentIndex = 0;
+    const QString savedModel = m_settings->ttsVoiceModel();
+    for (int i = 0; i < voices.size(); ++i)
+    {
+        voiceCombo->addItem(voices[i].first, voices[i].second);
+        if (!savedModel.isEmpty() && voices[i].second == savedModel)
+            currentIndex = i;
+    }
+    if (voices.isEmpty())
+        voiceCombo->addItem(tr("No Piper voices found"), QString());
+    voiceCombo->setCurrentIndex(currentIndex);
     layout->addRow(tr("Voice:"), voiceCombo);
     m_voiceCombo = voiceCombo;
 

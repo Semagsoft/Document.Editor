@@ -115,13 +115,10 @@ static QTextDocument::FindFlags buildFindFlags(
     return flags;
 }
 
-static bool speakTextViaPiper(const QString& text)
+static bool speakTextViaPiper(const QString& text, const QString& modelPath)
 {
-    if (text.isEmpty())
+    if (text.isEmpty() || modelPath.isEmpty())
         return false;
-
-    const QString modelPath =
-        QStringLiteral("/usr/share/piper-voices/en_US-lessac-medium/en_US-lessac-medium.onnx");
 
     // Write text to a temp file so it's passed safely to piper-tts (no shell
     // injection risk from special characters in the text).
@@ -1141,7 +1138,7 @@ void MainWindow::connectReviewActions()
         QString text = currentEditor()->textCursor().selectedText();
         if (text.isEmpty())
             text = currentEditor()->toPlainText();
-        speakTextViaPiper(text);
+        speakTextViaPiper(text, m_settings->ttsVoiceModel());
     });
 }
 

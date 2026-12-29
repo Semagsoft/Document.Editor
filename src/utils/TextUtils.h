@@ -22,6 +22,8 @@
 
 #include <QString>
 #include <QStringList>
+#include <QList>
+#include <QPair>
 
 namespace TextUtils
 {
@@ -34,5 +36,9 @@ QString toggleCase(const QString& text);
 
 int wordCount(const QString& text);
 int characterCount(const QString& text, bool includeSpaces = true);
+
+// Piper TTS voice discovery: scans /usr/share/piper-voices/ for .onnx models
+// and returns a list of {displayName, modelPath} pairs.
+QList<QPair<QString, QString>> discoverPiperVoices();
 
 } // namespace TextUtils

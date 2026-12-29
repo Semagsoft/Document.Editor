@@ -319,6 +319,14 @@ void Settings::setTtsVoice(int voice)
 {
     m_ttsSettings->setTtsVoice(voice);
 }
+QString Settings::ttsVoiceModel() const
+{
+    return m_ttsSettings->ttsVoiceModel();
+}
+void Settings::setTtsVoiceModel(const QString& model)
+{
+    m_ttsSettings->setTtsVoiceModel(model);
+}
 int Settings::ttsSpeed() const
 {
     return m_ttsSettings->ttsSpeed();
