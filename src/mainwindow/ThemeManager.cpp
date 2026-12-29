@@ -28,6 +28,7 @@
 #include <QStandardPaths>
 #include <QStyle>
 #include <QStyleFactory>
+#include <QStyleHints>
 #include <QTextStream>
 
 // ---------------------------------------------------------------------------
@@ -58,21 +59,20 @@ struct SystemColors {
     bool isDark = true;
 };
 
-// Very small TOML line reader: extracts `key = "value"` or `key = value`.
-static QString readTomlValue(const QString& line, const QString& key)
+// Parse a single TOML line `key = value` into key and value, trimming
+// whitespace and stripping surrounding quotes from the value. Handles
+// arbitrary whitespace around the `=`.
+static bool parseTomlLine(const QString& line, QString& key, QString& value)
 {
-    const QString pattern = key + QStringLiteral(" = ");
-    int idx = line.indexOf(pattern);
-    if (idx < 0)
-        return {};
-    QString rest = line.mid(idx + pattern.size()).trimmed();
-    if (rest.startsWith(QLatin1Char('"')))
-    {
-        int end = rest.indexOf(QLatin1Char('"'), 1);
-        if (end > 0)
-            return rest.mid(1, end - 1);
-    }
-    return rest;
+    int eqIdx = line.indexOf(QLatin1Char('='));
+    if (eqIdx < 0)
+        return false;
+    key = line.left(eqIdx).trimmed();
+    value = line.mid(eqIdx + 1).trimmed();
+    if (value.startsWith(QLatin1Char('"')) && value.endsWith(QLatin1Char('"'))
+        && value.size() >= 2)
+        value = value.mid(1, value.size() - 2);
+    return true;
 }
 
 static QColor parseColor(const QString& hex, const QColor& fallback)
@@ -113,34 +113,56 @@ static SystemColors loadOmarchyColors()
             if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
                 continue;
 
-            if (line.startsWith(QLatin1String("mode")))
-            {
-                QString mode = readTomlValue(line, QStringLiteral("mode"));
-                colors.isDark = (mode != QStringLiteral("light"));
-            }
-            else if (line.startsWith(QLatin1String("background")))
-                colors.background = parseColor(readTomlValue(line, QStringLiteral("background")), colors.background);
-            else if (line.startsWith(QLatin1String("foreground")))
-                colors.foreground = parseColor(readTomlValue(line, QStringLiteral("foreground")), colors.foreground);
-            else if (line.startsWith(QLatin1String("accent")))
-                colors.accent = parseColor(readTomlValue(line, QStringLiteral("accent")), colors.accent);
-            else if (line.startsWith(QLatin1String("selection")))
-                colors.selection = parseColor(readTomlValue(line, QStringLiteral("selection")), colors.selection);
-            else if (line.startsWith(QLatin1String("selection_foreground")))
-                colors.selectionForeground = parseColor(readTomlValue(line, QStringLiteral("selection_foreground")), colors.selectionForeground);
-            else if (line.startsWith(QLatin1String("selection_background")))
-                colors.selectionBackground = parseColor(readTomlValue(line, QStringLiteral("selection_background")), colors.selectionBackground);
-            else if (line.startsWith(QLatin1String("muted")))
-                colors.muted = parseColor(readTomlValue(line, QStringLiteral("muted")), colors.muted);
-            else if (line.startsWith(QLatin1String("lighter_background")))
-                colors.lighterBackground = parseColor(readTomlValue(line, QStringLiteral("lighter_background")), colors.lighterBackground);
-            else if (line.startsWith(QLatin1String("dark_background")))
-                colors.darkBackground = parseColor(readTomlValue(line, QStringLiteral("dark_background")), colors.darkBackground);
+            QString key, value;
+            if (!parseTomlLine(line, key, value))
+                continue;
+
+            if (key == QLatin1String("mode"))
+                colors.isDark = (value != QLatin1String("light"));
+            else if (key == QLatin1String("background"))
+                colors.background = parseColor(value, colors.background);
+            else if (key == QLatin1String("foreground"))
+                colors.foreground = parseColor(value, colors.foreground);
+            else if (key == QLatin1String("accent"))
+                colors.accent = parseColor(value, colors.accent);
+            else if (key == QLatin1String("selection"))
+                colors.selection = parseColor(value, colors.selection);
+            else if (key == QLatin1String("selection_foreground"))
+                colors.selectionForeground = parseColor(value, colors.selectionForeground);
+            else if (key == QLatin1String("selection_background"))
+                colors.selectionBackground = parseColor(value, colors.selectionBackground);
+            else if (key == QLatin1String("muted"))
+                colors.muted = parseColor(value, colors.muted);
+            else if (key == QLatin1String("lighter_background"))
+                colors.lighterBackground = parseColor(value, colors.lighterBackground);
+            else if (key == QLatin1String("dark_background"))
+                colors.darkBackground = parseColor(value, colors.darkBackground);
         }
         file.close();
         break; // Use the first file found.
     }
 
+    return colors;
+}
+
+// Fallback when Omarchy is absent: use the platform color scheme.
+static SystemColors loadPlatformColors()
+{
+    SystemColors colors;
+    const auto scheme = qApp->styleHints()->colorScheme();
+    if (scheme == Qt::ColorScheme::Light)
+    {
+        colors.isDark = false;
+        colors.background = QColor(255, 255, 255);
+        colors.foreground = QColor(0, 0, 0);
+        colors.accent = QColor(0, 102, 204);
+        colors.selection = QColor(0, 102, 204);
+        colors.selectionForeground = Qt::white;
+        colors.selectionBackground = QColor(0, 102, 204);
+        colors.muted = QColor(150, 150, 150);
+        colors.lighterBackground = QColor(241, 241, 241);
+        colors.darkBackground = QColor(222, 222, 222);
+    }
     return colors;
 }
 
@@ -161,16 +183,16 @@ static QString buildSystemQss(const SystemColors& c)
     QString qss;
     QTextStream s(&qss);
 
-    s << QStringLiteral("QMainWindow { background: %1; }\n").arg(bg);
-    s << QStringLiteral("QMenuBar { background: %1; }\n").arg(bg);
+    s << QStringLiteral("QMainWindow { background: %1; color: %2; }\n").arg(bg, fg);
+    s << QStringLiteral("QMenuBar { background: %1; color: %2; }\n").arg(bg, fg);
     s << QStringLiteral("QMenuBar::item:selected { background: %1; color: %2; }\n").arg(darker, fg);
     s << QStringLiteral("QToolBar { background: %1; border: none; spacing: 4px; }\n").arg(bg);
-    s << QStringLiteral("QToolButton { border: 1px solid transparent; border-radius: 2px; padding: 2px; }\n");
+    s << QStringLiteral("QToolButton { border: 1px solid transparent; border-radius: 2px; padding: 2px; color: %1; }\n").arg(fg);
     s << QStringLiteral("QToolButton:hover { background: %1; border-color: %2; }\n").arg(lighter, accent);
     s << QStringLiteral("QToolButton:pressed, QToolButton:checked { background: %1; }\n").arg(darker);
-    s << QStringLiteral("QStatusBar { background: %1; }\n").arg(bg);
-    s << QStringLiteral("QMdiArea { background: %1; }\n").arg(bg);
-    s << QStringLiteral("QMenu { background: %1; border: 1px solid %2; }\n").arg(bg, muted);
+    s << QStringLiteral("QStatusBar { background: %1; color: %2; }\n").arg(bg, fg);
+    s << QStringLiteral("QMdiArea { background: %1; color: %2; }\n").arg(bg, fg);
+    s << QStringLiteral("QMenu { background: %1; color: %2; border: 1px solid %3; }\n").arg(bg, fg, muted);
     s << QStringLiteral("QMenu::item:selected { background: %1; color: %2; }\n").arg(selBg, selFg);
     s << QStringLiteral("QTabBar#RibbonContextualTabBar::tab { background: %1; color: %2; border: 1px solid %3; font-weight: bold; }\n")
         .arg(accent, fg, muted);
@@ -178,8 +200,36 @@ static QString buildSystemQss(const SystemColors& c)
         .arg(darker, fg);
     s << QStringLiteral("QTabWidget[contextualActive=\"true\"] QTabBar::tab:selected { background: transparent; color: %1; }\n")
         .arg(fg);
+    s << QStringLiteral("QGroupBox { border: 1px solid %1; border-radius: 4px; margin-top: 12px; color: %2; }\n")
+        .arg(muted, fg);
+    s << QStringLiteral("QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: %2; }\n")
+        .arg(muted, fg);
 
     return qss;
+}
+
+// Combine Omarchy colors with platform color scheme fallback. Tries Omarchy
+// first; if no Omarchy colors.toml is found, uses QStyleHints::colorScheme().
+static SystemColors loadSystemColors()
+{
+    SystemColors c = loadOmarchyColors();
+
+    const QStringList paths = {
+        QStringLiteral("%1/.local/state/omarchy/current/theme/colors.toml").arg(QDir::homePath()),
+        QStringLiteral("%1/.config/omarchy/current/theme/colors.toml").arg(QDir::homePath()),
+    };
+    bool omarchyFound = false;
+    for (const QString& path : paths)
+    {
+        if (QFile::exists(path))
+        {
+            omarchyFound = true;
+            break;
+        }
+    }
+    if (!omarchyFound)
+        c = loadPlatformColors();
+    return c;
 }
 
 } // namespace
@@ -308,7 +358,7 @@ void ThemeManager::setPalette(Theme theme) const
         break;
     }
     case System: {
-        SystemColors c = loadOmarchyColors();
+        SystemColors c = loadSystemColors();
         pal.setColor(QPalette::Window, c.background);
         pal.setColor(QPalette::WindowText, c.foreground);
         pal.setColor(QPalette::Base, c.background);
@@ -352,7 +402,7 @@ QString ThemeManager::loadStylesheet(Theme theme) const
         path = QStringLiteral(":/styles/dark.qss");
         break;
     case System:
-        return buildSystemQss(loadOmarchyColors());
+        return buildSystemQss(loadSystemColors());
     }
 
     QFile file(path);
