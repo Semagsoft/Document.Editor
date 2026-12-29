@@ -1240,6 +1240,8 @@ void MainWindow::connectHelpActions()
     connect(m_actionManager->websiteAction(), &QAction::triggered, this, []() {
         QDesktopServices::openUrl(QUrl(QStringLiteral("https://semagsoft.com")));
     });
+    connect(m_actionManager->checkUpdatesAction(), &QAction::triggered, this,
+        &MainWindow::checkForUpdates);
 }
 
 void MainWindow::connectDocumentSignals()
@@ -1417,6 +1419,25 @@ void MainWindow::showFindHighlight(const QString& text, bool matchCase, bool who
 
 void MainWindow::clearFindHighlight()
 {
+}
+
+void MainWindow::checkForUpdates()
+{
+    auto* netUtils = new NetworkUtils(this);
+    QPointer<NetworkUtils> safeNet(netUtils);
+    connect(netUtils,
+        &NetworkUtils::updateAvailable,
+        this,
+        [this, safeNet](const QString& version, const QString& /*url*/) {
+            if (safeNet)
+                safeNet->deleteLater();
+            statusBar()->showMessage(
+                tr("Version %1 is available. Go to Help > Check for Updates.").arg(version),
+                8000);
+        });
+    connect(netUtils, &NetworkUtils::upToDate, netUtils, &QObject::deleteLater);
+    connect(netUtils, &NetworkUtils::updateCheckError, netUtils, &QObject::deleteLater);
+    netUtils->checkForUpdates(QApplication::applicationVersion());
 }
 
 void MainWindow::showKeyboardShortcuts()

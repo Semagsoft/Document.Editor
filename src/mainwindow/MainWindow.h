@@ -136,6 +136,7 @@ private:
 
     // Text-to-speech
     void speakTextViaPiper(const QString& text, const QString& modelPath);
+    void checkForUpdates();
 
     // Split pane support
     void addMdiAreaToSplitter(QMdiArea* mdiArea);
