@@ -337,6 +337,15 @@ bool DocumentManager::closeDocument(DocumentTab* tab)
         }
         sub->setAttribute(Qt::WA_DeleteOnClose, false);
         sub->deleteLater();
+
+        // Closing the active maximized document leaves the next activated
+        // document in a restored state. Re-apply maximized state so it still
+        // fills the whole MDI viewport.
+        for (QMdiArea* area : m_mdiAreas)
+        {
+            if (QMdiSubWindow* active = area->activeSubWindow())
+                active->setWindowState(Qt::WindowMaximized);
+        }
     }
     return true;
 }
@@ -493,6 +502,10 @@ bool DocumentManager::moveTabToMdiArea(DocumentTab* tab, QMdiArea* targetMdiArea
     // Remove from current area without deleting.
     currentArea->removeSubWindow(sub);
     sub->setAttribute(Qt::WA_DeleteOnClose, false);
+
+    // Remaining documents in the source pane must stay maximized.
+    if (QMdiSubWindow* active = currentArea->activeSubWindow())
+        active->setWindowState(Qt::WindowMaximized);
 
     // Add to target area.
     targetMdiArea->addSubWindow(sub);
