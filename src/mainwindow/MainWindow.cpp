@@ -426,6 +426,7 @@ void MainWindow::applyTheme(ThemeManager::Theme theme)
         {ThemeManager::Office2013, m_actionManager->themeOffice2013Action()},
         {ThemeManager::Windows8, m_actionManager->themeWindows8Action()},
         {ThemeManager::Dark, m_actionManager->themeDarkAction()},
+        {ThemeManager::System, m_actionManager->themeSystemAction()},
     };
     for (const auto& pair : themeActions)
         pair.second->setChecked(pair.first == theme);

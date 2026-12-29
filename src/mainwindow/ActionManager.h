@@ -177,6 +177,7 @@ public:
     QAction* themeOffice2013Action() const;
     QAction* themeWindows8Action() const;
     QAction* themeDarkAction() const;
+    QAction* themeSystemAction() const;
 
     // Menus
     QMenu* fileMenu() const;
@@ -338,6 +339,7 @@ private:
     QAction* m_themeOffice2013Action = nullptr;
     QAction* m_themeWindows8Action = nullptr;
     QAction* m_themeDarkAction = nullptr;
+    QAction* m_themeSystemAction = nullptr;
 
     // Menus
     QMenu* m_fileMenu = nullptr;

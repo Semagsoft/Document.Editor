@@ -508,6 +508,11 @@ QAction* ActionManager::themeDarkAction() const
     return m_themeDarkAction;
 }
 
+QAction* ActionManager::themeSystemAction() const
+{
+    return m_themeSystemAction;
+}
+
 // Menus
 QMenu* ActionManager::fileMenu() const
 {
@@ -829,6 +834,8 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_themeWindows8Action->setCheckable(true);
     m_themeDarkAction = m_themeMenu->addAction(QObject::tr("&Dark"));
     m_themeDarkAction->setCheckable(true);
+    m_themeSystemAction = m_themeMenu->addAction(QObject::tr("&System"));
+    m_themeSystemAction->setCheckable(true);
 
     // Help menu
     m_helpMenu = mb->addMenu(QObject::tr("&Help"));

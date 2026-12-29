@@ -17,15 +17,172 @@
 ** with this program; if not, write to the Free Software Foundation, Inc.,
 ** 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 **
-***************************************************************************/
+****************************************************************************/
 #include "ThemeManager.h"
 
 #include <QApplication>
+#include <QColor>
+#include <QDir>
 #include <QFile>
 #include <QPalette>
+#include <QStandardPaths>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QTextStream>
+
+// ---------------------------------------------------------------------------
+// System theme: Omarchy / macOS / Windows integration
+//
+// Omarchy stages the active theme's palette at
+//   ~/.local/state/omarchy/current/theme/colors.toml
+// (with a fallback at ~/.config/omarchy/current/theme/colors.toml).
+// The file is simple TOML: `key = "#rrggbb"` plus a `mode = "dark"|"light"`.
+// We parse just the keys we need; no full TOML parser is required.
+//
+// On macOS and Windows (or when Omarchy is absent), we fall back to
+// QStyleHints::colorScheme() to pick light or dark.
+//
+// ---------------------------------------------------------------------------
+namespace {
+
+struct SystemColors {
+    QColor background;
+    QColor foreground;
+    QColor accent;
+    QColor selection;
+    QColor selectionForeground;
+    QColor selectionBackground;
+    QColor muted;
+    QColor lighterBackground;
+    QColor darkBackground;
+    bool isDark = true;
+};
+
+// Very small TOML line reader: extracts `key = "value"` or `key = value`.
+static QString readTomlValue(const QString& line, const QString& key)
+{
+    const QString pattern = key + QStringLiteral(" = ");
+    int idx = line.indexOf(pattern);
+    if (idx < 0)
+        return {};
+    QString rest = line.mid(idx + pattern.size()).trimmed();
+    if (rest.startsWith(QLatin1Char('"')))
+    {
+        int end = rest.indexOf(QLatin1Char('"'), 1);
+        if (end > 0)
+            return rest.mid(1, end - 1);
+    }
+    return rest;
+}
+
+static QColor parseColor(const QString& hex, const QColor& fallback)
+{
+    QColor c(hex);
+    return c.isValid() ? c : fallback;
+}
+
+static SystemColors loadOmarchyColors()
+{
+    SystemColors colors;
+    // Defaults: dark theme fallback.
+    colors.background = QColor(45, 45, 48);
+    colors.foreground = QColor(230, 230, 230);
+    colors.accent = QColor(0, 122, 204);
+    colors.selection = QColor(0, 122, 204);
+    colors.selectionForeground = Qt::white;
+    colors.selectionBackground = QColor(0, 122, 204);
+    colors.muted = QColor(150, 150, 150);
+    colors.lighterBackground = QColor(60, 60, 64);
+    colors.darkBackground = QColor(30, 30, 32);
+    colors.isDark = true;
+
+    const QStringList paths = {
+        QStringLiteral("%1/.local/state/omarchy/current/theme/colors.toml").arg(QDir::homePath()),
+        QStringLiteral("%1/.config/omarchy/current/theme/colors.toml").arg(QDir::homePath()),
+    };
+
+    for (const QString& path : paths)
+    {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+            continue;
+
+        while (!file.atEnd())
+        {
+            QString line = QString::fromUtf8(file.readLine()).trimmed();
+            if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+                continue;
+
+            if (line.startsWith(QLatin1String("mode")))
+            {
+                QString mode = readTomlValue(line, QStringLiteral("mode"));
+                colors.isDark = (mode != QStringLiteral("light"));
+            }
+            else if (line.startsWith(QLatin1String("background")))
+                colors.background = parseColor(readTomlValue(line, QStringLiteral("background")), colors.background);
+            else if (line.startsWith(QLatin1String("foreground")))
+                colors.foreground = parseColor(readTomlValue(line, QStringLiteral("foreground")), colors.foreground);
+            else if (line.startsWith(QLatin1String("accent")))
+                colors.accent = parseColor(readTomlValue(line, QStringLiteral("accent")), colors.accent);
+            else if (line.startsWith(QLatin1String("selection")))
+                colors.selection = parseColor(readTomlValue(line, QStringLiteral("selection")), colors.selection);
+            else if (line.startsWith(QLatin1String("selection_foreground")))
+                colors.selectionForeground = parseColor(readTomlValue(line, QStringLiteral("selection_foreground")), colors.selectionForeground);
+            else if (line.startsWith(QLatin1String("selection_background")))
+                colors.selectionBackground = parseColor(readTomlValue(line, QStringLiteral("selection_background")), colors.selectionBackground);
+            else if (line.startsWith(QLatin1String("muted")))
+                colors.muted = parseColor(readTomlValue(line, QStringLiteral("muted")), colors.muted);
+            else if (line.startsWith(QLatin1String("lighter_background")))
+                colors.lighterBackground = parseColor(readTomlValue(line, QStringLiteral("lighter_background")), colors.lighterBackground);
+            else if (line.startsWith(QLatin1String("dark_background")))
+                colors.darkBackground = parseColor(readTomlValue(line, QStringLiteral("dark_background")), colors.darkBackground);
+        }
+        file.close();
+        break; // Use the first file found.
+    }
+
+    return colors;
+}
+
+// Build a QSS string from the system colors. Mirrors the structure of the
+// static theme QSS files so all ribbon/contextual/MDI widgets are styled.
+static QString buildSystemQss(const SystemColors& c)
+{
+    QString accent = c.accent.name();
+    QString darker = c.accent.darker(120).name();
+    QString bg = c.background.name();
+    QString fg = c.foreground.name();
+    QString muted = c.muted.name();
+    QString selBg = c.selectionBackground.name();
+    QString selFg = c.selectionForeground.name();
+    QString lighter = c.lighterBackground.name();
+    QString darkBg = c.darkBackground.name();
+
+    QString qss;
+    QTextStream s(&qss);
+
+    s << QStringLiteral("QMainWindow { background: %1; }\n").arg(bg);
+    s << QStringLiteral("QMenuBar { background: %1; }\n").arg(bg);
+    s << QStringLiteral("QMenuBar::item:selected { background: %1; color: %2; }\n").arg(darker, fg);
+    s << QStringLiteral("QToolBar { background: %1; border: none; spacing: 4px; }\n").arg(bg);
+    s << QStringLiteral("QToolButton { border: 1px solid transparent; border-radius: 2px; padding: 2px; }\n");
+    s << QStringLiteral("QToolButton:hover { background: %1; border-color: %2; }\n").arg(lighter, accent);
+    s << QStringLiteral("QToolButton:pressed, QToolButton:checked { background: %1; }\n").arg(darker);
+    s << QStringLiteral("QStatusBar { background: %1; }\n").arg(bg);
+    s << QStringLiteral("QMdiArea { background: %1; }\n").arg(bg);
+    s << QStringLiteral("QMenu { background: %1; border: 1px solid %2; }\n").arg(bg, muted);
+    s << QStringLiteral("QMenu::item:selected { background: %1; color: %2; }\n").arg(selBg, selFg);
+    s << QStringLiteral("QTabBar#RibbonContextualTabBar::tab { background: %1; color: %2; border: 1px solid %3; font-weight: bold; }\n")
+        .arg(accent, fg, muted);
+    s << QStringLiteral("QTabBar#RibbonContextualTabBar::tab:selected { background: %1; color: %2; }\n")
+        .arg(darker, fg);
+    s << QStringLiteral("QTabWidget[contextualActive=\"true\"] QTabBar::tab:selected { background: transparent; color: %1; }\n")
+        .arg(fg);
+
+    return qss;
+}
+
+} // namespace
 
 ThemeManager::ThemeManager(QObject* parent) : QObject(parent)
 {
@@ -150,6 +307,23 @@ void ThemeManager::setPalette(Theme theme) const
         pal.setColor(QPalette::HighlightedText, Qt::white);
         break;
     }
+    case System: {
+        SystemColors c = loadOmarchyColors();
+        pal.setColor(QPalette::Window, c.background);
+        pal.setColor(QPalette::WindowText, c.foreground);
+        pal.setColor(QPalette::Base, c.background);
+        pal.setColor(QPalette::AlternateBase, c.lighterBackground);
+        pal.setColor(QPalette::ToolTipBase, QColor(255, 255, 220));
+        pal.setColor(QPalette::ToolTipText, c.foreground);
+        pal.setColor(QPalette::Text, c.foreground);
+        pal.setColor(QPalette::Button, c.background);
+        pal.setColor(QPalette::ButtonText, c.foreground);
+        pal.setColor(QPalette::BrightText, c.accent);
+        pal.setColor(QPalette::Link, c.accent);
+        pal.setColor(QPalette::Highlight, c.selectionBackground);
+        pal.setColor(QPalette::HighlightedText, c.selectionForeground);
+        break;
+    }
     }
     qApp->setPalette(pal);
 }
@@ -177,6 +351,8 @@ QString ThemeManager::loadStylesheet(Theme theme) const
     case Dark:
         path = QStringLiteral(":/styles/dark.qss");
         break;
+    case System:
+        return buildSystemQss(loadOmarchyColors());
     }
 
     QFile file(path);

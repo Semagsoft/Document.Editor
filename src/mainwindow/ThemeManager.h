@@ -35,7 +35,8 @@ public:
         Office2010Black,
         Office2013,
         Windows8,
-        Dark
+        Dark,
+        System
     };
 
     explicit ThemeManager(QObject* parent = nullptr);
