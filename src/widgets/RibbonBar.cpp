@@ -701,9 +701,9 @@ void RibbonBar::buildInsertTab()
     auto* illustLayout = new QHBoxLayout(illust);
     illustLayout->setContentsMargins(4, 4, 4, 4);
     illustLayout->setSpacing(4);
-    illustLayout->addWidget(makeToolButton(m_actionManager->insertImageAction()));
-    illustLayout->addWidget(makeToolButton(m_actionManager->insertShapeAction()));
-    illustLayout->addWidget(makeToolButton(m_actionManager->insertChartAction()));
+    illustLayout->addWidget(makeToolButton(m_actionManager->insertImageAction(), true));
+    illustLayout->addWidget(makeToolButton(m_actionManager->insertShapeAction(), true));
+    illustLayout->addWidget(makeToolButton(m_actionManager->insertChartAction(), true));
     groupsLayout->addWidget(illust);
 
     // ---- Links ----
@@ -711,8 +711,8 @@ void RibbonBar::buildInsertTab()
     auto* linksLayout = new QHBoxLayout(links);
     linksLayout->setContentsMargins(4, 4, 4, 4);
     linksLayout->setSpacing(4);
-    linksLayout->addWidget(makeToolButton(m_actionManager->insertLinkAction()));
-    linksLayout->addWidget(makeToolButton(m_actionManager->insertSymbolAction()));
+    linksLayout->addWidget(makeToolButton(m_actionManager->insertLinkAction(), true));
+    linksLayout->addWidget(makeToolButton(m_actionManager->insertSymbolAction(), true));
     groupsLayout->addWidget(links);
 
     // ---- Text ----
@@ -720,12 +720,12 @@ void RibbonBar::buildInsertTab()
     auto* textLayout = new QHBoxLayout(text);
     textLayout->setContentsMargins(4, 4, 4, 4);
     textLayout->setSpacing(4);
-    textLayout->addWidget(makeToolButton(m_actionManager->insertDateAction()));
-    textLayout->addWidget(makeToolButton(m_actionManager->insertTimeAction()));
-    textLayout->addWidget(makeToolButton(m_actionManager->insertHeaderAction()));
-    textLayout->addWidget(makeToolButton(m_actionManager->insertFooterAction()));
-    textLayout->addWidget(makeToolButton(m_actionManager->insertHorizontalLineAction()));
-    textLayout->addWidget(makeToolButton(m_actionManager->insertVideoAction()));
+    textLayout->addWidget(makeToolButton(m_actionManager->insertDateAction(), true));
+    textLayout->addWidget(makeToolButton(m_actionManager->insertTimeAction(), true));
+    textLayout->addWidget(makeToolButton(m_actionManager->insertHeaderAction(), true));
+    textLayout->addWidget(makeToolButton(m_actionManager->insertFooterAction(), true));
+    textLayout->addWidget(makeToolButton(m_actionManager->insertHorizontalLineAction(), true));
+    textLayout->addWidget(makeToolButton(m_actionManager->insertVideoAction(), true));
     groupsLayout->addWidget(text);
 
     finishTabPage(groupsLayout);
