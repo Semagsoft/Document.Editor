@@ -40,7 +40,7 @@ OptionsDialog::OptionsDialog(Settings* settings, QWidget* parent)
     : QDialog(parent), m_settings(settings)
 {
     setWindowTitle(tr("Options"));
-    setFixedSize(500, 400);
+    setFixedSize(650, 500);
 
     auto* layout = new QVBoxLayout(this);
 
@@ -106,6 +106,8 @@ QWidget* OptionsDialog::createGeneralTab()
 
     auto* startupGroup = new QGroupBox(tr("Startup"));
     auto* startupLayout = new QVBoxLayout(startupGroup);
+    startupLayout->setSpacing(8);
+    startupLayout->setContentsMargins(12, 12, 12, 12);
     auto* showStartupCheck = new QCheckBox(tr("Show startup dialog"));
     showStartupCheck->setChecked(m_settings->showStartupDialog());
     startupLayout->addWidget(showStartupCheck);
