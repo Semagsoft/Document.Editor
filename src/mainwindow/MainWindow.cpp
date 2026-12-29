@@ -1104,7 +1104,10 @@ void MainWindow::connectReviewActions()
     connect(m_actionManager->ttsAction(), &QAction::triggered, this, [this]() {
         if (!m_tts || !currentEditor())
             return;
-        m_tts->say(currentEditor()->toPlainText());
+        QString text = currentEditor()->textCursor().selectedText();
+        if (text.isEmpty())
+            text = currentEditor()->toPlainText();
+        m_tts->say(text);
     });
 }
 
