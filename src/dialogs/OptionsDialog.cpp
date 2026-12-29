@@ -19,6 +19,7 @@
 **
 ***************************************************************************/
 #include "OptionsDialog.h"
+#include "app/Application.h"
 #include "app/Settings.h"
 
 #include <QCheckBox>
@@ -31,6 +32,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QApplication>
 #ifdef Document_Editor_HAVE_TTS
 #include <QTextToSpeech>
 #endif
@@ -259,11 +261,17 @@ QWidget* OptionsDialog::createTtsTab()
 #ifdef Document_Editor_HAVE_TTS
     auto* layout = new QFormLayout(widget);
     auto* voiceCombo = new QComboBox();
-    QTextToSpeech tts;
-    const QList<QVoice> voices = tts.availableVoices();
-    voiceCombo->addItem(tr("Default"));
-    for (const QVoice& voice : voices)
-        voiceCombo->addItem(voice.name());
+    // Use the shared Application TTS instance to enumerate voices instead of
+    // creating a throwaway QTextToSpeech, which would initialize (and shut
+    // down) the speech-dispatcher backend and can produce audible output.
+    if (auto* app = qobject_cast<Application*>(QApplication::instance()))
+        if (auto* tts = app->tts())
+        {
+            const QList<QVoice> voices = tts->availableVoices();
+            voiceCombo->addItem(tr("Default"));
+            for (const QVoice& voice : voices)
+                voiceCombo->addItem(voice.name());
+        }
     int voiceIdx = m_settings->ttsVoice();
     if (voiceIdx >= 0 && voiceIdx < voiceCombo->count())
         voiceCombo->setCurrentIndex(voiceIdx);
