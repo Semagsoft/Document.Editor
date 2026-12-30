@@ -50,9 +50,9 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
 
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    // Small gap between the pinned ruler strip and the scroll area so the
+    // Gap between the pinned ruler strip and the scroll area so the
     // ruler doesn't sit flush against the page.
-    layout->setSpacing(4);
+    layout->setSpacing(12);
 
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setWidgetResizable(false);

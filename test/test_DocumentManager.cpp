@@ -100,9 +100,9 @@ private slots:
         QCOMPARE(ruler->height(), 24);
 
         const QPoint viewportTopLeft = scroll->viewport()->mapToGlobal(QPoint(0, 0));
-        // Pinned: the strip sits just above the viewport (4 px gap) and its
+        // Pinned: the strip sits just above the viewport (12 px gap) and its
         // left edge aligns with the page's left edge.
-        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 4, viewportTopLeft.y());
+        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 12, viewportTopLeft.y());
         QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).x(), editor->mapToGlobal(QPoint(0, 0)).x());
 
         // Scrolling down moves the pages, not the ruler.
@@ -110,7 +110,7 @@ private slots:
         QVERIFY(vBar->maximum() > 0);
         vBar->setValue(vBar->maximum());
         QCoreApplication::processEvents();
-        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 4, viewportTopLeft.y());
+        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 12, viewportTopLeft.y());
         QVERIFY(editor->mapToGlobal(QPoint(0, 0)).y() < viewportTopLeft.y());
 
         // Narrower than the page: horizontal scrolling shifts the ruler with
@@ -124,7 +124,7 @@ private slots:
         QCoreApplication::processEvents();
         QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).x(), rulerXBefore - 50);
         // Still pinned vertically.
-        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 4, viewportTopLeft.y());
+        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 12, viewportTopLeft.y());
 
         tab.setRulerVisible(false);
         QCoreApplication::processEvents();
