@@ -693,7 +693,9 @@ void RibbonBar::buildInsertTab()
     auto* pagesLayout = new QVBoxLayout(pages);
     pagesLayout->setContentsMargins(4, 4, 4, 4);
     pagesLayout->setSpacing(4);
-    pagesLayout->addWidget(makeToolButton(m_actionManager->insertPageBreakAction(), true));
+    auto* pageBreakBtn = makeToolButton(m_actionManager->insertPageBreakAction(), true,
+        QStringLiteral("Page\nBreak"));
+    pagesLayout->addWidget(pageBreakBtn);
     groupsLayout->addWidget(pages);
 
     // ---- Tables ----
