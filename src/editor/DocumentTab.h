@@ -25,6 +25,7 @@
 
 #include "widgets/RulerWidget.h"
 
+class QResizeEvent;
 class QScrollArea;
 class QVBoxLayout;
 class QMenu;
@@ -56,6 +57,9 @@ public:
     void setRulerUnit(RulerWidget::Unit unit);
     void syncRuler();
 
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
 signals:
     void titleChanged(const QString& title);
     void cursorPositionChanged(int line, int column, int totalLines, int totalColumns);
@@ -71,10 +75,15 @@ private:
     void updateRulerChip();
     void updatePageContainerSize();
     void ensureCursorVisible();
+    // Aligns the pinned ruler's left edge with the page's left edge inside
+    // the scroll viewport (centered when the page fits, shifted by the
+    // horizontal scroll value otherwise).
+    void positionRuler();
 
     DocumentEditor* m_editor = nullptr;
     QScrollArea* m_scrollArea = nullptr;
     QWidget* m_pageContainer = nullptr;
+    QWidget* m_rulerStrip = nullptr;
     QMenu* m_contextMenu = nullptr;
     RulerWidget* m_ruler = nullptr;
     QString m_tabTitle;

@@ -65,24 +65,50 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     m_scrollArea->viewport()->setAutoFillBackground(true);
 
     m_editor = new DocumentEditor(this);
-    // DocumentEditor fixes itself to one sheet of paper; no min/max needed here.
 
-    // Page container: ruler stacked above the editor, both sized to the page.
-    // The container is centered inside the scroll area viewport so the whole
-    // page (ruler + sheet) stays centered at all times.
+    // The ruler lives in a strip pinned above the scroll viewport (not in
+    // the scrolling page container), so it stays visible at all times while
+    // the pages scroll beneath it. positionRuler() keeps its left edge
+    // aligned with the page's left edge.
+    m_rulerStrip = new QWidget(this);
+    m_rulerStrip->setVisible(false);
+    m_ruler = new RulerWidget(m_rulerStrip);
+    m_rulerStrip->setFixedHeight(m_ruler->height());
+    layout->addWidget(m_rulerStrip, 0);
+
+    // Page container: just the editor, sized to the (multipage) sheet stack.
+    // The container is centered inside the scroll area viewport so the pages
+    // stay centered at all times.
     m_pageContainer = new QWidget(this);
     auto* pageLayout = new QVBoxLayout(m_pageContainer);
     pageLayout->setContentsMargins(0, 0, 0, 0);
     pageLayout->setSpacing(0);
-
-    m_ruler = new RulerWidget(m_pageContainer);
-    m_ruler->setVisible(false);
-    pageLayout->addWidget(m_ruler);
-
     pageLayout->addWidget(m_editor);
 
     m_scrollArea->setWidget(m_pageContainer);
     layout->addWidget(m_scrollArea);
+
+    // Re-align the pinned ruler whenever scrolling or scrollbar visibility
+    // (which changes the viewport width and thus page centering) changes.
+    auto repositionRuler = [this]() {
+        positionRuler();
+    };
+    connect(m_scrollArea->horizontalScrollBar(),
+        &QScrollBar::valueChanged,
+        this,
+        [repositionRuler](int) { repositionRuler(); });
+    connect(m_scrollArea->horizontalScrollBar(),
+        &QScrollBar::rangeChanged,
+        this,
+        [repositionRuler](int, int) { repositionRuler(); });
+    connect(
+        m_scrollArea->verticalScrollBar(), &QScrollBar::valueChanged, this, [repositionRuler](int) {
+            repositionRuler();
+        });
+    connect(m_scrollArea->verticalScrollBar(),
+        &QScrollBar::rangeChanged,
+        this,
+        [repositionRuler](int, int) { repositionRuler(); });
 
     // Initial page container size will be set on first show/resize.
     updatePageContainerSize();
@@ -129,8 +155,28 @@ void DocumentTab::updatePageContainerSize()
 
     const int pageW = m_editor->width();
     const int pageH = m_editor->height();
-    const int rulerH = m_ruler->isVisible() ? m_ruler->height() : 0;
-    m_pageContainer->setFixedSize(pageW, pageH + rulerH);
+    m_pageContainer->setFixedSize(pageW, pageH);
+    positionRuler();
+}
+
+void DocumentTab::positionRuler()
+{
+    if (!m_ruler || !m_rulerStrip || !m_scrollArea || !m_editor || !m_ruler->isVisible())
+        return;
+    const int viewportW = m_scrollArea->viewport()->width();
+    const int pageW = m_editor->width();
+    // Mirror QScrollArea's alignment of the fixed-size container: centered
+    // when it fits, scrolled otherwise. The strip spans the same width and
+    // left edge as the scroll area, so viewport coordinates map 1:1.
+    const int x = (pageW <= viewportW) ? (viewportW - pageW) / 2
+                                       : -m_scrollArea->horizontalScrollBar()->value();
+    m_ruler->move(x, 0);
+}
+
+void DocumentTab::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    positionRuler();
 }
 
 void DocumentTab::ensureCursorVisible()
@@ -548,6 +594,7 @@ void DocumentTab::syncRuler()
         : pageWidthPx / 96.0;
     m_ruler->setLength(widthInUnits);
     m_ruler->setZoom(m_editor->zoomLevel());
+    positionRuler();
 }
 
 void DocumentTab::updateRulerChip()
@@ -567,10 +614,15 @@ void DocumentTab::updateRulerChip()
 
 void DocumentTab::setRulerVisible(bool visible)
 {
+    if (m_rulerStrip)
+        m_rulerStrip->setVisible(visible);
     m_ruler->setVisible(visible);
     updatePageContainerSize();
     if (visible)
+    {
         syncRuler();
+        positionRuler();
+    }
 }
 
 void DocumentTab::setRulerUnit(RulerWidget::Unit unit)
