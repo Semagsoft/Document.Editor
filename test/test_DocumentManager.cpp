@@ -52,7 +52,7 @@ private slots:
         qRegisterMetaType<DocumentTab*>("DocumentTab*");
     }
 
-    void cleanupTestCase() { delete m_mainWindow; }
+    void cleanupTestCase() { delete m_manager; delete m_mainWindow; }
 
     void cleanup()
     {

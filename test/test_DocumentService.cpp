@@ -67,7 +67,7 @@ private slots:
         m_service = new DocumentService(m_docManager, m_mainWindow);
     }
 
-    void cleanupTestCase() { delete m_mainWindow; }
+    void cleanupTestCase() { delete m_service; delete m_docManager; delete m_mainWindow; }
 
     void cleanup()
     {
