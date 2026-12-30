@@ -734,7 +734,9 @@ void RibbonBar::buildInsertTab()
     textLayout->addWidget(makeToolButton(m_actionManager->insertTimeAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertHeaderAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertFooterAction(), true));
-    textLayout->addWidget(makeToolButton(m_actionManager->insertHorizontalLineAction(), true));
+    auto* horizontalLineBtn = makeToolButton(m_actionManager->insertHorizontalLineAction(), true,
+        QStringLiteral("Horizontal\nLine"));
+    textLayout->addWidget(horizontalLineBtn);
     textLayout->addWidget(makeToolButton(m_actionManager->insertVideoAction(), true));
     groupsLayout->addWidget(text);
 
