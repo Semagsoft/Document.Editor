@@ -32,6 +32,7 @@
 
 #include <QTextListFormat>
 #include <QTimer>
+#include <QEvent>
 #include <memory>
 
 class SpellChecker;
@@ -64,6 +65,12 @@ public:
     void setPageWidth(qreal width);
     qreal pageHeight() const;
     void setPageHeight(qreal height);
+
+    // Dark theme: inverts page colors on screen while keeping print output
+    // white. When enabled, the page background is drawn dark and text is
+    // light; printDocument() always uses white paper regardless of this flag.
+    bool isDarkMode() const;
+    void setDarkMode(bool dark);
 
     // Zoom
     qreal zoomLevel() const;
@@ -185,6 +192,7 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
     void updateStats();
@@ -196,6 +204,7 @@ private:
     // by m_applyingPadding so the resulting contentsChanged is ignored.
     void adjustManualBreakPadding();
     void applyPageSize();
+    void applyPageBackground();
     void connectDocumentSignals();
     void scheduleStatsUpdate();
     bool isLikelyBinary(const QByteArray& data) const;
@@ -214,6 +223,10 @@ private:
     // not a reliable source for pageWidth()/pageHeight() after editing.
     QSizeF m_pageSize {816, 1056};
     QColor m_pageBackground {Qt::white};
+    // When true, the screen shows inverted page colors (dark background,
+    // light text). Print output always uses white paper regardless of this
+    // flag.
+    bool m_darkMode = false;
 
     QTimer* m_statsTimer = nullptr;
     QTimer* m_paginationTimer = nullptr;

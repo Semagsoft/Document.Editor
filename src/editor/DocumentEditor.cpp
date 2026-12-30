@@ -176,6 +176,10 @@ DocumentEditor::DocumentEditor(QWidget* parent) : QTextEdit(parent)
     // looks like paper on the desk, even with a dark theme.
     setPageBackground(m_pageBackground);
 
+    // Auto-detect dark theme from the application palette so pages invert
+    // immediately when the app starts in a dark theme.
+    setDarkMode(qApp->palette().color(QPalette::Window).lightness() < 128);
+
     // Default font
     m_baseFont = QFont(QStringLiteral("Segoe UI"), 12);
     setFont(m_baseFont);
@@ -230,7 +234,9 @@ void DocumentEditor::paintEvent(QPaintEvent* event)
         return;
     QPainter p(viewport());
     p.setRenderHint(QPainter::Antialiasing, false);
-    p.setPen(QColor(190, 190, 190));
+    // In dark theme, draw page rules in a lighter gray so they remain
+    // visible against the dark page background.
+    p.setPen(m_darkMode ? QColor(80, 80, 80) : QColor(190, 190, 190));
     const QRect visible = event->rect();
     const int pageH = qRound(m_pageSize.height());
     const int firstPage = qMax(0, visible.top() / pageH);
@@ -242,6 +248,17 @@ void DocumentEditor::paintEvent(QPaintEvent* event)
     }
     const QRect r = viewport()->rect();
     p.drawRect(r.adjusted(0, 0, -1, -1));
+}
+
+void DocumentEditor::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange)
+    {
+        // Auto-detect dark theme from the application palette's window color.
+        bool dark = qApp->palette().color(QPalette::Window).lightness() < 128;
+        setDarkMode(dark);
+    }
 }
 
 void DocumentEditor::connectDocumentSignals()
@@ -414,6 +431,20 @@ void DocumentEditor::setPageHeight(qreal height)
 {
     m_pageSize.setHeight(height);
     applyPageSize();
+}
+
+bool DocumentEditor::isDarkMode() const
+{
+    return m_darkMode;
+}
+
+void DocumentEditor::setDarkMode(bool dark)
+{
+    if (m_darkMode == dark)
+        return;
+    m_darkMode = dark;
+    applyPageBackground();
+    update();
 }
 
 void DocumentEditor::applyPageSize()
@@ -1239,14 +1270,27 @@ QColor DocumentEditor::pageBackground() const
 void DocumentEditor::setPageBackground(const QColor& color)
 {
     m_pageBackground = color;
+    applyPageBackground();
+}
+
+void DocumentEditor::applyPageBackground()
+{
+    // In dark theme, invert page colors on screen: dark background, light
+    // text. Print output is unaffected and always uses white paper.
+    QColor bg = m_darkMode ? QColor(30, 30, 32) : m_pageBackground;
+    QColor text = m_darkMode ? QColor(230, 230, 230) : Qt::black;
+
     QPalette p = viewport()->palette();
-    p.setColor(QPalette::Base, color);
-    p.setColor(QPalette::Window, color);
+    p.setColor(QPalette::Base, bg);
+    p.setColor(QPalette::Window, bg);
+    p.setColor(QPalette::Text, text);
+    p.setColor(QPalette::WindowText, text);
     viewport()->setPalette(p);
     viewport()->setAutoFillBackground(true);
     // Force the background via stylesheet so it overrides any global
     // theme stylesheet (e.g. dark.qss sets QTextEdit { background: #333337 }).
-    viewport()->setStyleSheet(QStringLiteral("background-color: %1;").arg(color.name()));
+    viewport()->setStyleSheet(
+        QStringLiteral("background-color: %1; color: %2;").arg(bg.name(), text.name()));
 }
 
 // ============================================================
