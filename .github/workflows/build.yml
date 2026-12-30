@@ -226,7 +226,7 @@ jobs:
           cmake --build build --target \
             Document.Editor \
             test_TextUtils test_DpiUtils test_SpellChecker test_NetworkUtils \
-            test_XamlConverter test_RtfConverter test_DocxConverter test_MalformedInput \
+            test_XamlConverter test_RtfConverter test_DocxConverter test_OdtConverter test_MalformedInput \
             test_FtpClient test_DocumentEditor test_DocumentManager test_PluginManager \
             test_Settings test_ThemeManager test_SpellCheckHighlighter test_DocumentService \
             test_RoundTrip --parallel 2
