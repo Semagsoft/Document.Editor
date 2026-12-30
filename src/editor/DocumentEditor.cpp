@@ -1304,11 +1304,10 @@ void DocumentEditor::applyPageBackground()
         QStringLiteral("background-color: %1; color: %2;").arg(bg.name(), text.name()));
 }
 
-// Sets the foreground color on all text fragments that have no explicit
-// foreground color, so default/plain text reads correctly against the
-// page background. Rich text with intentional foreground colors is
-// left untouched. Operates on fragments (character-level formatting)
-// rather than blocks, since QTextEdit renders text via QTextCharFormat.
+// Sets the default text color on all text fragments so default/plain text
+// reads correctly against the page background. In dark theme, dark
+// foregrounds (e.g. black) are overridden with light text; intentional
+// light/colored formatting is preserved.
 void DocumentEditor::ensureDefaultTextColor(const QColor& text)
 {
     for (QTextBlock block = document()->begin(); block.isValid(); block = block.next())
@@ -1319,7 +1318,11 @@ void DocumentEditor::ensureDefaultTextColor(const QColor& text)
             if (!fragment.isValid())
                 continue;
             QTextCharFormat fmt = fragment.charFormat();
-            if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
+            const QBrush brush = fmt.foreground();
+            const QColor color = brush.color();
+            const bool hasExplicit = fmt.hasProperty(QTextFormat::ForegroundBrush);
+            const bool isDark = color.isValid() && color.lightness() < 128;
+            if (!hasExplicit || isDark)
             {
                 fmt.setForeground(text);
                 QTextCursor cursor(document());
@@ -1756,7 +1759,11 @@ void DocumentEditor::keyPressEvent(QKeyEvent* event)
     {
         QTextCursor cursor = textCursor();
         QTextCharFormat fmt = cursor.charFormat();
-        if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
+        const QBrush brush = fmt.foreground();
+        const QColor color = brush.color();
+        const bool hasExplicit = fmt.hasProperty(QTextFormat::ForegroundBrush);
+        const bool isDark = color.isValid() && color.lightness() < 128;
+        if (!hasExplicit || isDark)
         {
             fmt.setForeground(QColor(230, 230, 230));
             cursor.setCharFormat(fmt);
