@@ -101,6 +101,34 @@ private slots:
         QCOMPARE(doc.blockCount(), 2);
     }
 
+    void testPageBreakRoundTrip()
+    {
+        QTextDocument doc;
+        QTextCursor cursor(&doc);
+        cursor.insertText(QStringLiteral("page one"));
+        cursor.insertBlock();
+        QTextBlockFormat bf;
+        bf.setPageBreakPolicy(QTextFormat::PageBreak_AlwaysBefore);
+        cursor.setBlockFormat(bf);
+        cursor.insertText(QStringLiteral("page two"));
+
+        QByteArray rtf = RtfConverter::saveToRtf(&doc);
+        QVERIFY(rtf.contains("\\page "));
+
+        QTextDocument doc2;
+        QVERIFY(RtfConverter::loadFromRtf(rtf, &doc2));
+        // The RTF writer terminates every paragraph with \par, leaving a
+        // trailing empty block; find the "page two" block by content.
+        QTextBlock second;
+        for (QTextBlock b = doc2.begin(); b.isValid(); b = b.next())
+        {
+            if (b.text() == QStringLiteral("page two"))
+                second = b;
+        }
+        QVERIFY(second.isValid());
+        QVERIFY(second.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+    }
+
     void testUnicode()
     {
         QTextDocument doc;

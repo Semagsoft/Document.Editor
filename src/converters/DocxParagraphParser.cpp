@@ -167,6 +167,12 @@ static PPrResult readPPr(QXmlStreamReader& r)
         {
             res.pStyle = r.attributes().value(QLatin1String("w:val")).toString();
         }
+        else if (n == QLatin1String("pageBreakBefore"))
+        {
+            QString v = r.attributes().value(QLatin1String("w:val")).toString();
+            if (v != QLatin1String("false") && v != QLatin1String("0"))
+                res.blockFmt.setPageBreakPolicy(QTextFormat::PageBreak_AlwaysBefore);
+        }
         else if (n == QLatin1String("jc"))
         {
             QString v = readValAttrOrText(r);
@@ -282,8 +288,15 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
         else if (ns == NS_W && n == QLatin1String("br"))
         {
             RunFragment f;
-            f.isLineBreak = true;
+            if (r.attributes().value(QLatin1String("w:type")).toString() == QLatin1String("page"))
+                f.isPageBreak = true;
+            else
+                f.isLineBreak = true;
             fragments.append(f);
+        }
+        else if (ns == NS_W && n == QLatin1String("lastRenderedPageBreak"))
+        {
+            // Cached layout hint from Word, not content: skip it.
         }
         else if (ns == NS_W && n == QLatin1String("tab"))
         {
@@ -348,7 +361,15 @@ void insertRunsIntoCursor(QTextCursor& cursor, const QVector<RunFragment>& runs,
     static quint64 s_embeddedImageSeq = 0;
     for (const RunFragment& rf : runs)
     {
-        if (rf.isLineBreak)
+        if (rf.isPageBreak)
+        {
+            // A page break ends the current paragraph; following runs start
+            // a new block flagged to begin on the next page.
+            QTextBlockFormat bf = cursor.blockFormat();
+            bf.setPageBreakPolicy(QTextFormat::PageBreak_AlwaysBefore);
+            cursor.insertBlock(bf);
+        }
+        else if (rf.isLineBreak)
         {
             // U+2028 is a within-block line separator; "\n" would split the
             // paragraph and corrupt lists.

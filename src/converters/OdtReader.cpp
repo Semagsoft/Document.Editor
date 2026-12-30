@@ -697,18 +697,27 @@ bool OdtConverter::loadFromOdt(
                     align = Qt::AlignJustify;
             }
 
+            const bool breakBeforePage =
+                a.value(NS_FO, QLatin1String("break-before")).toString().toLower() ==
+                QLatin1String("page");
             if (firstBlock)
             {
                 QTextBlockFormat bf = cursor.blockFormat();
                 bf.setAlignment(align);
+                bf.setPageBreakPolicy(breakBeforePage ? QTextFormat::PageBreak_AlwaysBefore
+                                                      : QTextFormat::PageBreakFlags());
                 cursor.setBlockFormat(bf);
                 firstBlock = false;
             }
             else
             {
                 cursor.insertBlock();
+                // insertBlock() inherits the previous block's format,
+                // including any page-break policy; set it explicitly.
                 QTextBlockFormat bf = cursor.blockFormat();
                 bf.setAlignment(align);
+                bf.setPageBreakPolicy(breakBeforePage ? QTextFormat::PageBreak_AlwaysBefore
+                                                      : QTextFormat::PageBreakFlags());
                 cursor.setBlockFormat(bf);
             }
 

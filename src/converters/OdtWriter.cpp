@@ -365,6 +365,14 @@ QByteArray OdtConverter::saveToOdt(
             w.writeAttribute(
                 NS_STYLE, QLatin1String("paragraph-style-name"), QLatin1String("Text Body"));
 
+            const QTextBlock prevBlock = block.previous();
+            const bool prevFlagged = prevBlock.isValid() &&
+                doc->frameAt(prevBlock.position()) == doc->rootFrame() &&
+                (prevBlock.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+            if ((block.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore) &&
+                !prevFlagged)
+                w.writeAttribute(NS_FO, QLatin1String("break-before"), QLatin1String("page"));
+
             Qt::Alignment align = block.blockFormat().alignment();
             if (align != Qt::AlignLeft)
             {

@@ -30,6 +30,10 @@ StatusBarManager::StatusBarManager(QStatusBar* statusBar, QObject* parent)
     m_lineColLabel->setMinimumWidth(200);
     m_statusBar->addWidget(m_lineColLabel);
 
+    m_pageLabel = new QLabel(QStringLiteral(" Page: 1 of 1 "));
+    m_pageLabel->setMinimumWidth(110);
+    m_statusBar->addWidget(m_pageLabel);
+
     m_wordCountLabel = new QLabel(QStringLiteral(" Words: 0 "));
     m_wordCountLabel->setMinimumWidth(100);
     m_statusBar->addWidget(m_wordCountLabel);
@@ -60,6 +64,11 @@ void StatusBarManager::setLineColumn(int line, int column, int totalLines, int t
             .arg(totalLines)
             .arg(column)
             .arg(totalColumns));
+}
+
+void StatusBarManager::setPage(int page, int totalPages)
+{
+    m_pageLabel->setText(QStringLiteral(" Page: %1 of %2 ").arg(page).arg(qMax(1, totalPages)));
 }
 
 void StatusBarManager::setWordCount(int count)

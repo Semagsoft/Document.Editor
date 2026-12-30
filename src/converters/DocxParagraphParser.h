@@ -43,6 +43,7 @@ struct RunFragment
 {
     QString text;
     bool isLineBreak = false;
+    bool isPageBreak = false;
     bool isTab = false;
     bool isImage = false;
     QByteArray imageData;

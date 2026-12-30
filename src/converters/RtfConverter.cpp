@@ -152,6 +152,10 @@ static void applyCharFormat(QTextCursor& cursor, const RtfFormatState& state)
 static void applyBlockFormat(QTextCursor& cursor, const RtfFormatState& state)
 {
     QTextBlockFormat fmt;
+    // setBlockFormat() replaces the whole format; carry over the page-break
+    // policy so a \page flag set earlier in the paragraph survives the
+    // \par that terminates it.
+    fmt.setPageBreakPolicy(cursor.blockFormat().pageBreakPolicy());
     fmt.setAlignment(state.alignment);
     if (state.firstLineIndent != 0)
         fmt.setTextIndent(state.firstLineIndent / 15.0);
@@ -449,6 +453,17 @@ static bool loadRtfToDocument(const QString& rtf, QTextDocument* doc)
             }
 
             // === Paragraph formatting ===
+            else if (controlWord == QStringLiteral("page"))
+            {
+                // Writers commonly emit "\par\page": the \par already opened
+                // a fresh (empty) paragraph, so flag it in place instead of
+                // inserting another empty block.
+                if (!cursor.block().text().isEmpty())
+                    cursor.insertBlock();
+                QTextBlockFormat bf = cursor.blockFormat();
+                bf.setPageBreakPolicy(QTextFormat::PageBreak_AlwaysBefore);
+                cursor.setBlockFormat(bf);
+            }
             else if (controlWord == QStringLiteral("par"))
             {
                 applyBlockFormat(cursor, currentState);
@@ -687,6 +702,13 @@ QByteArray RtfConverter::saveToRtf(const QTextDocument* doc)
     while (block.isValid())
     {
         QTextBlockFormat blockFmt = block.blockFormat();
+
+        const QTextBlock prevBlock = block.previous();
+        const bool prevFlagged = prevBlock.isValid() &&
+            doc->frameAt(prevBlock.position()) == doc->rootFrame() &&
+            (prevBlock.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+        if ((blockFmt.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore) && !prevFlagged)
+            rtf += QStringLiteral("\\page ");
 
         // Paragraph alignment
         if (blockFmt.alignment() == Qt::AlignCenter)

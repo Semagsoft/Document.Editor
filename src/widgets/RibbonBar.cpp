@@ -725,6 +725,7 @@ void RibbonBar::buildInsertTab()
     textLayout->addWidget(makeToolButton(m_actionManager->insertHeaderAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertFooterAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertHorizontalLineAction(), true));
+    textLayout->addWidget(makeToolButton(m_actionManager->insertPageBreakAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertVideoAction(), true));
     groupsLayout->addWidget(text);
 

@@ -30,9 +30,13 @@ class GoToLineDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit GoToLineDialog(int currentLine, int totalLines, QWidget* parent = nullptr);
+    // pageMode=true retitles the dialog for page navigation; pageNumber()
+    // then returns the chosen page (same value as lineNumber()).
+    explicit GoToLineDialog(
+        int currentLine, int totalLines, QWidget* parent = nullptr, bool pageMode = false);
 
     int lineNumber() const;
+    int pageNumber() const;
 
 private:
     QSpinBox* m_lineSpin = nullptr;

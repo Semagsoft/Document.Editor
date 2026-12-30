@@ -59,6 +59,7 @@ public:
 signals:
     void titleChanged(const QString& title);
     void cursorPositionChanged(int line, int column, int totalLines, int totalColumns);
+    void pageChanged(int page, int totalPages);
     void tableContextChanged(bool inTable);
     void imageContextChanged(bool onImage);
     void shapeContextChanged(bool onShape);
@@ -69,6 +70,7 @@ private:
     void updateTitle();
     void updateRulerChip();
     void updatePageContainerSize();
+    void ensureCursorVisible();
 
     DocumentEditor* m_editor = nullptr;
     QScrollArea* m_scrollArea = nullptr;

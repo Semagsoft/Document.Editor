@@ -902,6 +902,16 @@ void MainWindow::connectEditActions()
         if (dlg.exec() == QDialog::Accepted)
             currentEditor()->goToLine(dlg.lineNumber());
     });
+    connect(m_actionManager->goToPageAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        GoToLineDialog dlg(currentEditor()->currentPage(),
+            currentEditor()->pageCount(),
+            this,
+            /*pageMode=*/true);
+        if (dlg.exec() == QDialog::Accepted)
+            currentEditor()->goToPage(dlg.pageNumber());
+    });
 }
 
 void MainWindow::connectFormatActions()
@@ -1058,6 +1068,10 @@ void MainWindow::connectInsertActions()
             cursor.insertText(QString(dlg.selectedSymbol()));
             currentEditor()->setTextCursor(cursor);
         }
+    });
+    connect(m_actionManager->insertPageBreakAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->insertPageBreak();
     });
     connect(m_actionManager->insertHorizontalLineAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
@@ -1301,6 +1315,10 @@ void MainWindow::connectDocumentSignals()
         &DocumentManager::statusLineColumnChanged,
         m_statusBarManager,
         &StatusBarManager::setLineColumn);
+    connect(m_docManager,
+        &DocumentManager::statusPageChanged,
+        m_statusBarManager,
+        &StatusBarManager::setPage);
     connect(m_docManager,
         &DocumentManager::statusWordCountChanged,
         m_statusBarManager,

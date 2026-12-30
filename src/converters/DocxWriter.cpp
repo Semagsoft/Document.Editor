@@ -621,6 +621,15 @@ QByteArray DocxConverter::saveToDocx(
                 usedStyles.insert(pStyle);
             }
 
+            const QTextBlock prevBlock = block.previous();
+            const bool prevFlagged = prevBlock.isValid() &&
+                doc->frameAt(prevBlock.position()) == doc->rootFrame() &&
+                (prevBlock.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+            if ((bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore) && !prevFlagged)
+            {
+                w.writeEmptyElement(QLatin1String("w:pageBreakBefore"));
+            }
+
             Qt::Alignment align = bf.alignment();
             if (align == Qt::AlignCenter)
             {

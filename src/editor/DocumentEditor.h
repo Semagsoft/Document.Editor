@@ -20,6 +20,7 @@
 ***************************************************************************/
 #pragma once
 
+#include <QMap>
 #include <QMarginsF>
 #include <QString>
 #include <QTextBlockFormat>
@@ -27,6 +28,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
+#include <QVector>
 
 #include <QTextListFormat>
 #include <QTimer>
@@ -35,6 +37,7 @@
 class SpellChecker;
 class SpellCheckHighlighter;
 class QPaintEvent;
+class QPrinter;
 
 class DocumentEditor : public QTextEdit
 {
@@ -118,6 +121,26 @@ public:
     // Page orientation
     void togglePageOrientation();
 
+    // Multipage pagination. The editor is a single tall widget holding every
+    // page (sheets are ruled at each page-height boundary); page count and
+    // the cursor's page are computed from block layout heights + margins +
+    // manual page breaks (QTextBlockFormat::PageBreak_AlwaysBefore).
+    int pageCount() const;
+    int currentPage() const;
+    void goToPage(int pageNumber);
+    void insertPageBreak();
+    // Temporarily removes manual-break top-margin padding (used so HTML
+    // export does not inherit huge margins); call applyPageBreakPadding()
+    // to restore. No-op when no padding is applied.
+    void stripPageBreakPadding();
+    void applyPageBreakPadding();
+    // Prints one sheet per computed page. QTextDocument::print() repaginates
+    // in printer units, which disagrees with this editor's 96-DPI pixel
+    // layout (verified: A4 document printed 3 sheets for 2 editor pages);
+    // drawing each page's slice ourselves keeps print/PDF WYSIWYG. The
+    // caller must set the printer page layout to the editor page size.
+    void printDocument(QPrinter* printer);
+
     // Page background
     QColor pageBackground() const;
     void setPageBackground(const QColor& color);
@@ -148,6 +171,8 @@ signals:
     void modifiedChanged(bool changed);
     void cursorPositionUpdated();
     // Emitted when the cursor enters or leaves a table.
+    // Emitted when the computed page count changes.
+    void pageLayoutChanged(int pageCount);
     void tableContextChanged(bool inTable);
     // Emitted when the cursor moves onto or off an image.
     void imageContextChanged(bool onImage);
@@ -163,6 +188,14 @@ protected:
 
 private:
     void updateStats();
+    // Recompute page starts/count from layout and resize the widget to fit
+    // all pages. Does not adjust manual-break padding.
+    void updatePagination();
+    // Recompute and apply top-margin padding that pushes each manual-break
+    // block to the top of its sheet. Coalesced into one undo step; guarded
+    // by m_applyingPadding so the resulting contentsChanged is ignored.
+    void adjustManualBreakPadding();
+    void applyPageSize();
     void connectDocumentSignals();
     void scheduleStatsUpdate();
     bool isLikelyBinary(const QByteArray& data) const;
@@ -183,6 +216,15 @@ private:
     QColor m_pageBackground {Qt::white};
 
     QTimer* m_statsTimer = nullptr;
+    QTimer* m_paginationTimer = nullptr;
+    // Pagination cache: block number of the first block on each page
+    // (index 0 = page 1), total page count, and top-margin padding applied
+    // to manual-break blocks (block number -> extra top margin), keyed by
+    // block number and rebuilt on every adjust pass.
+    QVector<int> m_pageStartBlocks;
+    int m_cachedPageCount = 1;
+    QMap<int, qreal> m_breakPadding;
+    bool m_applyingPadding = false;
 
     std::shared_ptr<SpellChecker> m_spellChecker;
     SpellCheckHighlighter* m_spellHighlighter = nullptr;

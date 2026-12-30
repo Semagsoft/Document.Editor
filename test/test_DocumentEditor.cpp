@@ -461,6 +461,143 @@ private slots:
         QFile::remove(path);
     }
 
+    void testMultipageOverflow()
+    {
+        DocumentEditor editor;
+        editor.setPageWidth(400);
+        editor.setPageHeight(300);
+        editor.setPageMargins(QMarginsF(20, 20, 20, 20));
+
+        QTextCursor cursor(editor.document());
+        for (int i = 0; i < 100; ++i)
+            cursor.insertText(QStringLiteral("line %1\n").arg(i));
+        editor.refreshStats();
+
+        QVERIFY(editor.pageCount() > 1);
+        // The widget grows to at least the stacked sheets.
+        QVERIFY(editor.height() >= editor.pageCount() * 300 - 1);
+        QVERIFY(editor.width() == 400);
+    }
+
+    void testCurrentAndGoToPage()
+    {
+        DocumentEditor editor;
+        editor.setPageWidth(400);
+        editor.setPageHeight(300);
+        editor.setPageMargins(QMarginsF(20, 20, 20, 20));
+
+        QTextCursor cursor(editor.document());
+        for (int i = 0; i < 100; ++i)
+            cursor.insertText(QStringLiteral("line %1\n").arg(i));
+        editor.refreshStats();
+        QVERIFY(editor.pageCount() > 2);
+
+        editor.goToPage(1);
+        QCOMPARE(editor.currentPage(), 1);
+        QCOMPARE(editor.textCursor().blockNumber(), 0);
+
+        editor.goToPage(2);
+        QCOMPARE(editor.currentPage(), 2);
+        QVERIFY(editor.textCursor().blockNumber() > 0);
+
+        // Out-of-range pages clamp.
+        editor.goToPage(9999);
+        QCOMPARE(editor.currentPage(), editor.pageCount());
+    }
+
+    void testInsertPageBreak()
+    {
+        DocumentEditor editor;
+        QTextCursor cursor(editor.document());
+        cursor.insertText(QStringLiteral("page one"));
+        editor.setTextCursor(cursor);
+
+        editor.insertPageBreak();
+        QTextCursor after = editor.textCursor();
+        after.insertText(QStringLiteral("page two"));
+        editor.setTextCursor(after);
+        editor.refreshStats();
+
+        QCOMPARE(editor.document()->blockCount(), 2);
+        const QTextBlock second = editor.document()->findBlockByNumber(1);
+        QVERIFY(second.isValid());
+        QCOMPARE(second.text(), QStringLiteral("page two"));
+        QVERIFY(second.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+        QVERIFY(editor.pageCount() >= 2);
+        QCOMPARE(editor.currentPage(), 2);
+    }
+
+    void testEnterAfterPageBreakDoesNotForceNewPage()
+    {
+        DocumentEditor editor;
+        editor.show();
+        QTextCursor cursor(editor.document());
+        cursor.insertText(QStringLiteral("page one"));
+        editor.setTextCursor(cursor);
+        editor.insertPageBreak();
+        QTextCursor after = editor.textCursor();
+        after.insertText(QStringLiteral("page two"));
+        editor.setTextCursor(after);
+
+        // Pressing Enter after the break paragraph must not propagate
+        // PageBreak_AlwaysBefore to the new paragraph (Qt copies block
+        // formats on split).
+        QTest::keyClick(&editor, Qt::Key_Return);
+        QTextCursor next = editor.textCursor();
+        next.insertText(QStringLiteral("still page two"));
+        editor.setTextCursor(next);
+        editor.refreshStats();
+
+        const QTextBlock third = editor.document()->findBlockByNumber(2);
+        QVERIFY(third.isValid());
+        QCOMPARE(third.text(), QStringLiteral("still page two"));
+        QVERIFY(!(third.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore));
+        QCOMPARE(editor.pageCount(), 2);
+    }
+
+    void testPageBreakSurvivesXamlRoundTripInEditor()
+    {
+        DocumentEditor editor;
+        QTextCursor cursor(editor.document());
+        cursor.insertText(QStringLiteral("first"));
+        editor.setTextCursor(cursor);
+        editor.insertPageBreak();
+        QTextCursor after = editor.textCursor();
+        after.insertText(QStringLiteral("second"));
+        editor.setTextCursor(after);
+
+        QTemporaryFile tmpFile;
+        QVERIFY(tmpFile.open());
+        const QString path = tmpFile.fileName() + QStringLiteral(".xaml");
+        tmpFile.close();
+        QVERIFY(editor.saveToFile(path));
+
+        DocumentEditor editor2;
+        QVERIFY(editor2.loadFromFile(path));
+        const QTextBlock second = editor2.document()->findBlockByNumber(1);
+        QVERIFY(second.isValid());
+        QVERIFY(second.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+        QVERIFY(editor2.pageCount() >= 2);
+
+        QFile::remove(path);
+    }
+
+    void testPageSizeChangeRepaginates()
+    {
+        DocumentEditor editor;
+        editor.setPageMargins(QMarginsF(20, 20, 20, 20));
+        QTextCursor cursor(editor.document());
+        for (int i = 0; i < 40; ++i)
+            cursor.insertText(QStringLiteral("row %1\n").arg(i));
+        editor.refreshStats();
+        const int before = editor.pageCount();
+
+        editor.setPageHeight(200);
+        editor.refreshStats();
+        QVERIFY(editor.pageCount() > before);
+        QVERIFY(editor.height() >= editor.pageCount() * 200 - 1);
+    }
+
     void testPageBackground()
     {
         DocumentEditor editor;

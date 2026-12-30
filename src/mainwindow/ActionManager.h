@@ -87,6 +87,7 @@ public:
     QAction* findAction() const;
     QAction* replaceAction() const;
     QAction* goToAction() const;
+    QAction* goToPageAction() const;
 
     // Font actions
     QAction* boldAction() const;
@@ -129,6 +130,7 @@ public:
     QAction* insertVideoAction() const;
     QAction* insertHeaderAction() const;
     QAction* insertFooterAction() const;
+    QAction* insertPageBreakAction() const;
 
     // Page Layout actions
     QAction* pageSizeAction() const;
@@ -249,6 +251,7 @@ private:
     QAction* m_findAction = nullptr;
     QAction* m_replaceAction = nullptr;
     QAction* m_goToAction = nullptr;
+    QAction* m_goToPageAction = nullptr;
 
     // Font actions
     QAction* m_boldAction = nullptr;
@@ -291,6 +294,7 @@ private:
     QAction* m_insertVideoAction = nullptr;
     QAction* m_insertHeaderAction = nullptr;
     QAction* m_insertFooterAction = nullptr;
+    QAction* m_insertPageBreakAction = nullptr;
 
     // Page Layout actions
     QAction* m_pageSizeAction = nullptr;

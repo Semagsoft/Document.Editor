@@ -301,6 +301,35 @@ private slots:
         QVERIFY(loadedMargins.top() > 0);
     }
 
+    void testPageBreakRoundTrip()
+    {
+        QTextDocument doc;
+        doc.setPageSize(QSizeF(816, 1056));
+        QTextCursor cursor(&doc);
+        cursor.insertText(QStringLiteral("page one"));
+        cursor.insertBlock();
+        QTextBlockFormat bf;
+        bf.setPageBreakPolicy(QTextFormat::PageBreak_AlwaysBefore);
+        cursor.setBlockFormat(bf);
+        cursor.insertText(QStringLiteral("page two"));
+
+        QMarginsF margins(96, 96, 96, 96);
+        QByteArray docx = DocxConverter::saveToDocx(&doc, margins);
+        QVERIFY(!docx.isEmpty());
+
+        QTextDocument doc2;
+        QMarginsF loadedMargins;
+        QColor loadedBg;
+        QVERIFY(DocxConverter::loadFromDocx(docx, &doc2, loadedMargins, loadedBg));
+        QCOMPARE(doc2.blockCount(), 2);
+        const QTextBlock second = doc2.findBlockByNumber(1);
+        QVERIFY(second.isValid());
+        QCOMPARE(second.text(), QStringLiteral("page two"));
+        QVERIFY(second.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+        QVERIFY(
+            !(doc2.begin().blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore));
+    }
+
     void testEmptyDocument()
     {
         QTextDocument doc;

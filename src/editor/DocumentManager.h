@@ -20,9 +20,9 @@
 ****************************************************************************/
 #pragma once
 
-#include <QObject>
 #include <QHash>
 #include <QList>
+#include <QObject>
 #include <QString>
 
 class QMdiArea;
@@ -54,10 +54,9 @@ public:
     QMainWindow* ownerWindow(QMdiArea* mdiArea) const;
     QMdiArea* mdiAreaForWindow(QMainWindow* window) const;
 
-    DocumentTab* createDocument(const QString& title = QString(),
-        QMdiArea* targetMdiArea = nullptr);
-    DocumentTab* openDocument(const QString& path,
-        QMdiArea* targetMdiArea = nullptr);
+    DocumentTab* createDocument(
+        const QString& title = QString(), QMdiArea* targetMdiArea = nullptr);
+    DocumentTab* openDocument(const QString& path, QMdiArea* targetMdiArea = nullptr);
     bool saveDocument(DocumentTab* tab = nullptr);
     bool saveDocumentAs(DocumentTab* tab = nullptr);
     bool saveDocumentCopy(DocumentTab* tab = nullptr);
@@ -80,6 +79,7 @@ signals:
     void activeTabChanged(DocumentTab* tab);
     void statusLineColumnChanged(int line, int col, int totalLines, int lineCount);
     void statusWordCountChanged(int wordCount);
+    void statusPageChanged(int page, int totalPages);
     // Emitted when a tab is committed to closing (the save prompt, if any,
     // has been resolved) but before it is removed and destroyed.
     void tabAboutToClose(DocumentTab* tab);

@@ -190,6 +190,9 @@ bool XamlConverter::loadFromXaml(const QString& xml,
                         blockFmt.setLineHeight(
                             qRound(lh * 100), QTextBlockFormat::ProportionalHeight);
                 }
+                if (attrs.hasAttribute(QStringLiteral("BreakBefore")) &&
+                    attrs.value(QStringLiteral("BreakBefore")).toString() == QStringLiteral("Page"))
+                    blockFmt.setPageBreakPolicy(QTextFormat::PageBreak_AlwaysBefore);
                 if (attrs.hasAttribute(QStringLiteral("LeftMargin")))
                     blockFmt.setLeftMargin(attrs.value(QStringLiteral("LeftMargin")).toDouble());
                 if (attrs.hasAttribute(QStringLiteral("Indent")))
@@ -629,6 +632,15 @@ QString XamlConverter::saveToXaml(
         qreal lh = blockFmt.lineHeight();
         if (lh > 0 && blockFmt.lineHeightType() == QTextBlockFormat::ProportionalHeight)
             writer.writeAttribute(QStringLiteral("LineHeight"), QString::number(lh / 100.0));
+
+        // Only the first of consecutive flagged blocks is a break (later
+        // ones are flag inheritance from paragraph splits; see editor).
+        const QTextBlock prevBlock = block.previous();
+        const bool prevFlagged = prevBlock.isValid() &&
+            doc->frameAt(prevBlock.position()) == doc->rootFrame() &&
+            (prevBlock.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+        if ((blockFmt.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore) && !prevFlagged)
+            writer.writeAttribute(QStringLiteral("BreakBefore"), QStringLiteral("Page"));
 
         if (blockFmt.leftMargin() > 0)
             writer.writeAttribute(

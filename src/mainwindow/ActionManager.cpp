@@ -24,9 +24,9 @@
 #include "mainwindow/StatusBarManager.h"
 
 #include <QComboBox>
+#include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
-#include <QFile>
 #include <QIcon>
 #include <QLabel>
 #include <QMainWindow>
@@ -43,9 +43,11 @@ static QIcon icon(const QString& name)
     // has no equivalent.
     QIcon result;
     bool found = false;
-    for (int size : {16, 32, 48}) {
+    for (int size : {16, 32, 48})
+    {
         const QString path = QStringLiteral(":/icons/%1%2.png").arg(name).arg(size);
-        if (QFile::exists(path)) {
+        if (QFile::exists(path))
+        {
             result.addFile(path, QSize(size, size));
             found = true;
         }
@@ -206,6 +208,10 @@ QAction* ActionManager::goToAction() const
 {
     return m_goToAction;
 }
+QAction* ActionManager::goToPageAction() const
+{
+    return m_goToPageAction;
+}
 
 // Font actions
 QAction* ActionManager::boldAction() const
@@ -355,6 +361,10 @@ QAction* ActionManager::insertHeaderAction() const
 QAction* ActionManager::insertFooterAction() const
 {
     return m_insertFooterAction;
+}
+QAction* ActionManager::insertPageBreakAction() const
+{
+    return m_insertPageBreakAction;
 }
 
 // Page Layout actions
@@ -706,6 +716,8 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_replaceAction->setShortcut(QKeySequence::Replace);
     m_goToAction = m_editMenu->addAction(QObject::tr("&Go To..."));
     m_goToAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_G));
+    m_goToPageAction = m_editMenu->addAction(QObject::tr("Go To &Page..."));
+    m_goToPageAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G));
 
     // Insert menu
     m_insertMenu = mb->addMenu(QObject::tr("&Insert"));
@@ -724,6 +736,9 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_insertVideoAction = m_insertMenu->addAction(QObject::tr("&Video..."));
     m_insertHeaderAction = m_insertMenu->addAction(QObject::tr("&Header..."));
     m_insertFooterAction = m_insertMenu->addAction(QObject::tr("&Footer..."));
+    m_insertMenu->addSeparator();
+    m_insertPageBreakAction = m_insertMenu->addAction(QObject::tr("Page &Break"));
+    m_insertPageBreakAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return));
 
     // Format menu
     m_formatMenu = mb->addMenu(QObject::tr("F&ormat"));
@@ -1094,6 +1109,7 @@ void ActionManager::updateEditorActions(
     m_findAction->setEnabled(hasDoc);
     m_replaceAction->setEnabled(hasDoc);
     m_goToAction->setEnabled(hasDoc);
+    m_goToPageAction->setEnabled(hasDoc);
 
     m_boldAction->setEnabled(hasDoc);
     m_italicAction->setEnabled(hasDoc);
@@ -1135,6 +1151,7 @@ void ActionManager::updateEditorActions(
     m_insertVideoAction->setEnabled(hasDoc);
     m_insertHeaderAction->setEnabled(hasDoc);
     m_insertFooterAction->setEnabled(hasDoc);
+    m_insertPageBreakAction->setEnabled(hasDoc);
 
     m_pageSizeAction->setEnabled(hasDoc);
     m_pageMarginsAction->setEnabled(hasDoc);
@@ -1192,10 +1209,12 @@ void ActionManager::updateEditorActions(
 
         // Keep the word count live while the user types.
         statusBarManager->setWordCount(editor->wordCount());
+        statusBarManager->setPage(editor->currentPage(), editor->pageCount());
     }
     else
     {
         statusBarManager->setLineColumn(0, 0, 0, 0);
+        statusBarManager->setPage(0, 0);
         statusBarManager->setWordCount(0);
         statusBarManager->setFileSize(QString());
 

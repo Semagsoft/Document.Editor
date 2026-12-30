@@ -35,7 +35,26 @@ void PrintService::printDocument(DocumentEditor* editor, QWidget* parentWidget)
     QPrinter printer(QPrinter::HighResolution);
     QPrintDialog dlg(&printer, parentWidget);
     if (dlg.exec() == QDialog::Accepted)
-        editor->document()->print(&printer);
+    {
+        // Match the paper to the editor's sheet so the per-page printout is
+        // WYSIWYG with the on-screen pagination.
+        const qreal pageW = editor->pageWidth();
+        const qreal pageH = editor->pageHeight();
+        if (pageW > 0 && pageH > 0)
+        {
+            const qreal pxToPt = 72.0 / 96.0;
+            const QMarginsF m = editor->pageMargins();
+            const QMarginsF marginsPt(
+                m.left() * pxToPt, m.top() * pxToPt, m.right() * pxToPt, m.bottom() * pxToPt);
+            const bool landscape = pageW > pageH;
+            QPageLayout layout(QPageSize(QSizeF(pageW * pxToPt, pageH * pxToPt), QPageSize::Point),
+                landscape ? QPageLayout::Landscape : QPageLayout::Portrait,
+                marginsPt,
+                QPageLayout::Point);
+            printer.setPageLayout(layout);
+        }
+        editor->printDocument(&printer);
+    }
 }
 
 void PrintService::pageSetup(DocumentEditor* editor, QWidget* parentWidget)

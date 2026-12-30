@@ -437,6 +437,9 @@ void DocumentManager::setupSubWindow(QMdiSubWindow* subWindow, DocumentTab* tab)
         [this](int line, int col, int totalLines, int totalColumns) {
             emit statusLineColumnChanged(line, col, totalLines, totalColumns);
         });
+    connect(tab, &DocumentTab::pageChanged, this, [this](int page, int totalPages) {
+        emit statusPageChanged(page, totalPages);
+    });
 }
 
 bool DocumentManager::eventFilter(QObject* obj, QEvent* event)

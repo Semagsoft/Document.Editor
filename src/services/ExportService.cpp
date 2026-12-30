@@ -124,7 +124,9 @@ void ExportService::exportEmail()
     out << QStringLiteral("Subject: %1\n").arg(sanitizeHeader(subject));
     out << QStringLiteral("MIME-Version: 1.0\n");
     out << QStringLiteral("Content-Type: text/html; charset=utf-8\n\n");
+    editor->stripPageBreakPadding();
     out << editor->toHtml();
+    editor->applyPageBreakPadding();
     file.close();
     emit statusMessage(tr("Email exported as .eml"), 3000);
 }
@@ -212,9 +214,9 @@ void ExportService::exportPdf()
         printer.setPageLayout(layout);
     }
 
-    // print() paginates the document across all pages (drawContents only paints
-    // a single canvas, truncating multi-page documents to page one).
-    editor->document()->print(&printer);
+    // Per-page printing keeps the PDF pagination identical to the editor's
+    // (QTextDocument::print() repaginates in printer units and disagrees).
+    editor->printDocument(&printer);
     emit statusMessage(tr("Saved as PDF"), 3000);
 }
 
@@ -313,7 +315,10 @@ QPixmap ExportService::renderDocumentImage(DocumentEditor* editor)
     if (pageH <= 0)
         pageH = 1056;
 
-    int pageCount = doc->pageCount();
+    // QTextEdit rewrites the document page size (height -1), so
+    // QTextDocument::pageCount() is always 1 here; the editor's computed
+    // pagination is authoritative.
+    int pageCount = editor->pageCount();
     if (pageCount < 1)
         pageCount = 1;
 
@@ -327,6 +332,8 @@ QPixmap ExportService::renderDocumentImage(DocumentEditor* editor)
 
     // Inset the content by the configured page margins so the image matches
     // print/PDF output.
+    // Manual-break padding stays applied: it positions break blocks at the
+    // tops of their sheets in document coordinates, matching the pixmap.
     QPainter painter(&pixmap);
     const QMarginsF margins = editor->pageMargins();
     const QTextFrameFormat frameFmt = doc->rootFrame()->frameFormat();
@@ -347,7 +354,7 @@ void ExportService::exportImage()
     if (path.isEmpty())
         return;
 
-    const int pageCount = qMax(1, editor->document()->pageCount());
+    const int pageCount = qMax(1, editor->pageCount());
     const QPixmap pixmap = renderDocumentImage(editor);
     if (pixmap.isNull() || !pixmap.save(path))
         QMessageBox::warning(m_parentWidget, tr("Export Error"), tr("Could not save image."));

@@ -26,18 +26,20 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
-GoToLineDialog::GoToLineDialog(int currentLine, int totalLines, QWidget* parent) : QDialog(parent)
+GoToLineDialog::GoToLineDialog(int currentLine, int totalLines, QWidget* parent, bool pageMode)
+    : QDialog(parent)
 {
-    setWindowTitle(tr("Go To Line"));
+    setWindowTitle(pageMode ? tr("Go To Page") : tr("Go To Line"));
     setFixedSize(300, 120);
 
     auto* layout = new QVBoxLayout(this);
 
-    auto* infoLabel = new QLabel(tr("Line %1 of %2").arg(currentLine).arg(totalLines));
+    auto* infoLabel = new QLabel(pageMode ? tr("Page %1 of %2").arg(currentLine).arg(totalLines)
+                                          : tr("Line %1 of %2").arg(currentLine).arg(totalLines));
     layout->addWidget(infoLabel);
 
     auto* inputLayout = new QHBoxLayout();
-    inputLayout->addWidget(new QLabel(tr("Line number:")));
+    inputLayout->addWidget(new QLabel(pageMode ? tr("Page number:") : tr("Line number:")));
 
     m_lineSpin = new QSpinBox();
     m_lineSpin->setRange(1, totalLines);
@@ -60,6 +62,11 @@ GoToLineDialog::GoToLineDialog(int currentLine, int totalLines, QWidget* parent)
 }
 
 int GoToLineDialog::lineNumber() const
+{
+    return m_lineSpin->value();
+}
+
+int GoToLineDialog::pageNumber() const
 {
     return m_lineSpin->value();
 }

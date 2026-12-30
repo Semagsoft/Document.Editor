@@ -112,6 +112,34 @@ private slots:
         QVERIFY(doc2.begin().text().contains(QString(QChar::LineSeparator)));
     }
 
+    void testPageBreakRoundTrip()
+    {
+        QTextDocument doc;
+        QTextCursor cursor(&doc);
+        cursor.insertText(QStringLiteral("page one"));
+        cursor.insertBlock();
+        QTextBlockFormat bf;
+        bf.setPageBreakPolicy(QTextFormat::PageBreak_AlwaysBefore);
+        cursor.setBlockFormat(bf);
+        cursor.insertText(QStringLiteral("page two"));
+
+        QString xaml = XamlConverter::saveToXaml(&doc, QMarginsF());
+        QVERIFY(xaml.contains(QStringLiteral("BreakBefore=\"Page\"")));
+
+        QTextDocument doc2;
+        QMarginsF margins;
+        QColor bg;
+        QVERIFY(XamlConverter::loadFromXaml(xaml, &doc2, margins, bg));
+        QCOMPARE(doc2.blockCount(), 2);
+        const QTextBlock second = doc2.findBlockByNumber(1);
+        QVERIFY(second.isValid());
+        QCOMPARE(second.text(), QStringLiteral("page two"));
+        QVERIFY(second.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
+        // The first paragraph has no break.
+        QVERIFY(
+            !(doc2.begin().blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore));
+    }
+
     void testFontFamilyDoesNotClobberBold()
     {
         QTextDocument doc;

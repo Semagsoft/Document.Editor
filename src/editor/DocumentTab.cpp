@@ -33,8 +33,7 @@
 #include <QMenu>
 #include <QResizeEvent>
 #include <QScrollArea>
-#include <QMenu>
-#include <QScrollArea>
+#include <QScrollBar>
 #include <QTextCursor>
 #include <QTime>
 #include <QUuid>
@@ -96,21 +95,31 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
     connect(m_editor, &DocumentEditor::cursorPositionUpdated, this, [this]() {
         updateTitle();
         updateRulerChip();
+        ensureCursorVisible();
         if (m_editor)
+        {
             emit cursorPositionChanged(m_editor->selectedLineNumber(),
                 m_editor->selectedColumnNumber(),
                 m_editor->lineCount(),
                 m_editor->columnCount());
+            emit pageChanged(m_editor->currentPage(), m_editor->pageCount());
+        }
     });
 
-    connect(m_editor, &DocumentEditor::tableContextChanged, this,
-        &DocumentTab::tableContextChanged);
-    connect(m_editor, &DocumentEditor::imageContextChanged, this,
-        &DocumentTab::imageContextChanged);
-    connect(m_editor, &DocumentEditor::shapeContextChanged, this,
-        &DocumentTab::shapeContextChanged);
-    connect(m_editor, &DocumentEditor::chartContextChanged, this,
-        &DocumentTab::chartContextChanged);
+    connect(m_editor, &DocumentEditor::pageLayoutChanged, this, [this](int count) {
+        updatePageContainerSize();
+        if (m_editor)
+            emit pageChanged(m_editor->currentPage(), count);
+    });
+
+    connect(
+        m_editor, &DocumentEditor::tableContextChanged, this, &DocumentTab::tableContextChanged);
+    connect(
+        m_editor, &DocumentEditor::imageContextChanged, this, &DocumentTab::imageContextChanged);
+    connect(
+        m_editor, &DocumentEditor::shapeContextChanged, this, &DocumentTab::shapeContextChanged);
+    connect(
+        m_editor, &DocumentEditor::chartContextChanged, this, &DocumentTab::chartContextChanged);
 }
 
 void DocumentTab::updatePageContainerSize()
@@ -122,6 +131,27 @@ void DocumentTab::updatePageContainerSize()
     const int pageH = m_editor->height();
     const int rulerH = m_ruler->isVisible() ? m_ruler->height() : 0;
     m_pageContainer->setFixedSize(pageW, pageH + rulerH);
+}
+
+void DocumentTab::ensureCursorVisible()
+{
+    // The editor's own scrollbars are disabled (the outer QScrollArea owns
+    // scrolling), so QTextEdit::ensureCursorVisible() cannot scroll a
+    // multipage document. Scroll the area ourselves when the cursor leaves
+    // the visible viewport.
+    if (!m_scrollArea || !m_editor || !m_pageContainer)
+        return;
+    const QRect cursor = m_editor->cursorRect();
+    const QPoint editorPos = m_editor->mapTo(m_pageContainer, QPoint(0, 0));
+    const int cursorTop = editorPos.y() + cursor.top();
+    const int cursorBottom = editorPos.y() + cursor.bottom();
+    QScrollBar* vBar = m_scrollArea->verticalScrollBar();
+    const int viewTop = vBar->value();
+    const int viewBottom = viewTop + m_scrollArea->viewport()->height();
+    if (cursorTop < viewTop)
+        vBar->setValue(qMax(vBar->minimum(), cursorTop));
+    else if (cursorBottom > viewBottom)
+        vBar->setValue(cursorTop - m_scrollArea->viewport()->height() / 2);
 }
 
 DocumentEditor* DocumentTab::editor() const
@@ -204,6 +234,9 @@ void DocumentTab::createContextMenu()
     });
     connect(insertMenu->addAction(tr("Horizontal Line...")), &QAction::triggered, this, [this]() {
         InsertService::insertHorizontalLineInteractive(m_editor);
+    });
+    connect(insertMenu->addAction(tr("Page Break")), &QAction::triggered, this, [this]() {
+        m_editor->insertPageBreak();
     });
     connect(insertMenu->addAction(tr("Date...")), &QAction::triggered, this, [this]() {
         InsertService::insertDateInteractive(this, m_editor);
@@ -357,6 +390,19 @@ void DocumentTab::createContextMenu()
             this, tr("Go To Line"), tr("Line number:"), 1, 1, m_editor->lineCount(), 1, &ok);
         if (ok)
             m_editor->goToLine(line);
+    });
+    connect(m_contextMenu->addAction(tr("Go To Page...")), &QAction::triggered, this, [this]() {
+        bool ok;
+        int page = QInputDialog::getInt(this,
+            tr("Go To Page"),
+            tr("Page number:"),
+            m_editor->currentPage(),
+            1,
+            m_editor->pageCount(),
+            1,
+            &ok);
+        if (ok)
+            m_editor->goToPage(page);
     });
 
     // Connect format actions
@@ -512,8 +558,10 @@ void DocumentTab::updateRulerChip()
     // Route through global screen coordinates: mapTo() between the editor's
     // viewport and the ruler can fail with "parent must be in parent
     // hierarchy" when the MDI subwindow is activating or tearing down.
-    const QPoint topLeft = m_ruler->mapFromGlobal(m_editor->viewport()->mapToGlobal(cursorRect.topLeft()));
-    const QPoint bottomRight = m_ruler->mapFromGlobal(m_editor->viewport()->mapToGlobal(cursorRect.bottomRight()));
+    const QPoint topLeft =
+        m_ruler->mapFromGlobal(m_editor->viewport()->mapToGlobal(cursorRect.topLeft()));
+    const QPoint bottomRight =
+        m_ruler->mapFromGlobal(m_editor->viewport()->mapToGlobal(cursorRect.bottomRight()));
     m_ruler->setChipPosition((topLeft.x() + bottomRight.x()) / 2.0);
 }
 
