@@ -55,16 +55,6 @@ static const QString CONTENT_XML = QStringLiteral("content.xml");
 static const QString STYLES_XML = QStringLiteral("styles.xml");
 static const QString PICTURES_DIR = QStringLiteral("Pictures/");
 
-static inline QString localName(QXmlStreamReader& r)
-{
-    return r.name().toString();
-}
-
-static inline bool isElement(QXmlStreamReader& r, const QString& ns, const QString& name)
-{
-    return r.isStartElement() && r.namespaceUri() == ns && r.name().toString() == name;
-}
-
 // Converts an ODF length (e.g. "21cm", "8.5in", "12pt") to pixels at 96 DPI.
 // Returns -1 if the value cannot be parsed.
 static inline qreal odtLengthToPx(QStringView value)
