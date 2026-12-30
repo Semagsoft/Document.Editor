@@ -51,6 +51,8 @@ set(SOURCES
     converters/XamlConverter.cpp
     converters/RtfConverter.cpp
     converters/DocxWriter.cpp
+    converters/OdtReader.cpp
+    converters/OdtWriter.cpp
     plugins/PluginManager.cpp
     plugins/PluginContext.cpp
     services/DocumentService.cpp
@@ -113,6 +115,7 @@ set(HEADERS
     converters/DocxParagraphParser.h
     converters/DocxTableParser.h
     converters/DocxXmlUtils.h
+    converters/OdtConverter.h
     plugins/IPlugin.h
     plugins/PluginManager.h
     plugins/PluginContext.h

@@ -20,6 +20,7 @@
 ***************************************************************************/
 #include "DocumentEditor.h"
 #include "converters/DocxConverter.h"
+#include "converters/OdtConverter.h"
 #include "converters/RtfConverter.h"
 #include "converters/XamlConverter.h"
 #include "services/SpellCheckHighlighter.h"
@@ -36,8 +37,8 @@
 #include <QFontDatabase>
 #include <QKeyEvent>
 #include <QMimeData>
-#include <QPainter>
 #include <QPaintEvent>
+#include <QPainter>
 #include <QPrinter>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -1046,6 +1047,12 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
         if (!ok && errorDetail)
             *errorDetail = tr("The file could not be opened as an XAML document.");
     }
+    else if (ext == QStringLiteral("odt"))
+    {
+        ok = OdtConverter::loadFromOdt(data, &tempDoc, m_pageMargins, m_pageBackground);
+        if (!ok && errorDetail)
+            *errorDetail = tr("The file could not be opened as an OpenDocument (.odt) document.");
+    }
     else if (ext == QStringLiteral("html") || ext == QStringLiteral("htm"))
     {
         QString html = QString::fromUtf8(data);
@@ -1208,6 +1215,10 @@ bool DocumentEditor::saveToFile(
     if (ext == QStringLiteral("xaml") || ext == QStringLiteral("dexml"))
     {
         payload = XamlConverter::saveToXaml(document(), m_pageMargins, m_pageBackground).toUtf8();
+    }
+    else if (ext == QStringLiteral("odt"))
+    {
+        payload = OdtConverter::saveToOdt(document(), m_pageMargins, m_pageBackground);
     }
     else if (ext == QStringLiteral("html") || ext == QStringLiteral("htm"))
     {

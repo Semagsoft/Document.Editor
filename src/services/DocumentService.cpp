@@ -70,6 +70,7 @@ void DocumentService::openDocument(const QString& path)
             QString(),
             tr("XAML Document (*.xaml *.dexml);;"
                "Word Document (*.docx);;"
+               "OpenDocument Text (*.odt);;"
                "HTML Document (*.html *.htm);;"
                "Rich Text Format (*.rtf);;"
                "Text File (*.txt);;"
@@ -226,7 +227,9 @@ void DocumentService::runArchiveImportAsync(const QString& path)
                         QStringLiteral("*.html"),
                         QStringLiteral("*.htm"),
                         QStringLiteral("*.rtf"),
-                        QStringLiteral("*.txt")};
+                        QStringLiteral("*.txt"),
+                        QStringLiteral("*.docx"),
+                        QStringLiteral("*.odt")};
                     const QStringList files = dir.entryList(filters, QDir::Files, QDir::Name);
                     if (files.isEmpty())
                     {

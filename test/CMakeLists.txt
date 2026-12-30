@@ -24,6 +24,8 @@ add_document_editor_test(test_DocxConverter test_DocxConverter.cpp)
 target_compile_definitions(test_DocxConverter PRIVATE
     DOCX_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
+add_document_editor_test(test_OdtConverter test_OdtConverter.cpp)
+
 # Malformed-input / fuzz-style tests for all converters (security hardening).
 add_document_editor_test(test_MalformedInput test_MalformedInput.cpp)
 

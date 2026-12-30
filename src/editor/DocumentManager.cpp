@@ -36,10 +36,7 @@
 #include <QPointer>
 #include <QStyle>
 
-DocumentManager::DocumentManager(QObject* parent)
-    : QObject(parent)
-{
-}
+DocumentManager::DocumentManager(QObject* parent) : QObject(parent) { }
 
 void DocumentManager::registerMdiArea(QMdiArea* mdiArea, QMainWindow* ownerWindow)
 {
@@ -49,8 +46,7 @@ void DocumentManager::registerMdiArea(QMdiArea* mdiArea, QMainWindow* ownerWindo
     m_mdiAreas.append(mdiArea);
     m_windowForMdiArea.insert(mdiArea, ownerWindow);
 
-    connect(mdiArea, &QMdiArea::subWindowActivated, this,
-        &DocumentManager::onSubWindowActivated);
+    connect(mdiArea, &QMdiArea::subWindowActivated, this, &DocumentManager::onSubWindowActivated);
 
     // If no legacy main window is set yet, use this window as fallback for
     // QMessageBox parents (e.g. save prompts).
@@ -68,8 +64,8 @@ void DocumentManager::unregisterMdiArea(QMdiArea* mdiArea)
     if (!mdiArea)
         return;
 
-    disconnect(mdiArea, &QMdiArea::subWindowActivated, this,
-        &DocumentManager::onSubWindowActivated);
+    disconnect(
+        mdiArea, &QMdiArea::subWindowActivated, this, &DocumentManager::onSubWindowActivated);
 
     m_mdiAreas.removeAll(mdiArea);
     m_windowForMdiArea.remove(mdiArea);
@@ -140,8 +136,8 @@ DocumentTab* DocumentManager::openDocument(const QString& path, QMdiArea* target
     if (!tab->editor()->loadFromFile(path, &errorDetail))
     {
         QString detail = errorDetail.isEmpty() ? tr("Unknown error.") : errorDetail;
-        QMessageBox::warning(
-            m_mainWindow ? m_mainWindow : QApplication::activeWindow(), tr("Error"),
+        QMessageBox::warning(m_mainWindow ? m_mainWindow : QApplication::activeWindow(),
+            tr("Error"),
             tr("Could not open file:\n%1\n\n%2").arg(path, detail));
         delete tab;
         return nullptr;
@@ -218,6 +214,7 @@ bool DocumentManager::saveDocumentAs(DocumentTab* tab)
         tab->documentName().isEmpty() ? QStringLiteral("Untitled.xaml") : tab->documentName(),
         tr("XAML Document (*.xaml);;"
            "Word Document (*.docx);;"
+           "OpenDocument Text (*.odt);;"
            "HTML Document (*.html);;"
            "Rich Text Format (*.rtf);;"
            "Text File (*.txt);;"
@@ -258,6 +255,7 @@ bool DocumentManager::saveDocumentCopy(DocumentTab* tab)
         tab->documentName(),
         tr("XAML Document (*.xaml);;"
            "Word Document (*.docx);;"
+           "OpenDocument Text (*.odt);;"
            "HTML Document (*.html);;"
            "Rich Text Format (*.rtf);;"
            "Text File (*.txt);;"
@@ -433,7 +431,9 @@ void DocumentManager::setupSubWindow(QMdiSubWindow* subWindow, DocumentTab* tab)
         if (safeSubWindow)
             safeSubWindow->setWindowTitle(title);
     });
-    connect(tab, &DocumentTab::cursorPositionChanged, this,
+    connect(tab,
+        &DocumentTab::cursorPositionChanged,
+        this,
         [this](int line, int col, int totalLines, int totalColumns) {
             emit statusLineColumnChanged(line, col, totalLines, totalColumns);
         });
