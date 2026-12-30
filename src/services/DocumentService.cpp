@@ -119,6 +119,9 @@ void DocumentService::importFtp()
             return;
     }
     auto* ftp = new FtpClient(this);
+    // FTPS is used with user-configured servers that may present self-signed
+    // certificates; accept them so the feature works out of the box.
+    ftp->setAllowSelfSignedCertificates(true);
     connect(ftp, &FtpClient::downloadCompleted, ftp, [this, ftp, localPath]() {
         openDocument(localPath);
         ftp->deleteLater();

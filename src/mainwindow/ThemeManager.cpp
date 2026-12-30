@@ -44,9 +44,11 @@
 // QStyleHints::colorScheme() to pick light or dark.
 //
 // ---------------------------------------------------------------------------
-namespace {
+namespace
+{
 
-struct SystemColors {
+struct SystemColors
+{
     QColor background;
     QColor foreground;
     QColor accent;
@@ -203,23 +205,33 @@ static QString buildSystemQss(const SystemColors& c)
     s << QStringLiteral("QMenuBar { background: %1; color: %2; }\n").arg(bg, fg);
     s << QStringLiteral("QMenuBar::item:selected { background: %1; color: %2; }\n").arg(darker, fg);
     s << QStringLiteral("QToolBar { background: %1; border: none; spacing: 4px; }\n").arg(bg);
-    s << QStringLiteral("QToolButton { border: 1px solid transparent; border-radius: 2px; padding: 2px; color: %1; }\n").arg(fg);
-    s << QStringLiteral("QToolButton:hover { background: %1; border-color: %2; }\n").arg(lighter, accent);
-    s << QStringLiteral("QToolButton:pressed, QToolButton:checked { background: %1; }\n").arg(darker);
+    s << QStringLiteral("QToolButton { border: 1px solid transparent; border-radius: 2px; padding: "
+                        "2px; color: %1; }\n")
+             .arg(fg);
+    s << QStringLiteral("QToolButton:hover { background: %1; border-color: %2; }\n")
+             .arg(lighter, accent);
+    s << QStringLiteral("QToolButton:pressed, QToolButton:checked { background: %1; }\n")
+             .arg(darker);
     s << QStringLiteral("QStatusBar { background: %1; color: %2; }\n").arg(bg, fg);
     s << QStringLiteral("QMdiArea { background: %1; color: %2; }\n").arg(bg, fg);
-    s << QStringLiteral("QMenu { background: %1; color: %2; border: 1px solid %3; }\n").arg(bg, fg, muted);
+    s << QStringLiteral("QMenu { background: %1; color: %2; border: 1px solid %3; }\n")
+             .arg(bg, fg, muted);
     s << QStringLiteral("QMenu::item:selected { background: %1; color: %2; }\n").arg(selBg, selFg);
-    s << QStringLiteral("QTabBar#RibbonContextualTabBar::tab { background: %1; color: %2; border: 1px solid %3; font-weight: bold; }\n")
-        .arg(accent, fg, muted);
-    s << QStringLiteral("QTabBar#RibbonContextualTabBar::tab:selected { background: %1; color: %2; }\n")
-        .arg(darker, fg);
-    s << QStringLiteral("QTabWidget[contextualActive=\"true\"] QTabBar::tab:selected { background: transparent; color: %1; }\n")
-        .arg(fg);
-    s << QStringLiteral("QGroupBox { border: 1px solid %1; border-radius: 4px; margin-top: 12px; color: %2; }\n")
-        .arg(muted, fg);
-    s << QStringLiteral("QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: %2; }\n")
-        .arg(muted, fg);
+    s << QStringLiteral("QTabBar#RibbonContextualTabBar::tab { background: %1; color: %2; border: "
+                        "1px solid %3; font-weight: bold; }\n")
+             .arg(accent, fg, muted);
+    s << QStringLiteral(
+        "QTabBar#RibbonContextualTabBar::tab:selected { background: %1; color: %2; }\n")
+             .arg(darker, fg);
+    s << QStringLiteral("QTabWidget[contextualActive=\"true\"] QTabBar::tab:selected { background: "
+                        "transparent; color: %1; }\n")
+             .arg(fg);
+    s << QStringLiteral(
+        "QGroupBox { border: 1px solid %1; border-radius: 4px; margin-top: 12px; color: %2; }\n")
+             .arg(muted, fg);
+    s << QStringLiteral(
+        "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: %2; }\n")
+             .arg(muted, fg);
 
     return qss;
 }

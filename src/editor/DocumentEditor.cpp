@@ -1327,8 +1327,8 @@ void DocumentEditor::ensureDefaultTextColor(const QColor& text)
                 fmt.setForeground(text);
                 QTextCursor cursor(document());
                 cursor.setPosition(fragment.position());
-                cursor.setPosition(fragment.position() + fragment.length(),
-                                   QTextCursor::KeepAnchor);
+                cursor.setPosition(
+                    fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
                 cursor.setCharFormat(fmt);
             }
         }

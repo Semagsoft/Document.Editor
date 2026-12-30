@@ -23,6 +23,7 @@
 #include "app/Settings.h"
 #include "utils/TextUtils.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFontComboBox>
@@ -33,7 +34,6 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
-#include <QApplication>
 #include <QVBoxLayout>
 
 OptionsDialog::OptionsDialog(Settings* settings, QWidget* parent)

@@ -62,7 +62,8 @@ public:
 
 private:
     // Per-button data captured at creation, used by staged collapsing.
-    struct ButtonInfo {
+    struct ButtonInfo
+    {
         QAction* action = nullptr;
         QString label;
         bool large = false;
@@ -70,7 +71,8 @@ private:
         int fullWidth = 0;
     };
     // One ribbon group plus its collapsed-state flyout button.
-    struct GroupInfo {
+    struct GroupInfo
+    {
         QWidget* page = nullptr;
         QWidget* container = nullptr;
         QHBoxLayout* groupsLayout = nullptr;
@@ -124,8 +126,10 @@ private:
     QWidget* buildTabPage();
     QGroupBox* buildGroup(QWidget* parent, const QString& title);
 
-    QToolButton* makeToolButton(QAction* action, bool large = false,
-        const QString& shortText = QString(), bool iconOnly = false);
+    QToolButton* makeToolButton(QAction* action,
+        bool large = false,
+        const QString& shortText = QString(),
+        bool iconOnly = false);
     void finishTabPage(QHBoxLayout* groupsLayout);
     void addCommand(QGroupBox* group, QAction* action, bool large = false);
     void addCommandToLayout(QHBoxLayout* layout, QAction* action);

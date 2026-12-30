@@ -2,9 +2,9 @@ name: Build and Test
 
 on:
   push:
-    branches: [ main, master, cppqt6port ]
+    branches: [ main, master, cppqt6port, dev ]
   pull_request:
-    branches: [ main, master, cppqt6port ]
+    branches: [ main, master, cppqt6port, dev ]
 
 jobs:
   build:

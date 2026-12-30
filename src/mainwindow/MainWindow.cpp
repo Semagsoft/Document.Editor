@@ -32,17 +32,19 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCheckBox>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QColor>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDesktopServices>
-#include <QFile>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QEvent>
+#include <QFile>
 #include <QFileInfo>
 #include <QFontDialog>
 #include <QHBoxLayout>
@@ -58,21 +60,19 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QProcess>
 #include <QPushButton>
-#include <QCheckBox>
 #include <QSlider>
 #include <QSplitter>
-#include <QTemporaryFile>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTableWidget>
+#include <QTemporaryFile>
 #include <QTimer>
 #include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
-#include <QProcess>
-#include <QClipboard>
 
 #include "dialogs/AboutDialog.h"
 #include "dialogs/FindDialog.h"
@@ -123,7 +123,8 @@ void MainWindow::speakTextViaPiper(const QString& text, const QString& modelPath
 
     // Stop any currently speaking process so overlapping TTS requests don't
     // stack up.
-    if (m_ttsProcess) {
+    if (m_ttsProcess)
+    {
         m_ttsProcess->kill();
         m_ttsProcess->deleteLater();
         m_ttsProcess = nullptr;
@@ -142,7 +143,7 @@ void MainWindow::speakTextViaPiper(const QString& text, const QString& modelPath
 
     // Synthesize with Piper and play the WAV output via aplay.
     QString command = QStringLiteral("piper-tts -i %1 -m %2 -f - | aplay")
-        .arg(QDir::toNativeSeparators(tempPath), modelPath);
+                          .arg(QDir::toNativeSeparators(tempPath), modelPath);
 
     m_ttsProcess = new QProcess(this);
     connect(m_ttsProcess, &QProcess::finished, this, [this, tempPath]() {
@@ -152,11 +153,14 @@ void MainWindow::speakTextViaPiper(const QString& text, const QString& modelPath
         if (m_actionManager)
             m_actionManager->ttsAction()->setEnabled(true);
     });
-    connect(m_ttsProcess, &QProcess::errorOccurred, this,
+    connect(m_ttsProcess,
+        &QProcess::errorOccurred,
+        this,
         [this, tempPath](QProcess::ProcessError error) {
             Q_UNUSED(error);
             QFile::remove(tempPath);
-            if (this->m_ttsProcess) {
+            if (this->m_ttsProcess)
+            {
                 this->m_ttsProcess->deleteLater();
                 this->m_ttsProcess = nullptr;
             }
@@ -184,8 +188,7 @@ static QTabBar* findMdiTabBar(QMdiArea* mdiArea)
     return bars.isEmpty() ? nullptr : bars.first();
 }
 
-MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent)
-    : QMainWindow(widgetParent)
+MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent) : QMainWindow(widgetParent)
 {
     initSharedManagers(sharedFrom);
 
@@ -1030,30 +1033,34 @@ void MainWindow::connectFormatActions()
             }
         }
     });
-    connect(m_actionManager->fontCombo(), &QComboBox::currentTextChanged, this, [this](
-        const QString& family) {
-        if (!currentEditor() || family.isEmpty())
-            return;
-        QTextCharFormat fmt;
-        fmt.setFontFamilies({family});
-        QTextCursor cursor = currentEditor()->textCursor();
-        cursor.mergeCharFormat(fmt);
-        currentEditor()->setTextCursor(cursor);
-    });
-    connect(m_actionManager->fontSizeCombo(), &QComboBox::currentTextChanged, this, [this](
-        const QString& sizeText) {
-        if (!currentEditor())
-            return;
-        bool ok = false;
-        int size = sizeText.toInt(&ok);
-        if (!ok || size <= 0)
-            return;
-        QTextCharFormat fmt;
-        fmt.setFontPointSize(size);
-        QTextCursor cursor = currentEditor()->textCursor();
-        cursor.mergeCharFormat(fmt);
-        currentEditor()->setTextCursor(cursor);
-    });
+    connect(m_actionManager->fontCombo(),
+        &QComboBox::currentTextChanged,
+        this,
+        [this](const QString& family) {
+            if (!currentEditor() || family.isEmpty())
+                return;
+            QTextCharFormat fmt;
+            fmt.setFontFamilies({family});
+            QTextCursor cursor = currentEditor()->textCursor();
+            cursor.mergeCharFormat(fmt);
+            currentEditor()->setTextCursor(cursor);
+        });
+    connect(m_actionManager->fontSizeCombo(),
+        &QComboBox::currentTextChanged,
+        this,
+        [this](const QString& sizeText) {
+            if (!currentEditor())
+                return;
+            bool ok = false;
+            int size = sizeText.toInt(&ok);
+            if (!ok || size <= 0)
+                return;
+            QTextCharFormat fmt;
+            fmt.setFontPointSize(size);
+            QTextCursor cursor = currentEditor()->textCursor();
+            cursor.mergeCharFormat(fmt);
+            currentEditor()->setTextCursor(cursor);
+        });
     connect(m_actionManager->alignLeftAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())
             e->setParagraphAlignment(Qt::AlignLeft);
@@ -1074,11 +1081,8 @@ void MainWindow::connectFormatActions()
         if (!currentEditor())
             return;
         bool ok = false;
-        qreal spacing = QInputDialog::getDouble(this,
-            tr("Line Spacing"),
-            tr("Line spacing:"),
-            1.0,
-            0.5, 10.0, 2, &ok);
+        qreal spacing = QInputDialog::getDouble(
+            this, tr("Line Spacing"), tr("Line spacing:"), 1.0, 0.5, 10.0, 2, &ok);
         if (ok)
             currentEditor()->setLineSpacing(spacing);
     });
@@ -1102,7 +1106,8 @@ void MainWindow::connectInsertActions()
             return;
         InsertImageDialog dlg(this);
         if (dlg.exec() == QDialog::Accepted)
-            InsertService::embedImageInDocument(currentEditor(), dlg.imagePath(), dlg.width(), dlg.height());
+            InsertService::embedImageInDocument(
+                currentEditor(), dlg.imagePath(), dlg.width(), dlg.height());
     });
     connect(m_actionManager->insertShapeAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
@@ -1169,7 +1174,8 @@ void MainWindow::connectInsertActions()
                     QStringLiteral("file")});
             if (safe.isEmpty())
             {
-                QMessageBox::warning(this, tr("Invalid URL"),
+                QMessageBox::warning(this,
+                    tr("Invalid URL"),
                     tr("Only http, https, ftp and file URLs are supported."));
                 return;
             }
@@ -1193,7 +1199,8 @@ void MainWindow::connectInsertActions()
                     QStringLiteral("mailto")});
             if (safe.isEmpty())
             {
-                QMessageBox::warning(this, tr("Invalid URL"),
+                QMessageBox::warning(this,
+                    tr("Invalid URL"),
                     tr("Only http, https, ftp and mailto links are supported."));
                 return;
             }
@@ -1218,8 +1225,8 @@ void MainWindow::connectPageLayoutActions()
     connect(m_actionManager->pageBackgroundAction(), &QAction::triggered, this, [this]() {
         if (!currentEditor())
             return;
-        QColor color = QColorDialog::getColor(currentEditor()->pageBackground(), this,
-            tr("Page Background"));
+        QColor color =
+            QColorDialog::getColor(currentEditor()->pageBackground(), this, tr("Page Background"));
         if (color.isValid())
             currentEditor()->setPageBackground(color);
     });
@@ -1248,8 +1255,8 @@ void MainWindow::connectViewActions()
     connect(m_actionManager->showRulerAction(), &QAction::triggered, this, [this]() {
         applyRulerToTabs();
     });
-    connect(m_actionManager->showStatusBarAction(), &QAction::triggered, this,
-        [this](bool checked) {
+    connect(
+        m_actionManager->showStatusBarAction(), &QAction::triggered, this, [this](bool checked) {
             statusBar()->setVisible(checked);
             m_settings->setShowStatusBar(checked);
         });
@@ -1274,9 +1281,8 @@ void MainWindow::connectViewActions()
     connect(m_actionManager->themeSystemAction(), &QAction::triggered, this, [this]() {
         applyTheme(ThemeManager::System);
     });
-    connect(m_actionManager->splitPaneAction(), &QAction::triggered, this, [this]() {
-        splitPane();
-    });
+    connect(
+        m_actionManager->splitPaneAction(), &QAction::triggered, this, [this]() { splitPane(); });
     connect(m_actionManager->zoomInAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())
         {
@@ -1309,15 +1315,20 @@ void MainWindow::connectHelpActions()
         AboutDialog dlg(this);
         dlg.exec();
     });
-    connect(m_actionManager->keyboardShortcutsAction(), &QAction::triggered, this,
+    connect(m_actionManager->keyboardShortcutsAction(),
+        &QAction::triggered,
+        this,
         &MainWindow::showKeyboardShortcuts);
     connect(m_actionManager->onlineHelpAction(), &QAction::triggered, this, []() {
-        QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/Semagsoft/Document.Editor")));
+        QDesktopServices::openUrl(
+            QUrl(QStringLiteral("https://github.com/Semagsoft/Document.Editor")));
     });
     connect(m_actionManager->websiteAction(), &QAction::triggered, this, []() {
         QDesktopServices::openUrl(QUrl(QStringLiteral("https://semagsoft.com")));
     });
-    connect(m_actionManager->checkUpdatesAction(), &QAction::triggered, this,
+    connect(m_actionManager->checkUpdatesAction(),
+        &QAction::triggered,
+        this,
         &MainWindow::checkForUpdates);
 }
 
@@ -1335,26 +1346,42 @@ void MainWindow::connectDocumentSignals()
         // changes.
         if (m_contextTab)
         {
-            disconnect(m_contextTab, &DocumentTab::tableContextChanged,
-                m_ribbonBar, &RibbonBar::setTableTabVisible);
-            disconnect(m_contextTab, &DocumentTab::imageContextChanged,
-                m_ribbonBar, &RibbonBar::setImageTabVisible);
-            disconnect(m_contextTab, &DocumentTab::shapeContextChanged,
-                m_ribbonBar, &RibbonBar::setShapeTabVisible);
-            disconnect(m_contextTab, &DocumentTab::chartContextChanged,
-                m_ribbonBar, &RibbonBar::setChartTabVisible);
+            disconnect(m_contextTab,
+                &DocumentTab::tableContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setTableTabVisible);
+            disconnect(m_contextTab,
+                &DocumentTab::imageContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setImageTabVisible);
+            disconnect(m_contextTab,
+                &DocumentTab::shapeContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setShapeTabVisible);
+            disconnect(m_contextTab,
+                &DocumentTab::chartContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setChartTabVisible);
         }
         m_contextTab = tab;
         if (tab)
         {
-            connect(tab, &DocumentTab::tableContextChanged,
-                m_ribbonBar, &RibbonBar::setTableTabVisible);
-            connect(tab, &DocumentTab::imageContextChanged,
-                m_ribbonBar, &RibbonBar::setImageTabVisible);
-            connect(tab, &DocumentTab::shapeContextChanged,
-                m_ribbonBar, &RibbonBar::setShapeTabVisible);
-            connect(tab, &DocumentTab::chartContextChanged,
-                m_ribbonBar, &RibbonBar::setChartTabVisible);
+            connect(tab,
+                &DocumentTab::tableContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setTableTabVisible);
+            connect(tab,
+                &DocumentTab::imageContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setImageTabVisible);
+            connect(tab,
+                &DocumentTab::shapeContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setShapeTabVisible);
+            connect(tab,
+                &DocumentTab::chartContextChanged,
+                m_ribbonBar,
+                &RibbonBar::setChartTabVisible);
         }
         m_ribbonBar->setCurrentEditor(tab ? tab->editor() : nullptr);
 
@@ -1498,9 +1525,7 @@ void MainWindow::showFindHighlight(const QString& text, bool matchCase, bool who
     Q_UNUSED(wholeWord)
 }
 
-void MainWindow::clearFindHighlight()
-{
-}
+void MainWindow::clearFindHighlight() { }
 
 void MainWindow::checkForUpdates()
 {
@@ -1513,8 +1538,7 @@ void MainWindow::checkForUpdates()
             if (safeNet)
                 safeNet->deleteLater();
             statusBar()->showMessage(
-                tr("Version %1 is available. Go to Help > Check for Updates.").arg(version),
-                8000);
+                tr("Version %1 is available. Go to Help > Check for Updates.").arg(version), 8000);
         });
     connect(netUtils, &NetworkUtils::upToDate, this, [this, safeNet]() {
         if (safeNet)
@@ -1545,16 +1569,31 @@ void MainWindow::showKeyboardShortcuts()
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->verticalHeader()->hide();
 
-    QStringList actions = {
-        tr("New"), tr("Open"), tr("Close"), tr("Save"), tr("Save As"),
-        tr("Print"), tr("Exit"), tr("Undo"), tr("Redo"), tr("Cut"),
-        tr("Copy"), tr("Paste"), tr("Delete"), tr("Select All"),
-        tr("Find"), tr("Replace"), tr("Go To"), tr("Bold"), tr("Italic"),
-        tr("Underline"), tr("Zoom In"), tr("Zoom Out"), tr("Zoom Reset")
-    };
+    QStringList actions = {tr("New"),
+        tr("Open"),
+        tr("Close"),
+        tr("Save"),
+        tr("Save As"),
+        tr("Print"),
+        tr("Exit"),
+        tr("Undo"),
+        tr("Redo"),
+        tr("Cut"),
+        tr("Copy"),
+        tr("Paste"),
+        tr("Delete"),
+        tr("Select All"),
+        tr("Find"),
+        tr("Replace"),
+        tr("Go To"),
+        tr("Bold"),
+        tr("Italic"),
+        tr("Underline"),
+        tr("Zoom In"),
+        tr("Zoom Out"),
+        tr("Zoom Reset")};
 
-    QStringList shortcuts = {
-        QKeySequence(QKeySequence::New).toString(),
+    QStringList shortcuts = {QKeySequence(QKeySequence::New).toString(),
         QKeySequence(QKeySequence::Open).toString(),
         QKeySequence(Qt::CTRL | Qt::Key_W).toString(),
         QKeySequence(QKeySequence::Save).toString(),
@@ -1576,8 +1615,7 @@ void MainWindow::showKeyboardShortcuts()
         QKeySequence(QKeySequence::Underline).toString(),
         QKeySequence(QKeySequence::ZoomIn).toString(),
         QKeySequence(QKeySequence::ZoomOut).toString(),
-        QKeySequence(Qt::CTRL | Qt::Key_0).toString()
-    };
+        QKeySequence(Qt::CTRL | Qt::Key_0).toString()};
 
     table->setRowCount(actions.size());
     for (int i = 0; i < actions.size(); ++i)
@@ -1599,9 +1637,7 @@ void MainWindow::showKeyboardShortcuts()
     dlg.exec();
 }
 
-void MainWindow::showWelcomeDialog()
-{
-}
+void MainWindow::showWelcomeDialog() { }
 
 // Tear-off: event filter on QMdiArea tab bars to detect drag-out.
 bool MainWindow::eventFilter(QObject* obj, QEvent* event)

@@ -116,17 +116,14 @@ QList<QPair<QString, QString>> discoverPiperVoices()
 
     // Piper voice models are organized in subdirectories, one per voice:
     //   /usr/share/piper-voices/en_US-lessac-medium/en_US-lessac-medium.onnx
-    const QStringList subDirs = dir.entryList(
-        QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks,
-        QDir::Name);
+    const QStringList subDirs =
+        dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name);
 
     for (const QString& subDir : subDirs)
     {
         QDir subDirDir(dir.absoluteFilePath(subDir));
         const QStringList onnxFiles = subDirDir.entryList(
-            QStringList() << QStringLiteral("*.onnx"),
-            QDir::Files | QDir::NoSymLinks,
-            QDir::Name);
+            QStringList() << QStringLiteral("*.onnx"), QDir::Files | QDir::NoSymLinks, QDir::Name);
 
         for (const QString& fileName : onnxFiles)
         {

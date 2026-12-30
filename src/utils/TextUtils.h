@@ -20,10 +20,10 @@
 ***************************************************************************/
 #pragma once
 
-#include <QString>
-#include <QStringList>
 #include <QList>
 #include <QPair>
+#include <QString>
+#include <QStringList>
 
 namespace TextUtils
 {

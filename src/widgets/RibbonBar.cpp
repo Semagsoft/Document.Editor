@@ -27,15 +27,15 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QResizeEvent>
-#include <QStackedWidget>
-#include <QTabBar>
-#include <QWidgetAction>
 #include <QSlider>
+#include <QStackedWidget>
 #include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 
 #include <QFile>
 #include <QFontMetrics>
@@ -55,9 +55,11 @@ static QIcon icon(const QString& name)
     // has no equivalent.
     QIcon result;
     bool found = false;
-    for (int size : {16, 32, 48}) {
+    for (int size : {16, 32, 48})
+    {
         const QString path = QStringLiteral(":/icons/%1%2.png").arg(name).arg(size);
-        if (QFile::exists(path)) {
+        if (QFile::exists(path))
+        {
             result.addFile(path, QSize(size, size));
             found = true;
         }
@@ -138,8 +140,7 @@ void RibbonBar::buildRibbon()
     m_tabWidget->setAutoFillBackground(true);
     m_tabWidget->setDocumentMode(true);
     m_tabWidget->setElideMode(Qt::ElideRight);
-    connect(m_tabWidget, &QTabWidget::currentChanged, this,
-        [this](int) { applyCollapse(); });
+    connect(m_tabWidget, &QTabWidget::currentChanged, this, [this](int) { applyCollapse(); });
     // Clicking a main tab header dismisses the contextual overlay so the
     // main tab's content becomes visible again, and the main tab becomes
     // the only selected ribbon tab.
@@ -153,17 +154,16 @@ void RibbonBar::buildRibbon()
     // tabBarClicked also fires when the already-current main tab is clicked
     // (no currentChanged then), so transfer selection back from the
     // contextual tabs here too.
-    connect(m_tabWidget->tabBar(), &QTabBar::tabBarClicked, this,
-        [this](int index) {
-            if (m_contextStack && m_contextStack->isVisible())
-            {
-                setMainTabsDeselected(false);
-                if (m_contextTabBar)
-                    m_contextTabBar->hide();
-                m_contextStack->hide();
-                m_tabWidget->setCurrentIndex(index);
-            }
-        });
+    connect(m_tabWidget->tabBar(), &QTabBar::tabBarClicked, this, [this](int index) {
+        if (m_contextStack && m_contextStack->isVisible())
+        {
+            setMainTabsDeselected(false);
+            if (m_contextTabBar)
+                m_contextTabBar->hide();
+            m_contextStack->hide();
+            m_tabWidget->setCurrentIndex(index);
+        }
+    });
 
     buildHomeTab();
     buildInsertTab();
@@ -265,8 +265,8 @@ QGroupBox* RibbonBar::buildGroup(QWidget* parent, const QString& title)
     return group;
 }
 
-QToolButton* RibbonBar::makeToolButton(QAction* action, bool large,
-    const QString& shortText, bool iconOnly)
+QToolButton* RibbonBar::makeToolButton(
+    QAction* action, bool large, const QString& shortText, bool iconOnly)
 {
     auto* button = new QToolButton(this);
     button->setDefaultAction(action);
@@ -278,19 +278,24 @@ QToolButton* RibbonBar::makeToolButton(QAction* action, bool large,
     button->setToolTip(action->toolTip().isEmpty() ? fullLabel : action->toolTip());
     const QString label = shortText.isEmpty() ? fullLabel : shortText;
 
-    if (large) {
+    if (large)
+    {
         button->setIconSize(QSize(32, 32));
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         button->setText(label);
         button->setFixedSize(68, 76);
-    } else if (iconOnly) {
+    }
+    else if (iconOnly)
+    {
         button->setIconSize(QSize(20, 20));
         button->setToolButtonStyle(Qt::ToolButtonIconOnly);
         // Clear the action's text so it can't creep back beside the icon
         // (actions with menus resurrect it); keeps these truly icon-only.
         button->setText(QString());
         button->setFixedSize(34, 30);
-    } else {
+    }
+    else
+    {
         button->setIconSize(QSize(18, 18));
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setText(label);
@@ -320,11 +325,13 @@ void RibbonBar::finishTabPage(QHBoxLayout* groupsLayout)
     // flyout ("collapsed") button placed right after it in the layout.
     // Collect first: inserting the collapse buttons mutates the layout.
     QList<QGroupBox*> groupBoxes;
-    for (int i = 0; i < groupsLayout->count(); ++i) {
+    for (int i = 0; i < groupsLayout->count(); ++i)
+    {
         if (auto* box = qobject_cast<QGroupBox*>(groupsLayout->itemAt(i)->widget()))
             groupBoxes.append(box);
     }
-    for (QGroupBox* box : groupBoxes) {
+    for (QGroupBox* box : groupBoxes)
+    {
         GroupInfo info;
         info.page = page;
         info.container = container;
@@ -342,8 +349,10 @@ void RibbonBar::finishTabPage(QHBoxLayout* groupsLayout)
         collapseButton->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         collapseButton->setIconSize(QSize(32, 32));
         collapseButton->setText(box->title());
-        for (QToolButton* button : info.buttons) {
-            if (!button->icon().isNull()) {
+        for (QToolButton* button : info.buttons)
+        {
+            if (!button->icon().isNull())
+            {
                 collapseButton->setIcon(button->icon());
                 break;
             }
@@ -386,23 +395,29 @@ QMenu* RibbonBar::buildFlyoutMenu(GroupInfo* info)
     // exact layout, combos and slider included), then move it back to its
     // original slot (hidden again, since the group is collapsed). Buttons
     // are shown full-size in the flyout, icon-only again after it closes.
-    connect(menu, &QMenu::aboutToShow, this, [this, holder, holderLayout, groupsLayout, group, buttons] {
-        holder->setProperty("restoreIndex", groupsLayout->indexOf(group));
-        holderLayout->addWidget(group);
-        GroupInfo tmp;
-        tmp.buttons = buttons;
-        setGroupIconOnly(tmp, false);
-        group->show();
-    });
-    connect(menu, &QMenu::aboutToHide, this, [this, holder, holderLayout, groupsLayout, group, buttons] {
-        const int index = holder->property("restoreIndex").toInt();
-        holderLayout->removeWidget(group);
-        groupsLayout->insertWidget(qMax(index, 0), group);
-        GroupInfo tmp;
-        tmp.buttons = buttons;
-        setGroupIconOnly(tmp, true);
-        group->hide();
-    });
+    connect(menu,
+        &QMenu::aboutToShow,
+        this,
+        [this, holder, holderLayout, groupsLayout, group, buttons] {
+            holder->setProperty("restoreIndex", groupsLayout->indexOf(group));
+            holderLayout->addWidget(group);
+            GroupInfo tmp;
+            tmp.buttons = buttons;
+            setGroupIconOnly(tmp, false);
+            group->show();
+        });
+    connect(menu,
+        &QMenu::aboutToHide,
+        this,
+        [this, holder, holderLayout, groupsLayout, group, buttons] {
+            const int index = holder->property("restoreIndex").toInt();
+            holderLayout->removeWidget(group);
+            groupsLayout->insertWidget(qMax(index, 0), group);
+            GroupInfo tmp;
+            tmp.buttons = buttons;
+            setGroupIconOnly(tmp, true);
+            group->hide();
+        });
     return menu;
 }
 
@@ -415,7 +430,8 @@ void RibbonBar::resizeEvent(QResizeEvent* event)
 
 void RibbonBar::setGroupIconOnly(const GroupInfo& info, bool iconOnly)
 {
-    for (QToolButton* button : info.buttons) {
+    for (QToolButton* button : info.buttons)
+    {
         const auto it = m_buttonInfo.constFind(button);
         if (it == m_buttonInfo.constEnd())
             continue;
@@ -425,11 +441,14 @@ void RibbonBar::setGroupIconOnly(const GroupInfo& info, bool iconOnly)
         // Buttons whose action has no icon would become blank; keep text.
         if (iconOnly && button->icon().isNull())
             continue;
-        if (iconOnly) {
+        if (iconOnly)
+        {
             button->setToolButtonStyle(Qt::ToolButtonIconOnly);
             button->setText(QString());
             button->setFixedSize(34, 30);
-        } else {
+        }
+        else
+        {
             button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
             button->setText(bi.label);
             button->setFixedSize(bi.fullWidth, 30);
@@ -443,13 +462,19 @@ int RibbonBar::pageGroupsWidth(const QList<GroupInfo*>& groups) const
 {
     int width = 0;
     int visible = 0;
-    for (const GroupInfo* info : groups) {
-        if (info->collapsed) {
+    for (const GroupInfo* info : groups)
+    {
+        if (info->collapsed)
+        {
             if (info->collapseButton)
                 width += info->collapseButton->width();
-        } else if (info->group) {
+        }
+        else if (info->group)
+        {
             width += info->group->minimumSizeHint().width();
-        } else {
+        }
+        else
+        {
             continue;
         }
         ++visible;
@@ -468,7 +493,8 @@ void RibbonBar::applyCollapse()
         return;
 
     QList<GroupInfo*> pageGroups;
-    for (GroupInfo& info : m_groups) {
+    for (GroupInfo& info : m_groups)
+    {
         if (info.page == page)
             pageGroups.append(&info);
     }
@@ -481,13 +507,15 @@ void RibbonBar::applyCollapse()
 
     // Close any open flyout first: it owns a group widget that may need
     // to move back into the groups layout.
-    for (GroupInfo* info : pageGroups) {
+    for (GroupInfo* info : pageGroups)
+    {
         if (info->flyoutMenu && info->flyoutMenu->isVisible())
             info->flyoutMenu->close();
     }
 
     // Always recompute from the fully-expanded state.
-    for (GroupInfo* info : pageGroups) {
+    for (GroupInfo* info : pageGroups)
+    {
         info->collapsed = false;
         info->group->show();
         info->collapseButton->hide();
@@ -505,7 +533,8 @@ void RibbonBar::applyCollapse()
     // Stage 2: collapse whole groups, rightmost first, until it fits.
     // Stage 3: if all are collapsed and it still doesn't fit, the
     // rightmost collapse buttons are clipped by the pane (no scrolling).
-    for (int i = pageGroups.size() - 1; i >= 0; --i) {
+    for (int i = pageGroups.size() - 1; i >= 0; --i)
+    {
         if (pageGroupsWidth(pageGroups) <= available)
             break;
         GroupInfo* info = pageGroups.at(i);
@@ -578,8 +607,8 @@ void RibbonBar::buildHomeTab()
     fontBtnRow->addWidget(makeToolButton(m_actionManager->boldAction()));
     fontBtnRow->addWidget(makeToolButton(m_actionManager->italicAction()));
     fontBtnRow->addWidget(makeToolButton(m_actionManager->underlineAction()));
-    fontBtnRow->addWidget(makeToolButton(m_actionManager->strikethroughAction(), false,
-        tr("Strike")));
+    fontBtnRow->addWidget(
+        makeToolButton(m_actionManager->strikethroughAction(), false, tr("Strike")));
     fontLayout->addLayout(fontBtnRow);
 
     auto* fontBtnRow2 = new QHBoxLayout();
@@ -588,12 +617,12 @@ void RibbonBar::buildHomeTab()
     fontBtnRow2->addWidget(makeToolButton(m_actionManager->superscriptAction()));
     // Font/Highlight Color actions have no icon (text-only menu commands),
     // so they get compact text labels; Clear Formatting has an icon.
-    fontBtnRow2->addWidget(makeToolButton(m_actionManager->fontColorAction(), false,
-        tr("Font Color")));
-    fontBtnRow2->addWidget(makeToolButton(m_actionManager->highlightColorAction(), false,
-        tr("Highlight")));
-    fontBtnRow2->addWidget(makeToolButton(m_actionManager->clearFormattingAction(), false,
-        QString(), true));
+    fontBtnRow2->addWidget(
+        makeToolButton(m_actionManager->fontColorAction(), false, tr("Font Color")));
+    fontBtnRow2->addWidget(
+        makeToolButton(m_actionManager->highlightColorAction(), false, tr("Highlight")));
+    fontBtnRow2->addWidget(
+        makeToolButton(m_actionManager->clearFormattingAction(), false, QString(), true));
     fontLayout->addLayout(fontBtnRow2);
 
     groupsLayout->addWidget(fontGroup);
@@ -614,10 +643,8 @@ void RibbonBar::buildHomeTab()
 
     auto* paraRow2 = new QHBoxLayout();
     paraRow2->setSpacing(4);
-    paraRow2->addWidget(makeToolButton(m_actionManager->bulletListAction(), false,
-        tr("Bullets")));
-    paraRow2->addWidget(makeToolButton(m_actionManager->numberListAction(), false,
-        tr("Numbers")));
+    paraRow2->addWidget(makeToolButton(m_actionManager->bulletListAction(), false, tr("Bullets")));
+    paraRow2->addWidget(makeToolButton(m_actionManager->numberListAction(), false, tr("Numbers")));
     paraRow2->addWidget(makeToolButton(m_actionManager->lineSpacingAction()));
     paraLayout->addLayout(paraRow2);
 
@@ -625,10 +652,8 @@ void RibbonBar::buildHomeTab()
     paraRow3->setSpacing(4);
     paraRow3->addWidget(makeToolButton(m_actionManager->indentMoreAction()));
     paraRow3->addWidget(makeToolButton(m_actionManager->indentLessAction()));
-    paraRow3->addWidget(makeToolButton(m_actionManager->leftToRightAction(), false,
-        tr("LTR")));
-    paraRow3->addWidget(makeToolButton(m_actionManager->rightToLeftAction(), false,
-        tr("RTL")));
+    paraRow3->addWidget(makeToolButton(m_actionManager->leftToRightAction(), false, tr("LTR")));
+    paraRow3->addWidget(makeToolButton(m_actionManager->rightToLeftAction(), false, tr("RTL")));
     paraLayout->addLayout(paraRow3);
 
     groupsLayout->addWidget(para);
@@ -658,20 +683,20 @@ void RibbonBar::buildHomeTab()
 
     auto* caseRow1 = new QHBoxLayout();
     caseRow1->setSpacing(4);
-    caseRow1->addWidget(makeToolButton(m_actionManager->changeCaseToUpperAction(), false,
-        tr("Upper")));
-    caseRow1->addWidget(makeToolButton(m_actionManager->changeCaseToLowerAction(), false,
-        tr("Lower")));
-    caseRow1->addWidget(makeToolButton(m_actionManager->changeCaseToTitleAction(), false,
-        tr("Title")));
+    caseRow1->addWidget(
+        makeToolButton(m_actionManager->changeCaseToUpperAction(), false, tr("Upper")));
+    caseRow1->addWidget(
+        makeToolButton(m_actionManager->changeCaseToLowerAction(), false, tr("Lower")));
+    caseRow1->addWidget(
+        makeToolButton(m_actionManager->changeCaseToTitleAction(), false, tr("Title")));
     caseLayout->addLayout(caseRow1);
 
     auto* caseRow2 = new QHBoxLayout();
     caseRow2->setSpacing(4);
-    caseRow2->addWidget(makeToolButton(m_actionManager->changeCaseToSentenceAction(), false,
-        tr("Sentence")));
-    caseRow2->addWidget(makeToolButton(m_actionManager->changeCaseToggleAction(), false,
-        tr("Toggle")));
+    caseRow2->addWidget(
+        makeToolButton(m_actionManager->changeCaseToSentenceAction(), false, tr("Sentence")));
+    caseRow2->addWidget(
+        makeToolButton(m_actionManager->changeCaseToggleAction(), false, tr("Toggle")));
     caseLayout->addLayout(caseRow2);
     groupsLayout->addWidget(caseGroup);
 
@@ -693,8 +718,8 @@ void RibbonBar::buildInsertTab()
     auto* pagesLayout = new QVBoxLayout(pages);
     pagesLayout->setContentsMargins(4, 4, 4, 4);
     pagesLayout->setSpacing(4);
-    auto* pageBreakBtn = makeToolButton(m_actionManager->insertPageBreakAction(), true,
-        QStringLiteral("Page\nBreak"));
+    auto* pageBreakBtn = makeToolButton(
+        m_actionManager->insertPageBreakAction(), true, QStringLiteral("Page\nBreak"));
     pagesLayout->addWidget(pageBreakBtn);
     groupsLayout->addWidget(pages);
 
@@ -734,8 +759,8 @@ void RibbonBar::buildInsertTab()
     textLayout->addWidget(makeToolButton(m_actionManager->insertTimeAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertHeaderAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertFooterAction(), true));
-    auto* horizontalLineBtn = makeToolButton(m_actionManager->insertHorizontalLineAction(), true,
-        QStringLiteral("Horizontal\nLine"));
+    auto* horizontalLineBtn = makeToolButton(
+        m_actionManager->insertHorizontalLineAction(), true, QStringLiteral("Horizontal\nLine"));
     textLayout->addWidget(horizontalLineBtn);
     textLayout->addWidget(makeToolButton(m_actionManager->insertVideoAction(), true));
     groupsLayout->addWidget(text);
@@ -1043,8 +1068,10 @@ void RibbonBar::setupContextualTabBar()
     m_contextStack->addWidget(m_chartPage);
     m_contextStack->hide();
 
-    connect(m_contextTabBar, &QTabBar::currentChanged,
-        m_contextStack, qOverload<int>(&QStackedWidget::setCurrentIndex));
+    connect(m_contextTabBar,
+        &QTabBar::currentChanged,
+        m_contextStack,
+        qOverload<int>(&QStackedWidget::setCurrentIndex));
 }
 
 void RibbonBar::updateContextualGeometry()
@@ -1057,14 +1084,12 @@ void RibbonBar::updateContextualGeometry()
     const int barWidth = 170; // enough for "Table"/"Image"/"Shape"/"Chart" labels
 
     // Contextual tab header stays pinned to the top-right.
-    m_contextTabBar->setGeometry(width() - barWidth, topStripHeight,
-        barWidth, tabBarHeight);
+    m_contextTabBar->setGeometry(width() - barWidth, topStripHeight, barWidth, tabBarHeight);
 
     // Contextual content takes the full ribbon body width, same as the
     // main tabs' content pane. It sits directly below the top strip +
     // contextual header height.
-    m_contextStack->setGeometry(0, topStripHeight + tabBarHeight,
-        width(), kRibbonBodyHeight);
+    m_contextStack->setGeometry(0, topStripHeight + tabBarHeight, width(), kRibbonBodyHeight);
 }
 
 void RibbonBar::setTableTabVisible(bool visible)

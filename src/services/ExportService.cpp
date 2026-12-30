@@ -168,6 +168,9 @@ void ExportService::exportFtp()
     }
     // FTP client is parented to this so it is cleaned up with the service.
     auto* ftp = new FtpClient(this);
+    // FTPS is used with user-configured servers that may present self-signed
+    // certificates; accept them so the feature works out of the box.
+    ftp->setAllowSelfSignedCertificates(true);
     connect(ftp, &FtpClient::uploadCompleted, ftp, [this, ftp]() {
         emit statusMessage(tr("FTP upload complete"), 3000);
         ftp->deleteLater();

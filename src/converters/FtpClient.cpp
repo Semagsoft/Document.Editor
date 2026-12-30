@@ -32,16 +32,24 @@ FtpClient::FtpClient(QObject* parent) : QObject(parent)
     connect(m_control, &QSslSocket::readyRead, this, &FtpClient::onControlReadyRead);
     connect(m_control, &QSslSocket::errorOccurred, this, &FtpClient::onSocketError);
     connect(m_control, &QSslSocket::sslErrors, this, &FtpClient::onSslErrors);
-    // Self-signed FTPS certificates are accepted so the feature works with
-    // typical user-configured servers; the channel is still encrypted.
-    m_control->setPeerVerifyMode(QSslSocket::VerifyNone);
+    // FTPS certificates are verified against the system CA store by default.
+    // Self-signed certs are only accepted when the caller has opted in via
+    // setAllowSelfSignedCertificates(true) (encryption without server
+    // authentication is vulnerable to MITM).
+    if (m_allowSelfSignedCertificates)
+        m_control->setPeerVerifyMode(QSslSocket::VerifyNone);
+    else
+        m_control->setPeerVerifyMode(QSslSocket::VerifyPeer);
 
     m_data = new QSslSocket(this);
     connect(m_data, &QSslSocket::readyRead, this, &FtpClient::onDataReadyRead);
     connect(m_data, &QSslSocket::disconnected, this, &FtpClient::onDataFinished);
     connect(m_data, &QSslSocket::errorOccurred, this, &FtpClient::onDataError);
     connect(m_data, &QSslSocket::sslErrors, this, &FtpClient::onSslErrors);
-    m_data->setPeerVerifyMode(QSslSocket::VerifyNone);
+    if (m_allowSelfSignedCertificates)
+        m_data->setPeerVerifyMode(QSslSocket::VerifyNone);
+    else
+        m_data->setPeerVerifyMode(QSslSocket::VerifyPeer);
 
     m_timeoutTimer = new QTimer(this);
     m_timeoutTimer->setSingleShot(true);
@@ -56,6 +64,18 @@ FtpClient::FtpClient(QObject* parent) : QObject(parent)
         abortTransfer(
             tr("FTP transfer stalled (no data received for %1 seconds)").arg(kIdleTimeoutMs / 1000));
     });
+}
+
+void FtpClient::setAllowSelfSignedCertificates(bool allow)
+{
+    m_allowSelfSignedCertificates = allow;
+    // Re-apply the peer verify mode to already-created sockets so a change
+    // made before connect() takes effect immediately.
+    QSslSocket::PeerVerifyMode mode = allow ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer;
+    if (m_control)
+        m_control->setPeerVerifyMode(mode);
+    if (m_data)
+        m_data->setPeerVerifyMode(mode);
 }
 
 FtpClient::~FtpClient()
@@ -666,11 +686,23 @@ void FtpClient::abortTransfer(const QString& error)
 
 void FtpClient::onSslErrors(const QList<QSslError>& errors)
 {
-    Q_UNUSED(errors);
-    // Self-signed FTPS certificates are accepted; the channel is encrypted
-    // against passive network sniffing. Qt aborts the TLS handshake unless
-    // ignoreSslErrors() is called in response to sslErrors(), so accept the
-    // errors on whichever socket emitted them.
-    if (auto* sock = qobject_cast<QSslSocket*>(sender()))
-        sock->ignoreSslErrors();
+    if (m_allowSelfSignedCertificates)
+    {
+        // Self-signed FTPS certificates are accepted; the channel is encrypted
+        // against passive network sniffing. Qt aborts the TLS handshake unless
+        // ignoreSslErrors() is called in response to sslErrors(), so accept the
+        // errors on whichever socket emitted them.
+        if (auto* sock = qobject_cast<QSslSocket*>(sender()))
+            sock->ignoreSslErrors();
+        return;
+    }
+
+    // Certificate verification is enabled: an SSL error (e.g. self-signed or
+    // untrusted cert) aborts the transfer rather than silently accepting a
+    // potentially fraudulent server.
+    QStringList errorStrings;
+    for (const QSslError& err : errors)
+        errorStrings.append(err.errorString());
+    abortTransfer(
+        tr("FTPS certificate verification failed: %1").arg(errorStrings.join(QLatin1String("; "))));
 }

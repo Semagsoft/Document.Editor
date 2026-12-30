@@ -30,9 +30,9 @@
 #include <QTextEdit>
 #include <QVector>
 
+#include <QEvent>
 #include <QTextListFormat>
 #include <QTimer>
-#include <QEvent>
 #include <memory>
 
 class SpellChecker;

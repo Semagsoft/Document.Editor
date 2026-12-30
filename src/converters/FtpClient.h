@@ -30,9 +30,9 @@
 // plaintext control channel (existing behaviour). An ftps:// URL uses implicit
 // TLS on the control channel (default port 990) and a TLS-protected data
 // channel (PBSZ 0 / PROT P), so credentials and document content are not sent
-// in the clear. Self-signed FTPS certificates are accepted so the feature
-// works with typical user-configured servers; the channel is still encrypted
-// against passive network sniffing.
+// in the clear. FTPS certificates are verified against the system CA store by
+// default; self-signed certs are accepted only when the caller opts in via
+// setAllowSelfSignedCertificates(true).
 class FtpClient : public QObject
 {
     Q_OBJECT
@@ -56,6 +56,13 @@ public:
     // Whether the current/last transfer uses FTPS (TLS). Useful for UI to show
     // a secure-connection indicator.
     bool usesSsl() const { return m_useSsl; }
+
+    // Whether self-signed FTPS certificates are accepted. Defaults to false:
+    // FTPS certificates are verified against the system CA store. Opt in to
+    // accept self-signed certs (e.g. user-configured FTPS servers) at the cost
+    // of no server authentication (encryption without MITM protection).
+    bool allowSelfSignedCertificates() const { return m_allowSelfSignedCertificates; }
+    void setAllowSelfSignedCertificates(bool allow);
 
 signals:
     void uploadCompleted();
@@ -88,6 +95,7 @@ private:
     QString m_password;
     bool m_isUpload = false;
     bool m_useSsl = false; // true for ftps:// URLs
+    bool m_allowSelfSignedCertificates = false; // verify FTPS certs by default
 
     // PASV data
     QString m_dataHost;

@@ -23,8 +23,8 @@
 
 #include "editor/DocumentManager.h"
 #include "mainwindow/ThemeManager.h"
-#include "plugins/PluginManager.h"
 #include "plugins/PluginContext.h"
+#include "plugins/PluginManager.h"
 #include "services/DocumentService.h"
 #include "utils/SpellChecker.h"
 
