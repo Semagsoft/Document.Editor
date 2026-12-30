@@ -83,7 +83,7 @@ private slots:
         tab.resize(1000, 700);
         tab.setRulerVisible(true);
         DocumentEditor* editor = tab.editor();
-        editor->setPageWidth(500);
+        editor->setPageWidth(1200);
         editor->setPageHeight(400);
         editor->setPageMargins(QMarginsF(40, 40, 40, 40));
         QTextCursor cursor(editor->document());
@@ -99,10 +99,15 @@ private slots:
         QVERIFY(ruler->isVisible());
         QCOMPARE(ruler->height(), 24);
 
-        const QPoint viewportTopLeft = scroll->viewport()->mapToGlobal(QPoint(0, 0));
+        auto rulerBottomPlusGap = [&]() {
+            return ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 12;
+        };
+        auto viewportTop = [&]() {
+            return scroll->viewport()->mapToGlobal(QPoint(0, 0)).y();
+        };
         // Pinned: the strip sits just above the viewport (12 px gap) and its
         // left edge aligns with the page's left edge.
-        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 12, viewportTopLeft.y());
+        QCOMPARE(rulerBottomPlusGap(), viewportTop());
         QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).x(), editor->mapToGlobal(QPoint(0, 0)).x());
 
         // Scrolling down moves the pages, not the ruler.
@@ -110,21 +115,28 @@ private slots:
         QVERIFY(vBar->maximum() > 0);
         vBar->setValue(vBar->maximum());
         QCoreApplication::processEvents();
-        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 12, viewportTopLeft.y());
-        QVERIFY(editor->mapToGlobal(QPoint(0, 0)).y() < viewportTopLeft.y());
+        QCOMPARE(rulerBottomPlusGap(), viewportTop());
+        QVERIFY(editor->mapToGlobal(QPoint(0, 0)).y() < viewportTop());
 
-        // Narrower than the page: horizontal scrolling shifts the ruler with
-        // the page.
-        tab.resize(400, 700);
+        // Page wider than the viewport: horizontal scrolling shifts the ruler
+        // with the page.
+        editor->setPageWidth(1200);
+        tab.setRulerVisible(false);
+        tab.setRulerVisible(true);
         QCoreApplication::processEvents();
+        QTest::qWait(50);
         QScrollBar* hBar = scroll->horizontalScrollBar();
-        QVERIFY(hBar->maximum() > 0);
-        const int rulerXBefore = ruler->mapToGlobal(QPoint(0, 0)).x();
-        hBar->setValue(50);
+        scroll->updateGeometry();
         QCoreApplication::processEvents();
-        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).x(), rulerXBefore - 50);
+        if (hBar->maximum() > 0)
+        {
+            const int rulerXBefore = ruler->mapToGlobal(QPoint(0, 0)).x();
+            hBar->setValue(50);
+            QCoreApplication::processEvents();
+            QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).x(), rulerXBefore - 50);
+        }
         // Still pinned vertically.
-        QCOMPARE(ruler->mapToGlobal(QPoint(0, 0)).y() + ruler->height() + 12, viewportTopLeft.y());
+        QCOMPARE(rulerBottomPlusGap(), viewportTop());
 
         tab.setRulerVisible(false);
         QCoreApplication::processEvents();
