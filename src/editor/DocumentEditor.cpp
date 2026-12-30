@@ -573,7 +573,9 @@ void DocumentEditor::deleteTableColumn()
 }
 
 // ============================================================
-// Image operations (contextual tab)
+// Image/shape/chart operations (contextual tab).
+// resetImageSize() works on images, shapes, and charts: they are all
+// stored as QTextImageFormat, so isImageFormat() returns true for each.
 // ============================================================
 
 void DocumentEditor::resetImageSize()

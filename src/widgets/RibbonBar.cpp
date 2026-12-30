@@ -959,6 +959,8 @@ QWidget* RibbonBar::buildShapeTab()
     });
 
     // ---- Shape ----
+    // Shapes are inserted as QTextImageFormat (see InsertService::insertShapeInteractive),
+    // so resetImageSize() (which checks isImageFormat()) applies here too.
     auto* shapeGroup = buildGroup(page, tr("Shape"));
     auto* shapeLayout = new QHBoxLayout(shapeGroup);
     shapeLayout->setContentsMargins(4, 4, 4, 4);
@@ -986,6 +988,8 @@ QWidget* RibbonBar::buildChartTab()
     });
 
     // ---- Chart ----
+    // Charts are inserted as QTextImageFormat (see InsertService::insertChartInteractive),
+    // so resetImageSize() (which checks isImageFormat()) applies here too.
     auto* chartGroup = buildGroup(page, tr("Chart"));
     auto* chartLayout = new QHBoxLayout(chartGroup);
     chartLayout->setContentsMargins(4, 4, 4, 4);
