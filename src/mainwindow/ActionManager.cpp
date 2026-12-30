@@ -944,6 +944,7 @@ void ActionManager::setupIcons()
     m_insertVideoAction->setIcon(icon(QStringLiteral("video")));
     m_insertHeaderAction->setIcon(icon(QStringLiteral("header")));
     m_insertFooterAction->setIcon(icon(QStringLiteral("footer")));
+    m_insertPageBreakAction->setIcon(icon(QStringLiteral("page-break")));
 
     m_clearFormattingAction->setIcon(icon(QStringLiteral("clearformat")));
     m_boldAction->setIcon(icon(QStringLiteral("bold")));
