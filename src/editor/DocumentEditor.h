@@ -205,6 +205,7 @@ private:
     void adjustManualBreakPadding();
     void applyPageSize();
     void applyPageBackground();
+    void ensureDefaultTextColor(const QColor& text);
     void connectDocumentSignals();
     void scheduleStatsUpdate();
     bool isLikelyBinary(const QByteArray& data) const;
@@ -238,6 +239,7 @@ private:
     int m_cachedPageCount = 1;
     QMap<int, qreal> m_breakPadding;
     bool m_applyingPadding = false;
+    bool m_applyingTextColor = false;
 
     std::shared_ptr<SpellChecker> m_spellChecker;
     SpellCheckHighlighter* m_spellHighlighter = nullptr;

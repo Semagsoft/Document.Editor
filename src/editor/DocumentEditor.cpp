@@ -270,6 +270,12 @@ void DocumentEditor::connectDocumentSignals()
             emit modifiedChanged(true);
         }
         scheduleStatsUpdate();
+        if (!m_applyingTextColor)
+        {
+            m_applyingTextColor = true;
+            ensureDefaultTextColor(m_darkMode ? QColor(230, 230, 230) : Qt::black);
+            m_applyingTextColor = false;
+        }
     });
 
     connect(this, &QTextEdit::cursorPositionChanged, this, [this]() {
@@ -1283,16 +1289,7 @@ void DocumentEditor::applyPageBackground()
     // Invert default text color too so plain/default text reads light on
     // dark pages. Rich text with explicit foreground colors keeps its own
     // color (intentional formatting should not be inverted).
-    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next())
-    {
-        QTextCharFormat fmt = block.charFormat();
-        if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
-        {
-            fmt.setForeground(text);
-            QTextCursor cursor(block);
-            cursor.mergeBlockCharFormat(fmt);
-        }
-    }
+    ensureDefaultTextColor(text);
 
     QPalette p = viewport()->palette();
     p.setColor(QPalette::Base, bg);
@@ -1305,6 +1302,24 @@ void DocumentEditor::applyPageBackground()
     // theme stylesheet (e.g. dark.qss sets QTextEdit { background: #333337 }).
     viewport()->setStyleSheet(
         QStringLiteral("background-color: %1; color: %2;").arg(bg.name(), text.name()));
+}
+
+// Sets the foreground color on all text blocks that have no explicit
+// foreground color, so default/plain text reads correctly against the
+// page background. Rich text with intentional foreground colors is
+// left untouched.
+void DocumentEditor::ensureDefaultTextColor(const QColor& text)
+{
+    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next())
+    {
+        QTextCharFormat fmt = block.charFormat();
+        if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
+        {
+            fmt.setForeground(text);
+            QTextCursor cursor(block);
+            cursor.mergeBlockCharFormat(fmt);
+        }
+    }
 }
 
 // ============================================================
