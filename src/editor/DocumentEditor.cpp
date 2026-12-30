@@ -1280,6 +1280,20 @@ void DocumentEditor::applyPageBackground()
     QColor bg = m_darkMode ? QColor(30, 30, 32) : m_pageBackground;
     QColor text = m_darkMode ? QColor(230, 230, 230) : Qt::black;
 
+    // Invert default text color too so plain/default text reads light on
+    // dark pages. Rich text with explicit foreground colors keeps its own
+    // color (intentional formatting should not be inverted).
+    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next())
+    {
+        QTextCharFormat fmt = block.charFormat();
+        if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
+        {
+            fmt.setForeground(text);
+            QTextCursor cursor(block);
+            cursor.mergeBlockCharFormat(fmt);
+        }
+    }
+
     QPalette p = viewport()->palette();
     p.setColor(QPalette::Base, bg);
     p.setColor(QPalette::Window, bg);
