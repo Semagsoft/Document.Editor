@@ -53,6 +53,7 @@
         <file>icons/pagemargins.svg</file>
         <file>icons/pageorientation.svg</file>
         <file>icons/pagebackground.svg</file>
+        <file>icons/page-break.svg</file>
         <file>icons/spellcheck.svg</file>
         <file>icons/translate.svg</file>
         <file>icons/wordcount.svg</file>
