@@ -1304,20 +1304,30 @@ void DocumentEditor::applyPageBackground()
         QStringLiteral("background-color: %1; color: %2;").arg(bg.name(), text.name()));
 }
 
-// Sets the foreground color on all text blocks that have no explicit
+// Sets the foreground color on all text fragments that have no explicit
 // foreground color, so default/plain text reads correctly against the
 // page background. Rich text with intentional foreground colors is
-// left untouched.
+// left untouched. Operates on fragments (character-level formatting)
+// rather than blocks, since QTextEdit renders text via QTextCharFormat.
 void DocumentEditor::ensureDefaultTextColor(const QColor& text)
 {
     for (QTextBlock block = document()->begin(); block.isValid(); block = block.next())
     {
-        QTextCharFormat fmt = block.charFormat();
-        if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
         {
-            fmt.setForeground(text);
-            QTextCursor cursor(block);
-            cursor.mergeBlockCharFormat(fmt);
+            QTextFragment fragment = it.fragment();
+            if (!fragment.isValid())
+                continue;
+            QTextCharFormat fmt = fragment.charFormat();
+            if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
+            {
+                fmt.setForeground(text);
+                QTextCursor cursor(document());
+                cursor.setPosition(fragment.position());
+                cursor.setPosition(fragment.position() + fragment.length(),
+                                   QTextCursor::KeepAnchor);
+                cursor.setCharFormat(fmt);
+            }
         }
     }
 }
@@ -1740,6 +1750,20 @@ bool DocumentEditor::saveToFile(
 
 void DocumentEditor::keyPressEvent(QKeyEvent* event)
 {
+    // In dark mode, set the default foreground on the cursor before typing
+    // so new characters use light text on the dark page background.
+    if (m_darkMode)
+    {
+        QTextCursor cursor = textCursor();
+        QTextCharFormat fmt = cursor.charFormat();
+        if (!fmt.hasProperty(QTextFormat::ForegroundBrush))
+        {
+            fmt.setForeground(QColor(230, 230, 230));
+            cursor.setCharFormat(fmt);
+            setTextCursor(cursor);
+        }
+    }
+
     if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) &&
         (event->modifiers() & Qt::ControlModifier))
     {
