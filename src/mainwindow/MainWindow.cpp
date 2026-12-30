@@ -944,6 +944,26 @@ void MainWindow::connectFormatActions()
         if (auto* e = currentEditor())
             e->clearFormatting();
     });
+    connect(m_actionManager->changeCaseToUpperAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->toUpperCase();
+    });
+    connect(m_actionManager->changeCaseToLowerAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->toLowerCase();
+    });
+    connect(m_actionManager->changeCaseToTitleAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->toTitleCase();
+    });
+    connect(m_actionManager->changeCaseToSentenceAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->toSentenceCase();
+    });
+    connect(m_actionManager->changeCaseToggleAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->toToggleCase();
+    });
     connect(m_actionManager->fontFaceAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())
         {
@@ -1010,6 +1030,30 @@ void MainWindow::connectFormatActions()
             }
         }
     });
+    connect(m_actionManager->fontCombo(), &QComboBox::currentTextChanged, this, [this](
+        const QString& family) {
+        if (!currentEditor() || family.isEmpty())
+            return;
+        QTextCharFormat fmt;
+        fmt.setFontFamilies({family});
+        QTextCursor cursor = currentEditor()->textCursor();
+        cursor.mergeCharFormat(fmt);
+        currentEditor()->setTextCursor(cursor);
+    });
+    connect(m_actionManager->fontSizeCombo(), &QComboBox::currentTextChanged, this, [this](
+        const QString& sizeText) {
+        if (!currentEditor())
+            return;
+        bool ok = false;
+        int size = sizeText.toInt(&ok);
+        if (!ok || size <= 0)
+            return;
+        QTextCharFormat fmt;
+        fmt.setFontPointSize(size);
+        QTextCursor cursor = currentEditor()->textCursor();
+        cursor.mergeCharFormat(fmt);
+        currentEditor()->setTextCursor(cursor);
+    });
     connect(m_actionManager->alignLeftAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())
             e->setParagraphAlignment(Qt::AlignLeft);
@@ -1025,6 +1069,18 @@ void MainWindow::connectFormatActions()
     connect(m_actionManager->alignJustifyAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())
             e->setParagraphAlignment(Qt::AlignJustify);
+    });
+    connect(m_actionManager->lineSpacingAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        bool ok = false;
+        qreal spacing = QInputDialog::getDouble(this,
+            tr("Line Spacing"),
+            tr("Line spacing:"),
+            1.0,
+            0.5, 10.0, 2, &ok);
+        if (ok)
+            currentEditor()->setLineSpacing(spacing);
     });
 }
 
