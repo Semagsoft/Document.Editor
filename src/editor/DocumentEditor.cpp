@@ -1014,7 +1014,7 @@ void DocumentEditor::updatePagination()
     int page = 0;
     qreal y = top;
     bool firstUnit = true;
-    const auto pageContentBottom = [pageH, top, bottom](int p) {
+    const auto pageContentBottom = [pageH, bottom](int p) {
         return (p + 1) * pageH - bottom;
     };
     const auto pageOfY = [pageH, top](qreal yy) {
