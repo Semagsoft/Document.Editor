@@ -20,6 +20,7 @@
 ***************************************************************************/
 #pragma once
 
+#include <QEvent>
 #include <QFont>
 #include <QPen>
 #include <QWidget>
@@ -56,6 +57,7 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void changeEvent(QEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
 

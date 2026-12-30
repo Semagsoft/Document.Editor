@@ -21,6 +21,7 @@
 #include "RulerWidget.h"
 #include "utils/DpiUtils.h"
 
+#include <QEvent>
 #include <QFontMetricsF>
 #include <QMouseEvent>
 #include <QPainter>
@@ -109,11 +110,13 @@ void RulerWidget::paintEvent(QPaintEvent*)
 
     QRectF rect = QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5);
 
-    // Background
-    painter.fillRect(rect, QColor(248, 248, 248));
+    // Background: theme-aware window color.
+    QColor bg = palette().color(QPalette::Window);
+    painter.fillRect(rect, bg);
 
-    // Border
-    painter.setPen(QPen(QColor(180, 180, 180), 1));
+    // Border: darker than background on light themes, lighter on dark themes.
+    QColor border = bg.lightnessF() > 0.5 ? bg.darker(120) : bg.lighter(120);
+    painter.setPen(QPen(border, 1));
     painter.drawRect(rect);
 
     // Ticks
@@ -126,9 +129,19 @@ void RulerWidget::paintEvent(QPaintEvent*)
         drawChip(painter, m_chipPos);
 }
 
+void RulerWidget::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange)
+        update(); // Repaint so colors adapt to the new palette (e.g. theme change).
+}
+
 void RulerWidget::drawTicks(QPainter& painter, const QRectF& rect)
 {
-    painter.setPen(QPen(Qt::black, 1));
+    // Tick marks and labels use the palette's window text color so they
+    // contrast with the ruler background in both light and dark themes.
+    QColor textColor = palette().color(QPalette::WindowText);
+    painter.setPen(QPen(textColor, 1));
 
     if (m_unit == Inches)
     {
@@ -219,7 +232,7 @@ void RulerWidget::drawTicks(QPainter& painter, const QRectF& rect)
 
 void RulerWidget::drawChip(QPainter& painter, qreal x)
 {
-    painter.setPen(QPen(QColor(220, 40, 40), 1.5));
+    painter.setPen(QPen(palette().color(QPalette::Highlight), 1.5));
     painter.drawLine(QPointF(x, 0), QPointF(x, static_cast<qreal>(height())));
 }
 
