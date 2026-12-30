@@ -688,6 +688,14 @@ void RibbonBar::buildInsertTab()
     auto* container = page->findChild<QWidget*>(QStringLiteral("RibbonGroupsContainer"));
     auto* groupsLayout = qobject_cast<QHBoxLayout*>(container->layout());
 
+    // ---- Pages ----
+    auto* pages = buildGroup(page, tr("Pages"));
+    auto* pagesLayout = new QVBoxLayout(pages);
+    pagesLayout->setContentsMargins(4, 4, 4, 4);
+    pagesLayout->setSpacing(4);
+    pagesLayout->addWidget(makeToolButton(m_actionManager->insertPageBreakAction(), true));
+    groupsLayout->addWidget(pages);
+
     // ---- Tables ----
     auto* tables = buildGroup(page, tr("Tables"));
     auto* tablesLayout = new QVBoxLayout(tables);
@@ -725,7 +733,6 @@ void RibbonBar::buildInsertTab()
     textLayout->addWidget(makeToolButton(m_actionManager->insertHeaderAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertFooterAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertHorizontalLineAction(), true));
-    textLayout->addWidget(makeToolButton(m_actionManager->insertPageBreakAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertVideoAction(), true));
     groupsLayout->addWidget(text);
 
