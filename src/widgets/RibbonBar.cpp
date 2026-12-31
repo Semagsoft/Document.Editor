@@ -358,14 +358,23 @@ QToolButton* RibbonBar::makeToolButton(
     {
         button->setIconSize(QSize(18, 18));
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        button->setText(label);
-        const int textWidth = QFontMetrics(button->font()).horizontalAdvance(label);
-        button->setFixedSize(qMax(textWidth + 18 + 16, 72), 30);
+        // Wrap long labels onto multiple lines instead of eliding them with "…".
+        const QFontMetrics fm(button->font());
+        QStringList lines = wrapButtonLabel(label, fm, 120);
+        const QString wrapped = lines.join(QLatin1Char('\n'));
+        button->setText(wrapped);
+        int textWidth = 0;
+        for (const QString& line : lines)
+            textWidth = qMax(textWidth, fm.horizontalAdvance(line));
+        button->setFixedSize(qMax(textWidth + 18 + 16, 72),
+            qMax(30, lines.size() * fm.lineSpacing() + 4));
     }
 
     ButtonInfo info;
     info.action = action;
-    info.label = label;
+    // Store the button's actual (possibly wrapped) text so the collapse/
+    // restore path in setGroupIconOnly() re-displays it un-elided.
+    info.label = button->text();
     info.large = large;
     info.iconOnlyBase = iconOnly;
     info.fullWidth = button->minimumWidth(); // == fixed width (setFixedSize)
@@ -510,7 +519,9 @@ void RibbonBar::setGroupIconOnly(const GroupInfo& info, bool iconOnly)
         {
             button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
             button->setText(bi.label);
-            button->setFixedSize(bi.fullWidth, 30);
+            const int lineCount = bi.label.count(QLatin1Char('\n')) + 1;
+            const QFontMetrics fm(button->font());
+            button->setFixedSize(bi.fullWidth, qMax(30, lineCount * fm.lineSpacing() + 4));
         }
     }
     if (info.group && info.group->layout())

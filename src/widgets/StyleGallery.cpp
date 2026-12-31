@@ -74,6 +74,31 @@ QList<StyleGallery::StyleDef> StyleGallery::styleDefs()
     return styles;
 }
 
+// Wrap a style name onto multiple lines so long names (e.g. "Intense Emphasis")
+// are not elided with "…" under the icon.
+static QStringList wrapStyleName(const QString& name, const QFontMetrics& fm, int maxLineWidth)
+{
+    QStringList lines;
+    const QStringList words = name.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (words.isEmpty())
+        return lines;
+    QString current;
+    for (const QString& word : words)
+    {
+        if (current.isEmpty())
+            current = word;
+        else if (fm.horizontalAdvance(current + QLatin1Char(' ') + word) <= maxLineWidth)
+            current += QLatin1Char(' ') + word;
+        else
+        {
+            lines.append(current);
+            current = word;
+        }
+    }
+    lines.append(current);
+    return lines;
+}
+
 // ============================================================================
 // StyleGallery
 // ============================================================================
@@ -150,9 +175,20 @@ StyleGallery::StyleGallery(ActionManager* actionManager, QWidget* parent)
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         button->setIcon(renderPreview(def, 44));
         button->setIconSize(QSize(44, 44));
-        button->setText(def.name);
+        // Wrap the style name onto multiple lines instead of letting the
+        // fixed-width thumbnail elide it with "…".
+        {
+            const QFontMetrics fm(button->font());
+            QStringList lines = wrapStyleName(def.name, fm, 56);
+            button->setText(lines.join(QLatin1Char('\n')));
+            int textWidth = 0;
+            for (const QString& line : lines)
+                textWidth = qMax(textWidth, fm.horizontalAdvance(line));
+            const int width = qMax(72, textWidth + 12);
+            const int height = 44 + lines.size() * fm.lineSpacing() + 8;
+            button->setFixedSize(width, qMax(76, height));
+        }
         button->setToolTip(def.name);
-        button->setFixedSize(72, 80);
 
         layout->addWidget(button);
     }
