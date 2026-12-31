@@ -35,6 +35,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QMimeData>
 #include <QColor>
 #include <QColorDialog>
 #include <QComboBox>
@@ -812,6 +813,32 @@ void MainWindow::connectEditActions()
                 cursor.insertImage(img);
                 e->setTextCursor(cursor);
             }
+        }
+    });
+    connect(m_actionManager->pasteMergeFormattingAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+        {
+            const QMimeData* mime = QApplication::clipboard()->mimeData();
+            if (mime && mime->hasHtml())
+            {
+                e->insertMergedHtml(QString::fromUtf8(mime->data(QStringLiteral("text/html"))));
+            }
+            else if (mime && mime->hasText())
+            {
+                // No rich content to merge: plain text behaves the same
+                // with or without merged formatting.
+                QTextCursor cursor = e->textCursor();
+                cursor.insertText(mime->text());
+                e->setTextCursor(cursor);
+            }
+        }
+    });
+    connect(m_actionManager->pasteMarkdownAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+        {
+            const QString text = QApplication::clipboard()->text();
+            if (!text.isEmpty())
+                e->insertMarkdown(text);
         }
     });
     connect(m_actionManager->deleteAction(), &QAction::triggered, this, [this]() {

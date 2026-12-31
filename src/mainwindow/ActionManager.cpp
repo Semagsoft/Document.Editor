@@ -184,6 +184,14 @@ QAction* ActionManager::pasteTextAction() const
 {
     return m_pasteTextAction;
 }
+QAction* ActionManager::pasteMergeFormattingAction() const
+{
+    return m_pasteMergeFormattingAction;
+}
+QAction* ActionManager::pasteMarkdownAction() const
+{
+    return m_pasteMarkdownAction;
+}
 QAction* ActionManager::pasteImageAction() const
 {
     return m_pasteImageAction;
@@ -694,7 +702,10 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_copyAction->setShortcut(QKeySequence::Copy);
     m_pasteAction = m_editMenu->addAction(QObject::tr("&Paste"));
     m_pasteAction->setShortcut(QKeySequence::Paste);
-    m_pasteTextAction = m_editMenu->addAction(QObject::tr("Paste &Text"));
+    m_pasteTextAction = m_editMenu->addAction(QObject::tr("Paste Text &Only"));
+    m_pasteMergeFormattingAction =
+        m_editMenu->addAction(QObject::tr("Paste With &Merge Formatting"));
+    m_pasteMarkdownAction = m_editMenu->addAction(QObject::tr("Paste from &Markdown"));
     m_pasteImageAction = m_editMenu->addAction(QObject::tr("Paste &Image"));
     m_deleteAction = m_editMenu->addAction(QObject::tr("&Delete"));
     m_deleteAction->setShortcut(QKeySequence::Delete);
@@ -919,6 +930,8 @@ void ActionManager::setupIcons()
     m_copyAction->setIcon(icon(QStringLiteral("copy")));
     m_pasteAction->setIcon(icon(QStringLiteral("paste")));
     m_pasteTextAction->setIcon(icon(QStringLiteral("paste")));
+    m_pasteMergeFormattingAction->setIcon(icon(QStringLiteral("paste")));
+    m_pasteMarkdownAction->setIcon(icon(QStringLiteral("paste")));
     m_pasteImageAction->setIcon(icon(QStringLiteral("image")));
     m_deleteAction->setIcon(icon(QStringLiteral("delete")));
     m_selectAllAction->setIcon(icon(QStringLiteral("selectall")));
@@ -1096,6 +1109,8 @@ void ActionManager::updateEditorActions(
     m_copyAction->setEnabled(hasDoc && editor->textCursor().hasSelection());
     m_pasteAction->setEnabled(hasDoc);
     m_pasteTextAction->setEnabled(hasDoc);
+    m_pasteMergeFormattingAction->setEnabled(hasDoc);
+    m_pasteMarkdownAction->setEnabled(hasDoc);
     m_pasteImageAction->setEnabled(hasDoc);
     m_deleteAction->setEnabled(hasDoc && editor->textCursor().hasSelection());
     m_selectAllAction->setEnabled(hasDoc);

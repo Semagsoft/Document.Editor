@@ -162,6 +162,14 @@ public:
     // Text direction
     void setTextDirection(Qt::LayoutDirection direction);
 
+    // Paste variants. insertMarkdown parses the given Markdown (GitHub
+    // dialect) into rich text at the cursor. insertMergedHtml inserts
+    // the given HTML with font family, size, and text color taken from
+    // the destination (Word-style merge formatting), preserving other
+    // character formatting. Both return false when given empty input.
+    bool insertMarkdown(const QString& markdown);
+    bool insertMergedHtml(const QString& html);
+
     // Case
     void toUpperCase();
     void toLowerCase();

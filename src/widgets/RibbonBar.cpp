@@ -644,7 +644,21 @@ void RibbonBar::buildHomeTab()
     auto* clipboardLayout = new QHBoxLayout(clipboard);
     clipboardLayout->setContentsMargins(4, 4, 4, 4);
     clipboardLayout->setSpacing(4);
-    clipboardLayout->addWidget(makeToolButton(m_actionManager->pasteAction(), true));
+    // Paste is a split button: the main area pastes rich content (the
+    // default action, Ctrl+V), the arrow opens the paste variants.
+    auto* pasteButton = makeToolButton(m_actionManager->pasteAction(), true);
+    auto* pasteMenu = new QMenu(pasteButton);
+    pasteMenu->addAction(m_actionManager->pasteAction());
+    pasteMenu->addAction(m_actionManager->pasteTextAction());
+    pasteMenu->addAction(m_actionManager->pasteMergeFormattingAction());
+    pasteMenu->addAction(m_actionManager->pasteMarkdownAction());
+    pasteButton->setMenu(pasteMenu);
+    pasteButton->setPopupMode(QToolButton::MenuButtonPopup);
+    // Leave room for the popup arrow beside the label.
+    pasteButton->setFixedWidth(pasteButton->width() + 18);
+    if (auto it = m_buttonInfo.find(pasteButton); it != m_buttonInfo.end())
+        it->fullWidth = pasteButton->minimumWidth();
+    clipboardLayout->addWidget(pasteButton);
     auto* cutCopyColumn = new QVBoxLayout();
     cutCopyColumn->setSpacing(4);
     cutCopyColumn->addWidget(makeToolButton(m_actionManager->cutAction()));

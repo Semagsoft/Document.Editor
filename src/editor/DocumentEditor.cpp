@@ -1435,6 +1435,82 @@ void DocumentEditor::setTextDirection(Qt::LayoutDirection direction)
 }
 
 // ============================================================
+// Paste variants
+// ============================================================
+
+bool DocumentEditor::insertMarkdown(const QString& markdown)
+{
+    if (markdown.isEmpty())
+        return false;
+
+    QTextDocument tempDoc;
+    tempDoc.setMarkdown(markdown);
+
+    QTextCursor cursor = textCursor();
+    cursor.beginEditBlock();
+    cursor.insertFragment(QTextDocumentFragment(&tempDoc));
+    cursor.endEditBlock();
+    setTextCursor(cursor);
+    return true;
+}
+
+bool DocumentEditor::insertMergedHtml(const QString& html)
+{
+    if (html.isEmpty())
+        return false;
+
+    QTextDocument tempDoc;
+    tempDoc.setHtml(html);
+
+    // Replace source font family, size, and text color on every run
+    // (root frame and nested frames such as tables) with the
+    // destination formatting at the cursor. Explicitly setting (not
+    // clearing) is required: QTextCursor::setCharFormat merges the
+    // given format over the selection, so cleared properties would
+    // keep their source values. Other character formatting (bold,
+    // italic, ...) and document structure (lists, tables) survive.
+    const QTextCharFormat destFmt = textCursor().charFormat();
+    QTextCursor tempCursor(&tempDoc);
+    tempCursor.beginEditBlock();
+    const auto stripFragments = [&tempCursor, &destFmt](auto&& self, QTextFrame* frame) -> void {
+        for (QTextFrame::iterator fit = frame->begin(); !fit.atEnd(); ++fit)
+        {
+            if (QTextFrame* child = fit.currentFrame())
+            {
+                self(self, child);
+                continue;
+            }
+            const QTextBlock block = fit.currentBlock();
+            if (!block.isValid())
+                continue;
+            for (QTextBlock::iterator bit = block.begin(); !bit.atEnd(); ++bit)
+            {
+                const QTextFragment fragment = bit.fragment();
+                if (!fragment.isValid() || fragment.length() == 0)
+                    continue;
+                QTextCharFormat fmt = fragment.charFormat();
+                fmt.setFontFamilies(destFmt.fontFamilies().toStringList());
+                fmt.setFontPointSize(destFmt.fontPointSize());
+                fmt.setForeground(destFmt.foreground());
+                tempCursor.setPosition(fragment.position());
+                tempCursor.setPosition(fragment.position() + fragment.length(),
+                    QTextCursor::KeepAnchor);
+                tempCursor.setCharFormat(fmt);
+            }
+        }
+    };
+    stripFragments(stripFragments, tempDoc.rootFrame());
+    tempCursor.endEditBlock();
+
+    QTextCursor cursor = textCursor();
+    cursor.beginEditBlock();
+    cursor.insertFragment(QTextDocumentFragment(&tempDoc));
+    cursor.endEditBlock();
+    setTextCursor(cursor);
+    return true;
+}
+
+// ============================================================
 // Case
 // ============================================================
 

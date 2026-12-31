@@ -81,6 +81,8 @@ public:
     QAction* copyAction() const;
     QAction* pasteAction() const;
     QAction* pasteTextAction() const;
+    QAction* pasteMergeFormattingAction() const;
+    QAction* pasteMarkdownAction() const;
     QAction* pasteImageAction() const;
     QAction* deleteAction() const;
     QAction* selectAllAction() const;
@@ -244,6 +246,8 @@ private:
     QAction* m_copyAction = nullptr;
     QAction* m_pasteAction = nullptr;
     QAction* m_pasteTextAction = nullptr;
+    QAction* m_pasteMergeFormattingAction = nullptr;
+    QAction* m_pasteMarkdownAction = nullptr;
     QAction* m_pasteImageAction = nullptr;
     QAction* m_deleteAction = nullptr;
     QAction* m_selectAllAction = nullptr;

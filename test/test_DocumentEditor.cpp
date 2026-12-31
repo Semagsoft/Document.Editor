@@ -743,6 +743,66 @@ private slots:
         }
         QVERIFY(foundScaled);
     }
+
+    void testInsertMarkdownProducesFormattedText()
+    {
+        DocumentEditor editor;
+
+        QVERIFY(!editor.insertMarkdown(QString()));
+        QVERIFY(editor.insertMarkdown(QStringLiteral("**bold** plain")));
+
+        bool foundBold = false;
+        bool foundPlain = false;
+        for (QTextBlock block = editor.document()->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
+                const QString text = it.fragment().text();
+                if (text == QStringLiteral("bold"))
+                    foundBold = it.fragment().charFormat().font().weight() >= QFont::Bold;
+                if (text == QStringLiteral(" plain"))
+                    foundPlain = it.fragment().charFormat().font().weight() < QFont::Bold;
+            }
+        }
+        QVERIFY(foundBold);
+        QVERIFY(foundPlain);
+    }
+
+    void testInsertMergedHtmlTakesDestinationFormatting()
+    {
+        DocumentEditor editor;
+
+        // Destination: 10pt red text at the cursor.
+        QTextCursor cursor(editor.document());
+        QTextCharFormat dest;
+        dest.setFontPointSize(10);
+        dest.setForeground(QColor(Qt::red));
+        cursor.setCharFormat(dest);
+        editor.setTextCursor(cursor);
+
+        QVERIFY(!editor.insertMergedHtml(QString()));
+        QVERIFY(editor.insertMergedHtml(QStringLiteral(
+            "<span style=\"font-size:20pt; color:#0000ff;\"><b>merged</b></span>")));
+
+        bool found = false;
+        for (QTextBlock block = editor.document()->begin(); block.isValid(); block = block.next())
+        {
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
+                if (it.fragment().text() != QStringLiteral("merged"))
+                    continue;
+                found = true;
+                const QTextCharFormat fmt = it.fragment().charFormat();
+                // Source 20pt blue is replaced by destination 10pt red,
+                // while bold survives the merge.
+                QVERIFY2(qAbs(fmt.fontPointSize() - 10.0) < 0.5,
+                    "merged run should take destination point size");
+                QCOMPARE(fmt.foreground().color(), QColor(Qt::red));
+                QVERIFY(fmt.font().weight() >= QFont::Bold);
+            }
+        }
+        QVERIFY(found);
+    }
 };
 
 QTEST_MAIN(TestDocumentEditor)
