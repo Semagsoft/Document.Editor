@@ -196,9 +196,9 @@ StyleGallery::StyleGallery(ActionManager* actionManager, QWidget* parent)
     scrollArea->setWidget(scrollContent);
     outerLayout->addWidget(scrollArea);
 
-    // Minimum width wide enough to show about three thumbnails so the
+    // Minimum width wide enough to show about two thumbnails so the
     // gallery never collapses to nothing when the ribbon group narrows.
-    setMinimumWidth(244);
+    setMinimumWidth(140);
 }
 
 StyleGallery::~StyleGallery() = default;
