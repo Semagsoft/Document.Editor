@@ -27,7 +27,6 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QResizeEvent>
-#include <QSlider>
 #include <QStackedWidget>
 #include <QStyle>
 #include <QTabBar>
@@ -723,19 +722,13 @@ void RibbonBar::buildHomeTab()
 
     // ---- Editing ----
     auto* editing = buildGroup(page, tr("Editing"));
-    auto* editingLayout = new QVBoxLayout(editing);
+    auto* editingLayout = new QHBoxLayout(editing);
     editingLayout->setContentsMargins(4, 4, 4, 4);
     editingLayout->setSpacing(4);
-    auto* editingRow1 = new QHBoxLayout();
-    editingRow1->setSpacing(4);
-    editingRow1->addWidget(makeToolButton(m_actionManager->findAction()));
-    editingRow1->addWidget(makeToolButton(m_actionManager->replaceAction()));
-    editingLayout->addLayout(editingRow1);
-    auto* editingRow2 = new QHBoxLayout();
-    editingRow2->setSpacing(4);
-    editingRow2->addWidget(makeToolButton(m_actionManager->goToAction()));
-    editingRow2->addWidget(makeToolButton(m_actionManager->selectAllAction()));
-    editingLayout->addLayout(editingRow2);
+    editingLayout->addWidget(makeToolButton(m_actionManager->findAction(), true));
+    editingLayout->addWidget(makeToolButton(m_actionManager->replaceAction(), true));
+    editingLayout->addWidget(makeToolButton(m_actionManager->goToAction(), true));
+    editingLayout->addWidget(makeToolButton(m_actionManager->selectAllAction(), true));
     groupsLayout->addWidget(editing);
 
     // ---- Change Case ----
@@ -906,12 +899,6 @@ void RibbonBar::buildViewTab()
     zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomResetAction(), true));
     zoomBtnRow->addWidget(makeToolButton(m_actionManager->zoomInAction(), true));
     zoomLayout->addLayout(zoomBtnRow);
-
-    auto* zoomSliderRow = new QHBoxLayout();
-    zoomSliderRow->setSpacing(4);
-    zoomSliderRow->addWidget(m_actionManager->zoomSlider());
-    zoomSliderRow->addWidget(m_actionManager->zoomLabel());
-    zoomLayout->addLayout(zoomSliderRow);
 
     groupsLayout->addWidget(zoom);
 

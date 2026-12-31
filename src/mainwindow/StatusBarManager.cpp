@@ -21,9 +21,10 @@
 #include "StatusBarManager.h"
 
 #include <QLabel>
+#include <QSlider>
 #include <QStatusBar>
 
-StatusBarManager::StatusBarManager(QStatusBar* statusBar, QObject* parent)
+StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QObject* parent)
     : QObject(parent), m_statusBar(statusBar)
 {
     m_lineColLabel = new QLabel(QStringLiteral(" Line: 1 of 1 | Col: 1 of 1 "));
@@ -45,6 +46,10 @@ StatusBarManager::StatusBarManager(QStatusBar* statusBar, QObject* parent)
     m_zoomLabel = new QLabel(QStringLiteral(" 100% "));
     m_zoomLabel->setMinimumWidth(60);
     m_statusBar->addPermanentWidget(m_zoomLabel);
+
+    m_zoomSlider = zoomSlider;
+    if (m_zoomSlider)
+        m_statusBar->addPermanentWidget(m_zoomSlider);
 
     m_autosaveLabel = new QLabel(QStringLiteral(" "));
     m_autosaveLabel->setMinimumWidth(120);

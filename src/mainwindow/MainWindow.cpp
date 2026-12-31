@@ -297,7 +297,6 @@ MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent) : QMainWin
         slider->blockSignals(true);
         slider->setValue(pct);
         slider->blockSignals(false);
-        m_actionManager->zoomLabel()->setText(QStringLiteral(" %1%").arg(pct));
         m_statusBarManager->setZoomLevel(pct);
         applyRulerToTabs();
     });
@@ -607,7 +606,7 @@ void MainWindow::removeMdiAreaFromSplitter(QMdiArea* mdiArea)
 
 void MainWindow::createStatusBar()
 {
-    m_statusBarManager = new StatusBarManager(statusBar(), this);
+    m_statusBarManager = new StatusBarManager(statusBar(), m_actionManager->zoomSlider(), this);
 }
 
 void MainWindow::createRibbonBar()
@@ -1303,6 +1302,14 @@ void MainWindow::connectViewActions()
         if (auto* e = currentEditor())
         {
             m_zoomPendingLevel = 1.0;
+            m_zoomPendingEditor = e;
+            m_zoomDebounceTimer->start();
+        }
+    });
+    connect(m_actionManager->zoomSlider(), &QSlider::valueChanged, this, [this](int value) {
+        if (auto* e = currentEditor())
+        {
+            m_zoomPendingLevel = value / 100.0;
             m_zoomPendingEditor = e;
             m_zoomDebounceTimer->start();
         }

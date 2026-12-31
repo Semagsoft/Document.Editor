@@ -24,13 +24,14 @@
 
 class QStatusBar;
 class QLabel;
+class QSlider;
 
 class StatusBarManager : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit StatusBarManager(QStatusBar* statusBar, QObject* parent = nullptr);
+    explicit StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QObject* parent = nullptr);
 
     void setLineColumn(int line, int column, int totalLines, int totalColumns);
     void setPage(int page, int totalPages);
@@ -46,5 +47,6 @@ private:
     QLabel* m_wordCountLabel = nullptr;
     QLabel* m_fileSizeLabel = nullptr;
     QLabel* m_zoomLabel = nullptr;
+    QSlider* m_zoomSlider = nullptr;
     QLabel* m_autosaveLabel = nullptr;
 };

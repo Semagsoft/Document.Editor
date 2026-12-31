@@ -159,7 +159,6 @@ public:
     QAction* zoomOutAction() const;
     QAction* zoomResetAction() const;
     QSlider* zoomSlider() const;
-    QLabel* zoomLabel() const;
     QAction* showRulerAction() const;
     QAction* showStatusBarAction() const;
     QAction* splitPaneAction() const;
@@ -323,7 +322,6 @@ private:
     QAction* m_zoomOutAction = nullptr;
     QAction* m_zoomResetAction = nullptr;
     QSlider* m_zoomSlider = nullptr;
-    QLabel* m_zoomLabel = nullptr;
     QAction* m_showRulerAction = nullptr;
     QAction* m_showStatusBarAction = nullptr;
     QAction* m_splitPaneAction = nullptr;

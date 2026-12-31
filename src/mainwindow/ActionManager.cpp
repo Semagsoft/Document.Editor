@@ -448,10 +448,6 @@ QSlider* ActionManager::zoomSlider() const
 {
     return m_zoomSlider;
 }
-QLabel* ActionManager::zoomLabel() const
-{
-    return m_zoomLabel;
-}
 QAction* ActionManager::showRulerAction() const
 {
     return m_showRulerAction;
@@ -889,8 +885,6 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_zoomSlider->setRange(10, 500);
     m_zoomSlider->setValue(100);
     m_zoomSlider->setFixedWidth(120);
-
-    m_zoomLabel = new QLabel(QStringLiteral(" 100%"));
 }
 
 void ActionManager::setupIcons()
@@ -1077,8 +1071,6 @@ void ActionManager::setupToolBars(QMainWindow* mainWindow)
     m_zoomToolBar->addWidget(m_zoomSlider);
 
     m_zoomToolBar->addAction(m_zoomInAction);
-
-    m_zoomToolBar->addWidget(m_zoomLabel);
 }
 
 void ActionManager::updateEditorActions(
@@ -1192,7 +1184,7 @@ void ActionManager::updateEditorActions(
         m_zoomSlider->blockSignals(true);
         m_zoomSlider->setValue(pct);
         m_zoomSlider->blockSignals(false);
-        m_zoomLabel->setText(QStringLiteral(" %1%").arg(pct));
+        statusBarManager->setZoomLevel(pct);
 
         const QString name = editor->documentName();
         if (name.isEmpty())
@@ -1232,6 +1224,6 @@ void ActionManager::updateEditorActions(
         m_zoomSlider->blockSignals(true);
         m_zoomSlider->setValue(100);
         m_zoomSlider->blockSignals(false);
-        m_zoomLabel->setText(QStringLiteral(" 100%"));
+        statusBarManager->setZoomLevel(100);
     }
 }
