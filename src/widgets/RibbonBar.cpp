@@ -32,6 +32,7 @@
 #include <QStyle>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -40,9 +41,11 @@
 #include <QFile>
 #include <QFontMetrics>
 #include <QFrame>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QLabel>
 #include <QMenu>
+#include <QStringList>
 
 // Uniform height of every ribbon group on every tab: tallest group
 // (Paragraph, 3 compact rows / Font combo + 2 rows) plus title inset.
@@ -67,6 +70,43 @@ static QIcon icon(const QString& name)
     if (found)
         return result;
     return QIcon(QStringLiteral(":/icons/%1.svg").arg(name));
+}
+
+// Word-wrap a ribbon label into lines no wider than maxLineWidth (a single
+// word longer than that stays on its own line and widens the button instead
+// of being elided). Existing '\n' breaks are preserved.
+static QStringList wrapButtonLabel(const QString& label, const QFontMetrics& fm, int maxLineWidth)
+{
+    QStringList lines;
+    const QStringList segments = label.split(QLatin1Char('\n'));
+    for (const QString& segment : segments)
+    {
+        const QStringList words = segment.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        if (words.isEmpty())
+        {
+            lines.append(QString());
+            continue;
+        }
+        QString current;
+        for (const QString& word : words)
+        {
+            if (current.isEmpty())
+            {
+                current = word;
+            }
+            else if (fm.horizontalAdvance(current + QLatin1Char(' ') + word) <= maxLineWidth)
+            {
+                current += QLatin1Char(' ') + word;
+            }
+            else
+            {
+                lines.append(current);
+                current = word;
+            }
+        }
+        lines.append(current);
+    }
+    return lines;
 }
 
 // Menu-style action text ("&Underline", "&Find...") -> ribbon label.
@@ -141,26 +181,20 @@ void RibbonBar::buildRibbon()
     m_tabWidget->setDocumentMode(true);
     m_tabWidget->setElideMode(Qt::ElideRight);
     connect(m_tabWidget, &QTabWidget::currentChanged, this, [this](int) { applyCollapse(); });
-    // Clicking a main tab header dismisses the contextual overlay so the
-    // main tab's content becomes visible again, and the main tab becomes
-    // the only selected ribbon tab.
+    // Clicking a main tab header dismisses the contextual tab so the main
+    // tab's content becomes visible again, and the main tab becomes the
+    // only selected ribbon tab. dismissContextualTab() records the
+    // dismissal so the same context does not immediately reappear.
     connect(m_tabWidget->tabBar(), &QTabBar::currentChanged, this, [this]() {
-        setMainTabsDeselected(false);
-        if (m_contextStack)
-            m_contextStack->hide();
-        if (m_contextTabBar)
-            m_contextTabBar->hide();
+        dismissContextualTab();
     });
     // tabBarClicked also fires when the already-current main tab is clicked
     // (no currentChanged then), so transfer selection back from the
     // contextual tabs here too.
     connect(m_tabWidget->tabBar(), &QTabBar::tabBarClicked, this, [this](int index) {
-        if (m_contextStack && m_contextStack->isVisible())
+        if (isContextualShown())
         {
-            setMainTabsDeselected(false);
-            if (m_contextTabBar)
-                m_contextTabBar->hide();
-            m_contextStack->hide();
+            dismissContextualTab();
             m_tabWidget->setCurrentIndex(index);
         }
     });
@@ -172,23 +206,32 @@ void RibbonBar::buildRibbon()
     buildViewTab();
     buildHelpTab();
 
+    // Body host: the main tab widget spans both grid rows; row 0 is the
+    // main tab bar's row (the contextual tab bar overlays its right end)
+    // and row 1 is the content pane (the contextual stack covers it).
+    // Layout-managed overlay replaces the previous absolute setGeometry().
+    m_tabWidget->ensurePolished();
+    const int tabBarHeight = m_tabWidget->tabBar()->sizeHint().height();
+    m_bodyHost = new QWidget(this);
+    m_bodyHost->setObjectName(QStringLiteral("RibbonBodyHost"));
+    m_bodyLayout = new QGridLayout(m_bodyHost);
+    m_bodyLayout->setContentsMargins(0, 0, 0, 0);
+    m_bodyLayout->setSpacing(0);
+    m_bodyLayout->addWidget(m_tabWidget, 0, 0, 2, 1);
+    m_bodyLayout->setRowMinimumHeight(0, tabBarHeight);
+
     setupContextualTabBar();
 
     // Cap the tab widget at tab bar + body + page margins (4 top + 8
     // bottom). Without this the pane stretches taller than the groups,
     // leaving dead space above and below the ribbon groups.
-    m_tabWidget->ensurePolished();
-    const int tabBarHeight = m_tabWidget->tabBar()->sizeHint().height();
     m_tabWidget->setFixedHeight(tabBarHeight + kRibbonBodyHeight + 12);
 
-    // Keep the ribbon at a stable height whether the main tab widget or the
-    // contextual content stack is active. The stack is positioned absolutely
-    // (setGeometry) and doesn't contribute to layout size, so without this
-    // the ribbon would collapse to just the top strip when m_tabWidget is
-    // hidden for a contextual tab.
+    // Keep the ribbon at a stable height whether or not a contextual tab
+    // is active: the body host always contains the fixed-height tab widget.
     setFixedHeight(40 + tabBarHeight + kRibbonBodyHeight + 12);
 
-    mainLayout->addWidget(m_tabWidget);
+    mainLayout->addWidget(m_bodyHost);
 }
 
 void RibbonBar::buildAppButton()
@@ -282,8 +325,25 @@ QToolButton* RibbonBar::makeToolButton(
     {
         button->setIconSize(QSize(32, 32));
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        button->setText(label);
-        button->setFixedSize(68, 76);
+        // Wrap long labels onto multiple lines instead of letting the fixed
+        // 68px width elide them; the button grows to the widest line and,
+        // past two lines, taller by one line height each. Widen the wrap
+        // limit if needed to stay within three lines.
+        const QFontMetrics fm(button->font());
+        int maxLineWidth = 64;
+        QStringList lines = wrapButtonLabel(label, fm, maxLineWidth);
+        while (lines.size() > 3 && maxLineWidth < 160)
+        {
+            maxLineWidth += 24;
+            lines = wrapButtonLabel(label, fm, maxLineWidth);
+        }
+        int textWidth = 0;
+        for (const QString& line : lines)
+            textWidth = qMax(textWidth, fm.horizontalAdvance(line));
+        button->setText(lines.join(QLatin1Char('\n')));
+        const int width = qMax(68, textWidth + 12);
+        const int height = 76 + qMax(0, lines.size() - 2) * fm.lineSpacing();
+        button->setFixedSize(width, height);
     }
     else if (iconOnly)
     {
@@ -425,7 +485,6 @@ void RibbonBar::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     applyCollapse();
-    updateContextualGeometry();
 }
 
 void RibbonBar::setGroupIconOnly(const GroupInfo& info, bool iconOnly)
@@ -486,9 +545,13 @@ int RibbonBar::pageGroupsWidth(const QList<GroupInfo*>& groups) const
 
 void RibbonBar::applyCollapse()
 {
-    if (!m_tabWidget)
-        return;
-    QWidget* page = m_tabWidget->currentWidget();
+    // Collapse whichever page is actually on show: the contextual page
+    // while a contextual tab covers the pane, otherwise the main tab's.
+    QWidget* page = nullptr;
+    if (isContextualShown())
+        page = m_contextStack->currentWidget();
+    else if (m_tabWidget)
+        page = m_tabWidget->currentWidget();
     if (!page)
         return;
 
@@ -718,8 +781,7 @@ void RibbonBar::buildInsertTab()
     auto* pagesLayout = new QVBoxLayout(pages);
     pagesLayout->setContentsMargins(4, 4, 4, 4);
     pagesLayout->setSpacing(4);
-    auto* pageBreakBtn = makeToolButton(
-        m_actionManager->insertPageBreakAction(), true, QStringLiteral("Page\nBreak"));
+    auto* pageBreakBtn = makeToolButton(m_actionManager->insertPageBreakAction(), true);
     pagesLayout->addWidget(pageBreakBtn);
     groupsLayout->addWidget(pages);
 
@@ -759,8 +821,7 @@ void RibbonBar::buildInsertTab()
     textLayout->addWidget(makeToolButton(m_actionManager->insertTimeAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertHeaderAction(), true));
     textLayout->addWidget(makeToolButton(m_actionManager->insertFooterAction(), true));
-    auto* horizontalLineBtn = makeToolButton(
-        m_actionManager->insertHorizontalLineAction(), true, QStringLiteral("Horizontal\nLine"));
+    auto* horizontalLineBtn = makeToolButton(m_actionManager->insertHorizontalLineAction(), true);
     textLayout->addWidget(horizontalLineBtn);
     textLayout->addWidget(makeToolButton(m_actionManager->insertVideoAction(), true));
     groupsLayout->addWidget(text);
@@ -1046,17 +1107,20 @@ void RibbonBar::setupContextualTabBar()
     m_shapePage = buildShapeTab();
     m_chartPage = buildChartTab();
 
-    // Contextual tab bar sits in the top-right of the ribbon.
-    m_contextTabBar = new QTabBar(this);
+    // Contextual tab bar sits in the top-right of the main tab bar's row,
+    // overlaid via the body grid (no absolute positioning).
+    m_contextTabBar = new QTabBar(m_bodyHost);
     m_contextTabBar->setObjectName(QStringLiteral("RibbonContextualTabBar"));
     m_tableTabIndex = m_contextTabBar->addTab(tr("Table"));
     m_imageTabIndex = m_contextTabBar->addTab(tr("Image"));
     m_shapeTabIndex = m_contextTabBar->addTab(tr("Shape"));
     m_chartTabIndex = m_contextTabBar->addTab(tr("Chart"));
     m_contextTabBar->hide();
+    m_bodyLayout->addWidget(m_contextTabBar, 0, 0, Qt::AlignTop | Qt::AlignRight);
 
-    // Stacked widget holds the four contextual pages.
-    m_contextStack = new QStackedWidget(this);
+    // Stacked widget holds the four contextual pages and covers only the
+    // main content pane (grid row 1), leaving the main tab bar visible.
+    m_contextStack = new QStackedWidget(m_bodyHost);
     m_contextStack->setObjectName(QStringLiteral("RibbonContextualStack"));
     m_tablePage->setObjectName(QStringLiteral("RibbonContextualPageTable"));
     m_imagePage->setObjectName(QStringLiteral("RibbonContextualPageImage"));
@@ -1067,29 +1131,14 @@ void RibbonBar::setupContextualTabBar()
     m_contextStack->addWidget(m_shapePage);
     m_contextStack->addWidget(m_chartPage);
     m_contextStack->hide();
+    m_bodyLayout->addWidget(m_contextStack, 1, 0);
 
     connect(m_contextTabBar,
         &QTabBar::currentChanged,
         m_contextStack,
         qOverload<int>(&QStackedWidget::setCurrentIndex));
-}
-
-void RibbonBar::updateContextualGeometry()
-{
-    if (!m_contextTabBar || !m_contextStack)
-        return;
-
-    const int topStripHeight = 40; // matches RibbonTopStrip::fixedHeight
-    const int tabBarHeight = m_contextTabBar->sizeHint().height();
-    const int barWidth = 170; // enough for "Table"/"Image"/"Shape"/"Chart" labels
-
-    // Contextual tab header stays pinned to the top-right.
-    m_contextTabBar->setGeometry(width() - barWidth, topStripHeight, barWidth, tabBarHeight);
-
-    // Contextual content takes the full ribbon body width, same as the
-    // main tabs' content pane. It sits directly below the top strip +
-    // contextual header height.
-    m_contextStack->setGeometry(0, topStripHeight + tabBarHeight, width(), kRibbonBodyHeight);
+    connect(
+        m_contextStack, &QStackedWidget::currentChanged, this, [this](int) { applyCollapse(); });
 }
 
 void RibbonBar::setTableTabVisible(bool visible)
@@ -1125,73 +1174,110 @@ void RibbonBar::updateContextualVisibility()
     // registered; only the active header shows via setTabVisible.
     QWidget* targetPage = nullptr;
     int targetIndex = -1;
+    QString contextType;
     if (m_tableContextActive)
     {
         targetPage = m_tablePage;
         targetIndex = m_tableTabIndex;
+        contextType = QStringLiteral("table");
     }
     else if (m_shapeContextActive)
     {
         targetPage = m_shapePage;
         targetIndex = m_shapeTabIndex;
+        contextType = QStringLiteral("shape");
     }
     else if (m_chartContextActive)
     {
         targetPage = m_chartPage;
         targetIndex = m_chartTabIndex;
+        contextType = QStringLiteral("chart");
     }
     else if (m_imageContextActive)
     {
         targetPage = m_imagePage;
         targetIndex = m_imageTabIndex;
+        contextType = QStringLiteral("image");
     }
 
-    if (!targetPage)
+    // A dismissal (user clicked a main tab) suppresses only the dismissed
+    // target; any change of context — leaving it entirely or switching to
+    // a different type — clears the dismissal and may show a tab again.
+    if (m_contextDismissed && targetIndex != m_dismissedTabIndex)
+        m_contextDismissed = false;
+
+    if (!targetPage || m_contextDismissed)
     {
-        // No contextual tab selected: restore the main tabs' selection.
+        // No contextual tab shown: restore the main tabs' selection.
         setMainTabsDeselected(false);
-        m_contextTabBar->setProperty("contextType", QString());
-        m_contextTabBar->style()->unpolish(m_contextTabBar);
-        m_contextTabBar->style()->polish(m_contextTabBar);
+        if (!targetPage)
+        {
+            m_contextTabBar->setProperty("contextType", QString());
+            m_contextTabBar->style()->unpolish(m_contextTabBar);
+            m_contextTabBar->style()->polish(m_contextTabBar);
+        }
         m_contextTabBar->hide();
         m_contextStack->hide();
+        return;
     }
-    else
+
+    // The contextual tab is the only selected ribbon tab.
+    setMainTabsDeselected(true);
+    // Reveal and select the target first, so hiding the other tabs
+    // cannot leave the bar with no current tab.
+    if (targetIndex >= 0)
     {
-        // The contextual tab is the only selected ribbon tab.
-        setMainTabsDeselected(true);
-        // Reveal and select the target first, so hiding the other tabs
-        // cannot leave the bar with no current tab.
-        if (targetIndex >= 0)
-        {
-            m_contextTabBar->setTabVisible(targetIndex, true);
-            m_contextTabBar->setCurrentIndex(targetIndex);
-        }
-        // Hide every non-target contextual tab.
-        for (int i = 0; i < m_contextTabBar->count(); ++i)
-        {
-            if (i != targetIndex)
-                m_contextTabBar->setTabVisible(i, false);
-        }
-        // Tag the bar with the active context type so the theme QSS can
-        // paint each contextual tab with its own color.
-        QString contextType;
-        if (targetPage == m_tablePage)
-            contextType = QStringLiteral("table");
-        else if (targetPage == m_shapePage)
-            contextType = QStringLiteral("shape");
-        else if (targetPage == m_chartPage)
-            contextType = QStringLiteral("chart");
-        else if (targetPage == m_imagePage)
-            contextType = QStringLiteral("image");
-        m_contextTabBar->setProperty("contextType", contextType);
-        m_contextTabBar->style()->unpolish(m_contextTabBar);
-        m_contextTabBar->style()->polish(m_contextTabBar);
-        m_contextTabBar->show();
-        m_contextStack->show();
-        m_contextStack->setCurrentWidget(targetPage);
+        m_contextTabBar->setTabVisible(targetIndex, true);
+        m_contextTabBar->setCurrentIndex(targetIndex);
     }
-    updateContextualGeometry();
+    // Hide every non-target contextual tab.
+    for (int i = 0; i < m_contextTabBar->count(); ++i)
+    {
+        if (i != targetIndex)
+            m_contextTabBar->setTabVisible(i, false);
+    }
+    // Tag the bar with the active context type so the theme QSS can
+    // paint each contextual tab with its own color.
+    m_contextTabBar->setProperty("contextType", contextType);
+    m_contextTabBar->style()->unpolish(m_contextTabBar);
+    m_contextTabBar->style()->polish(m_contextTabBar);
+    m_contextTabBar->show();
+    m_contextTabBar->raise();
+    m_contextStack->show();
+    m_contextStack->raise();
+    m_contextStack->setCurrentWidget(targetPage);
+    if (m_bodyLayout)
+        m_bodyLayout->activate();
+    // The contextual page's container width settles after layout
+    // activation; collapse it once the layout pass has run.
+    QTimer::singleShot(0, this, &RibbonBar::applyCollapse);
+}
+
+bool RibbonBar::isContextualShown() const
+{
+    return m_contextStack && m_contextStack->isVisible();
+}
+
+void RibbonBar::dismissContextualTab()
+{
+    if (!isContextualShown())
+        return;
+    m_dismissedTabIndex = m_contextTabBar ? m_contextTabBar->currentIndex() : -1;
+    m_contextDismissed = true;
+    updateContextualVisibility();
+}
+
+void RibbonBar::refreshContextualState()
+{
+    // Pull the editor's current context (rather than trusting edge signals
+    // from a previous document) and clear any dismissal.
+    m_contextDismissed = false;
+    m_dismissedTabIndex = -1;
+    m_tableContextActive = m_currentEditor && m_currentEditor->inTable();
+    m_imageContextActive = m_currentEditor && m_currentEditor->onImage();
+    m_shapeContextActive = m_currentEditor && m_currentEditor->onShape();
+    m_chartContextActive = m_currentEditor && m_currentEditor->onChart();
+    updateContextualVisibility();
 }
 
 void RibbonBar::setMainTabsDeselected(bool deselected)
@@ -1221,4 +1307,5 @@ void RibbonBar::setMainTabsDeselected(bool deselected)
 void RibbonBar::setCurrentEditor(DocumentEditor* editor)
 {
     m_currentEditor = editor;
+    refreshContextualState();
 }

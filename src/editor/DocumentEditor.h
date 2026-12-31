@@ -102,6 +102,13 @@ public:
     // stored as QTextImageFormat, so isImageFormat() returns true for each.
     void resetImageSize();
 
+    // Current contextual-tab state, so RibbonBar can query it when the
+    // active editor changes instead of relying only on edge signals.
+    bool inTable() const;
+    bool onImage() const;
+    bool onShape() const;
+    bool onChart() const;
+
     // Formatting toggles
     void toggleBold();
     void toggleItalic();

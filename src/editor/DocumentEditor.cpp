@@ -284,25 +284,32 @@ void DocumentEditor::connectDocumentSignals()
 
         // Contextual tab detection: table / shape / chart / image under the cursor.
         QTextCursor cursor = textCursor();
+
+        // Table context follows the cursor even with a text selection, so
+        // selecting text inside a table keeps the Table tab available.
+        const bool inTable = (cursor.currentTable() != nullptr);
+        if (inTable != m_inTable)
+        {
+            m_inTable = inTable;
+            emit tableContextChanged(inTable);
+        }
+
         if (!cursor.hasSelection())
         {
-            QTextTable* table = cursor.currentTable();
-            bool inTable = (table != nullptr);
-            if (inTable != m_inTable)
-            {
-                m_inTable = inTable;
-                emit tableContextChanged(inTable);
-            }
-
             const QTextCharFormat fmt = cursor.charFormat();
             const bool isImage = fmt.isImageFormat();
             const QVariant userProp = fmt.property(QTextFormat::UserProperty);
             const QString userPropStr = userProp.isValid() ? userProp.toString() : QString();
+            const QString imageName = isImage ? fmt.toImageFormat().name() : QString();
 
-            // Shapes and charts are tagged via UserProperty when inserted
-            // (see InsertService). Regular images carry no tag.
-            bool onShape = (userPropStr == QStringLiteral("shape"));
-            bool onChart = isImage && userProp.isValid() && userPropStr != QStringLiteral("shape");
+            // Shapes are tagged via UserProperty when inserted (see
+            // InsertService). Charts carry a "chart_<uuid>" resource name
+            // and a chart-type UserProperty ("Pie Chart", ...); regular
+            // images carry neither. All require an actual image format.
+            const bool onShape = isImage && (userPropStr == QStringLiteral("shape"));
+            const bool onChart = isImage && !onShape &&
+                (imageName.startsWith(QStringLiteral("chart_")) ||
+                    userPropStr.endsWith(QStringLiteral("Chart")));
 
             if (onShape != m_onShape)
             {
@@ -324,12 +331,8 @@ void DocumentEditor::connectDocumentSignals()
         }
         else
         {
-            // A text selection clears contextual state.
-            if (m_inTable)
-            {
-                m_inTable = false;
-                emit tableContextChanged(false);
-            }
+            // A text selection clears image/shape/chart context (the cursor
+            // is no longer "on" a single object), but not table context.
             if (m_onImage)
             {
                 m_onImage = false;
@@ -673,6 +676,26 @@ void DocumentEditor::resetImageSize()
     fmt.setWidth(0);
     fmt.setHeight(0);
     cursor.mergeCharFormat(fmt);
+}
+
+bool DocumentEditor::inTable() const
+{
+    return m_inTable;
+}
+
+bool DocumentEditor::onImage() const
+{
+    return m_onImage;
+}
+
+bool DocumentEditor::onShape() const
+{
+    return m_onShape;
+}
+
+bool DocumentEditor::onChart() const
+{
+    return m_onChart;
 }
 
 int DocumentEditor::lineCount() const

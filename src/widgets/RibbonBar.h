@@ -27,6 +27,7 @@
 #include <QWidget>
 class ActionManager;
 class QHBoxLayout;
+class QGridLayout;
 class QTabBar;
 class QStackedWidget;
 class QTabWidget;
@@ -91,10 +92,15 @@ private:
     QHash<QToolButton*, ButtonInfo> m_buttonInfo;
     QList<GroupInfo> m_groups;
 
-    // Contextual tabs: positioned in the top-right of the ribbon, shown only
-    // when the cursor is in a table or on an image.
+    // Contextual tabs: shown only when the cursor is in a table or on an
+    // image/shape/chart. Both widgets live in m_bodyLayout overlaid on the
+    // main tab widget: the tab bar in the main tab bar's row (top-right),
+    // the stack over the main content pane only, so the main tab headers
+    // stay visible/clickable while a contextual tab is active.
     QTabBar* m_contextTabBar = nullptr;
     QStackedWidget* m_contextStack = nullptr;
+    QWidget* m_bodyHost = nullptr;
+    QGridLayout* m_bodyLayout = nullptr;
     QWidget* m_tablePage = nullptr;
     QWidget* m_imagePage = nullptr;
     QWidget* m_shapePage = nullptr;
@@ -107,6 +113,11 @@ private:
     bool m_imageContextActive = false;
     bool m_shapeContextActive = false;
     bool m_chartContextActive = false;
+    // Set when the user clicks a main tab while a contextual tab is shown:
+    // suppresses re-showing that same context until the context changes
+    // (leaves/re-enters, or switches to a different type).
+    bool m_contextDismissed = false;
+    int m_dismissedTabIndex = -1;
 
     DocumentEditor* m_currentEditor = nullptr;
 
@@ -119,8 +130,10 @@ private:
     void buildRibbon();
     void buildAppButton();
     void setupContextualTabBar();
-    void updateContextualGeometry();
     void updateContextualVisibility();
+    void refreshContextualState();
+    void dismissContextualTab();
+    bool isContextualShown() const;
     void setMainTabsDeselected(bool deselected);
 
     QWidget* buildTabPage();
