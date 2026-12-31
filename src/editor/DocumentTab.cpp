@@ -140,6 +140,13 @@ DocumentTab::DocumentTab(const QString& title, QWidget* parent)
             emit pageChanged(m_editor->currentPage(), count);
     });
 
+    // Zoom rescales the editor widget even when the page count is
+    // unchanged, so the fixed-size scroll container must follow.
+    connect(m_editor, &DocumentEditor::zoomChanged, this, [this]() {
+        updatePageContainerSize();
+        syncRuler();
+    });
+
     connect(
         m_editor, &DocumentEditor::tableContextChanged, this, &DocumentTab::tableContextChanged);
     connect(

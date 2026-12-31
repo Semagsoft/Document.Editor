@@ -218,6 +218,41 @@ private slots:
         QCOMPARE(editor.zoomLevel(), 0.1);
     }
 
+    void testZoomScalesPageGeometry()
+    {
+        DocumentEditor editor;
+        editor.setPageWidth(400);
+        editor.setPageHeight(300);
+        editor.setPageMargins(QMarginsF(20, 20, 20, 20));
+
+        QTextCursor cursor(editor.document());
+        QTextCharFormat fmt;
+        fmt.setFontPointSize(10);
+        for (int i = 0; i < 100; ++i)
+            cursor.insertText(QStringLiteral("line %1\n").arg(i), fmt);
+        editor.refreshStats();
+
+        const int pagesAt100 = editor.pageCount();
+        QVERIFY(pagesAt100 > 1);
+        QCOMPARE(editor.width(), 400);
+        QVERIFY(editor.height() >= pagesAt100 * 300 - 1);
+
+        // Pages scale with the zoom, like the ruler: display width and
+        // sheet height double, while the logical page size does not.
+        editor.setZoomLevel(2.0);
+        QCOMPARE(editor.width(), 800);
+        QCOMPARE(editor.pageWidth(), 400.0);
+        QCOMPARE(editor.pageHeight(), 300.0);
+        QCOMPARE(editor.pageCount(), pagesAt100);
+        QVERIFY(editor.height() >= pagesAt100 * 600 - 1);
+
+        // Zooming back restores the 100% geometry.
+        editor.setZoomLevel(1.0);
+        QCOMPARE(editor.width(), 400);
+        QCOMPARE(editor.pageCount(), pagesAt100);
+        QVERIFY(editor.height() >= pagesAt100 * 300 - 1);
+    }
+
     void testWordCount()
     {
         DocumentEditor editor;

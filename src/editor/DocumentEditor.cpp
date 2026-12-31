@@ -238,7 +238,7 @@ void DocumentEditor::paintEvent(QPaintEvent* event)
     // visible against the dark page background.
     p.setPen(m_darkMode ? QColor(80, 80, 80) : QColor(190, 190, 190));
     const QRect visible = event->rect();
-    const int pageH = qRound(m_pageSize.height());
+    const int pageH = qRound(displayPageHeight());
     const int firstPage = qMax(0, visible.top() / pageH);
     const int lastPage = qMin(m_cachedPageCount - 1, visible.bottom() / pageH);
     for (int page = firstPage; page <= lastPage; ++page)
@@ -410,11 +410,15 @@ QMarginsF DocumentEditor::pageMargins() const
 void DocumentEditor::setPageMargins(const QMarginsF& margins)
 {
     m_pageMargins = margins;
+    // Root-frame margins live in on-screen layout coordinates, so they
+    // are written scaled by zoom; m_pageMargins remains the logical
+    // source of truth for print/export.
+    const QMarginsF scaled = displayPageMargins();
     QTextFrameFormat frameFmt = document()->rootFrame()->frameFormat();
-    frameFmt.setLeftMargin(margins.left());
-    frameFmt.setRightMargin(margins.right());
-    frameFmt.setTopMargin(margins.top());
-    frameFmt.setBottomMargin(margins.bottom());
+    frameFmt.setLeftMargin(scaled.left());
+    frameFmt.setRightMargin(scaled.right());
+    frameFmt.setTopMargin(scaled.top());
+    frameFmt.setBottomMargin(scaled.bottom());
     document()->rootFrame()->setFrameFormat(frameFmt);
     adjustManualBreakPadding();
     updatePagination();
@@ -456,14 +460,51 @@ void DocumentEditor::setDarkMode(bool dark)
     update();
 }
 
+qreal DocumentEditor::displayPageWidth() const
+{
+    return m_pageSize.width() * m_zoomLevel;
+}
+
+qreal DocumentEditor::displayPageHeight() const
+{
+    return m_pageSize.height() * m_zoomLevel;
+}
+
+QMarginsF DocumentEditor::displayPageMargins() const
+{
+    return QMarginsF(m_pageMargins.left() * m_zoomLevel, m_pageMargins.top() * m_zoomLevel,
+        m_pageMargins.right() * m_zoomLevel, m_pageMargins.bottom() * m_zoomLevel);
+}
+
 void DocumentEditor::applyPageSize()
 {
     if (m_pageSize.width() <= 0 || m_pageSize.height() <= 0)
         return;
+    // Keep the document's own page size logical: converters read it when
+    // saving, and zoom must not change the saved/print page size. Only
+    // the on-screen geometry (wrap width, widget width, root margins)
+    // is scaled by zoom.
     document()->setPageSize(m_pageSize);
+    const QMarginsF scaledMargins = displayPageMargins();
+    QTextFrameFormat frameFmt = document()->rootFrame()->frameFormat();
+    // Only rewrite the frame format when the scaled margins actually
+    // differ: setting it emits textChanged, which would mark a freshly
+    // constructed (or loaded) document as modified.
+    const auto differs = [](qreal a, qreal b) { return qAbs(a - b) > 1e-9; };
+    if (differs(frameFmt.leftMargin(), scaledMargins.left())
+        || differs(frameFmt.rightMargin(), scaledMargins.right())
+        || differs(frameFmt.topMargin(), scaledMargins.top())
+        || differs(frameFmt.bottomMargin(), scaledMargins.bottom()))
+    {
+        frameFmt.setLeftMargin(scaledMargins.left());
+        frameFmt.setRightMargin(scaledMargins.right());
+        frameFmt.setTopMargin(scaledMargins.top());
+        frameFmt.setBottomMargin(scaledMargins.bottom());
+        document()->rootFrame()->setFrameFormat(frameFmt);
+    }
     setLineWrapMode(QTextEdit::FixedPixelWidth);
-    setLineWrapColumnOrWidth(qRound(m_pageSize.width()));
-    setFixedWidth(qRound(m_pageSize.width()));
+    setLineWrapColumnOrWidth(qRound(displayPageWidth()));
+    setFixedWidth(qRound(displayPageWidth()));
     updatePagination();
 }
 
@@ -527,6 +568,18 @@ void DocumentEditor::setZoomLevel(qreal level)
     scaleFragments(scaleFragments, doc->rootFrame());
 
     editCursor.endEditBlock();
+
+    // Rescale the on-screen page geometry (wrap width, widget size,
+    // root margins, pagination, sheet rules) to the new zoom so the
+    // pages grow/shrink with the text instead of staying at the
+    // logical size. Manual-break padding is re-derived in the new
+    // layout coordinates (stripPageBreakPadding inside subtracts the
+    // padding recorded at the previous zoom).
+    applyPageSize();
+    adjustManualBreakPadding();
+    updatePagination();
+    viewport()->update();
+    emit zoomChanged(m_zoomLevel);
 }
 
 void DocumentEditor::setBaseFont(const QFont& font)
@@ -1026,9 +1079,10 @@ void DocumentEditor::updatePagination()
     if (!doc || m_pageSize.height() <= 0)
         return;
 
-    const qreal pageH = m_pageSize.height();
-    const qreal top = m_pageMargins.top();
-    const qreal bottom = m_pageMargins.bottom();
+    const qreal pageH = displayPageHeight();
+    const QMarginsF scaledMargins = displayPageMargins();
+    const qreal top = scaledMargins.top();
+    const qreal bottom = scaledMargins.bottom();
     auto* layout = doc->documentLayout();
     if (!layout)
         return;
@@ -1157,6 +1211,12 @@ void DocumentEditor::printDocument(QPrinter* printer)
 {
     if (!printer)
         return;
+    // Print at 100% zoom: the layout is modeled in logical 96-DPI
+    // pixels and the per-page clips below use logical page geometry.
+    // Rendering at any other zoom would clip/scale the output.
+    const qreal savedZoom = m_zoomLevel;
+    if (!qFuzzyCompare(savedZoom, 1.0))
+        setZoomLevel(1.0);
     adjustManualBreakPadding();
     updatePagination();
 
@@ -1177,6 +1237,8 @@ void DocumentEditor::printDocument(QPrinter* printer)
         painter.restore();
     }
     painter.end();
+    if (!qFuzzyCompare(savedZoom, 1.0))
+        setZoomLevel(savedZoom);
 }
 
 void DocumentEditor::adjustManualBreakPadding()
@@ -1190,9 +1252,10 @@ void DocumentEditor::adjustManualBreakPadding()
     // Start from unpadded metrics so user top margins are recovered exactly.
     stripPageBreakPadding();
 
-    const qreal pageH = m_pageSize.height();
-    const qreal top = m_pageMargins.top();
-    const qreal bottom = m_pageMargins.bottom();
+    const qreal pageH = displayPageHeight();
+    const QMarginsF scaledMargins = displayPageMargins();
+    const qreal top = scaledMargins.top();
+    const qreal bottom = scaledMargins.bottom();
     auto* layout = doc->documentLayout();
     if (!layout)
         return;
@@ -1634,6 +1697,12 @@ void DocumentEditor::restoreDocument(const QTextDocument* source)
     // Page margins live on the root frame's format; page size and document
     // margin alone don't round-trip them, so copy the root frame too.
     doc->rootFrame()->setFrameFormat(source->rootFrame()->frameFormat());
+    // Keep the logical margins in sync with the loaded ones: applyPageSize()
+    // below rewrites the root-frame margins from m_pageMargins (scaled by
+    // zoom), so without this it would clobber the loaded margins.
+    const QTextFrameFormat sourceFmt = source->rootFrame()->frameFormat();
+    m_pageMargins = QMarginsF(sourceFmt.leftMargin(), sourceFmt.topMargin(),
+        sourceFmt.rightMargin(), sourceFmt.bottomMargin());
     if (pageSize.width() > 0 && pageSize.height() > 0)
         m_pageSize = pageSize;
     doc->setPageSize(m_pageSize);

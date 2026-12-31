@@ -187,6 +187,9 @@ signals:
     // Emitted when the cursor enters or leaves a table.
     // Emitted when the computed page count changes.
     void pageLayoutChanged(int pageCount);
+    // Emitted when the zoom level changes and the on-screen page
+    // geometry has been rescaled to match.
+    void zoomChanged(qreal zoomLevel);
     void tableContextChanged(bool inTable);
     // Emitted when the cursor moves onto or off an image.
     void imageContextChanged(bool onImage);
@@ -211,6 +214,12 @@ private:
     // by m_applyingPadding so the resulting contentsChanged is ignored.
     void adjustManualBreakPadding();
     void applyPageSize();
+    // On-screen page geometry: the logical page size/margins scaled by
+    // the zoom level. m_pageSize and m_pageMargins stay logical so
+    // print/export and saved documents are unaffected by zoom.
+    qreal displayPageWidth() const;
+    qreal displayPageHeight() const;
+    QMarginsF displayPageMargins() const;
     void applyPageBackground();
     void ensureDefaultTextColor(const QColor& text);
     void connectDocumentSignals();
