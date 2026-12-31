@@ -769,6 +769,9 @@ void RibbonBar::buildHomeTab()
 
     groupsLayout->addWidget(para);
 
+    // ---- Styles ----
+    buildStylesGroup(page, groupsLayout);
+
     // ---- Editing ----
     auto* editing = buildGroup(page, tr("Editing"));
     auto* editingLayout = new QHBoxLayout(editing);
@@ -804,9 +807,6 @@ void RibbonBar::buildHomeTab()
         makeToolButton(m_actionManager->changeCaseToggleAction(), false, tr("Toggle")));
     caseLayout->addLayout(caseRow2);
     groupsLayout->addWidget(caseGroup);
-
-    // ---- Styles ----
-    buildStylesGroup(page, groupsLayout);
 
     finishTabPage(groupsLayout);
     m_tabWidget->addTab(page, tr("Home"));
