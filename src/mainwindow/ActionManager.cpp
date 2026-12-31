@@ -703,6 +703,7 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_pasteAction = m_editMenu->addAction(QObject::tr("&Paste"));
     m_pasteAction->setShortcut(QKeySequence::Paste);
     m_pasteTextAction = m_editMenu->addAction(QObject::tr("Paste Text &Only"));
+    m_pasteTextAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V));
     m_pasteMergeFormattingAction =
         m_editMenu->addAction(QObject::tr("Paste With &Merge Formatting"));
     m_pasteMarkdownAction = m_editMenu->addAction(QObject::tr("Paste from &Markdown"));

@@ -645,20 +645,43 @@ void RibbonBar::buildHomeTab()
     clipboardLayout->setContentsMargins(4, 4, 4, 4);
     clipboardLayout->setSpacing(4);
     // Paste is a split button: the main area pastes rich content (the
-    // default action, Ctrl+V), the arrow opens the paste variants.
+    // default action, Ctrl+V), and a full-width arrow strip at the
+    // bottom of the button opens the paste variants. Qt draws a
+    // MenuButtonPopup arrow at the side, so the arrow is a separate
+    // button in a composite widget instead.
     auto* pasteButton = makeToolButton(m_actionManager->pasteAction(), true);
-    auto* pasteMenu = new QMenu(pasteButton);
+    auto* pasteSplit = new QWidget(clipboard);
+    auto* pasteSplitLayout = new QVBoxLayout(pasteSplit);
+    pasteSplitLayout->setContentsMargins(0, 0, 0, 0);
+    pasteSplitLayout->setSpacing(0);
+    pasteSplitLayout->addWidget(pasteButton);
+    auto* pasteArrow = new QToolButton(pasteSplit);
+    pasteArrow->setAutoRaise(true);
+    pasteArrow->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    pasteArrow->setIcon(pasteArrow->style()->standardIcon(QStyle::SP_ArrowDown));
+    pasteArrow->setIconSize(QSize(14, 14));
+    pasteArrow->setFixedSize(pasteButton->width(), 18);
+    pasteArrow->setToolTip(tr("Paste options"));
+    auto* pasteMenu = new QMenu(pasteArrow);
     pasteMenu->addAction(m_actionManager->pasteAction());
     pasteMenu->addAction(m_actionManager->pasteTextAction());
     pasteMenu->addAction(m_actionManager->pasteMergeFormattingAction());
     pasteMenu->addAction(m_actionManager->pasteMarkdownAction());
-    pasteButton->setMenu(pasteMenu);
-    pasteButton->setPopupMode(QToolButton::MenuButtonPopup);
-    // Leave room for the popup arrow beside the label.
-    pasteButton->setFixedWidth(pasteButton->width() + 18);
-    if (auto it = m_buttonInfo.find(pasteButton); it != m_buttonInfo.end())
-        it->fullWidth = pasteButton->minimumWidth();
-    clipboardLayout->addWidget(pasteButton);
+    // Show the menu manually rather than via setMenu(): a QToolButton
+    // with a menu draws its own popup triangle in the corner, which
+    // would duplicate the centered arrow icon.
+    connect(pasteArrow, &QToolButton::clicked, pasteArrow, [pasteArrow, pasteMenu]() {
+        pasteMenu->exec(pasteArrow->mapToGlobal(QPoint(0, pasteArrow->height())));
+    });
+    // The arrow has no default action of its own; mirror the Paste
+    // action's enabled state so both halves grey out together.
+    QAction* pasteAction = m_actionManager->pasteAction();
+    pasteArrow->setEnabled(pasteAction->isEnabled());
+    connect(pasteAction, &QAction::changed, pasteArrow,
+        [pasteArrow, pasteAction]() { pasteArrow->setEnabled(pasteAction->isEnabled()); });
+    pasteSplitLayout->addWidget(pasteArrow);
+    pasteSplit->setFixedSize(pasteButton->width(), pasteButton->height() + 18);
+    clipboardLayout->addWidget(pasteSplit);
     auto* cutCopyColumn = new QVBoxLayout();
     cutCopyColumn->setSpacing(4);
     cutCopyColumn->addWidget(makeToolButton(m_actionManager->cutAction()));
