@@ -39,6 +39,7 @@ class QSlider;
 class QLabel;
 class QMenu;
 class QWidget;
+class StyleGallery;
 class DocumentEditor;
 
 // RibbonBar replaces the traditional menu bar + toolbars with an Office-style
@@ -87,6 +88,7 @@ private:
 
     ActionManager* m_actionManager = nullptr;
     QTabWidget* m_tabWidget = nullptr;
+    StyleGallery* m_styleGallery = nullptr;
     QToolButton* m_appButton = nullptr;
     QToolBar* m_quickAccessToolbar = nullptr;
     QHash<QToolButton*, ButtonInfo> m_buttonInfo;
@@ -149,6 +151,7 @@ private:
     void addWidgetToGroup(QGroupBox* group, QWidget* widget);
 
     void buildHomeTab();
+    void buildStylesGroup(QWidget* page, QHBoxLayout* groupsLayout);
     void buildInsertTab();
     void buildPageLayoutTab();
     void buildReviewTab();

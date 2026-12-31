@@ -153,6 +153,21 @@ public:
     QAction* changeCaseToSentenceAction() const;
     QAction* changeCaseToggleAction() const;
 
+    // Paragraph styles (Styles gallery on the Home tab)
+    QAction* styleNormalAction() const;
+    QAction* styleNoSpacingAction() const;
+    QAction* styleHeading1Action() const;
+    QAction* styleHeading2Action() const;
+    QAction* styleHeading3Action() const;
+    QAction* styleTitleAction() const;
+    QAction* styleSubtitleAction() const;
+    QAction* styleStrongAction() const;
+    QAction* styleEmphasisAction() const;
+    QAction* styleSubtleEmphasisAction() const;
+    QAction* styleIntenseEmphasisAction() const;
+    QAction* styleQuoteAction() const;
+    QAction* styleIntenseQuoteAction() const;
+
     // Options action
     QAction* optionsAction() const;
 
@@ -317,6 +332,21 @@ private:
     QAction* m_changeCaseToTitleAction = nullptr;
     QAction* m_changeCaseToSentenceAction = nullptr;
     QAction* m_changeCaseToggleAction = nullptr;
+
+    // Paragraph styles (Styles gallery on the Home tab)
+    QAction* m_styleNormalAction = nullptr;
+    QAction* m_styleNoSpacingAction = nullptr;
+    QAction* m_styleHeading1Action = nullptr;
+    QAction* m_styleHeading2Action = nullptr;
+    QAction* m_styleHeading3Action = nullptr;
+    QAction* m_styleTitleAction = nullptr;
+    QAction* m_styleSubtitleAction = nullptr;
+    QAction* m_styleStrongAction = nullptr;
+    QAction* m_styleEmphasisAction = nullptr;
+    QAction* m_styleSubtleEmphasisAction = nullptr;
+    QAction* m_styleIntenseEmphasisAction = nullptr;
+    QAction* m_styleQuoteAction = nullptr;
+    QAction* m_styleIntenseQuoteAction = nullptr;
 
     // Options action
     QAction* m_optionsAction = nullptr;

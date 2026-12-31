@@ -993,6 +993,58 @@ void MainWindow::connectFormatActions()
         if (auto* e = currentEditor())
             e->toToggleCase();
     });
+    connect(m_actionManager->styleNormalAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Normal"));
+    });
+    connect(m_actionManager->styleNoSpacingAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("No Spacing"));
+    });
+    connect(m_actionManager->styleHeading1Action(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Heading 1"));
+    });
+    connect(m_actionManager->styleHeading2Action(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Heading 2"));
+    });
+    connect(m_actionManager->styleHeading3Action(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Heading 3"));
+    });
+    connect(m_actionManager->styleTitleAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Title"));
+    });
+    connect(m_actionManager->styleSubtitleAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Subtitle"));
+    });
+    connect(m_actionManager->styleStrongAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Strong"));
+    });
+    connect(m_actionManager->styleEmphasisAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Emphasis"));
+    });
+    connect(m_actionManager->styleSubtleEmphasisAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Subtle Emphasis"));
+    });
+    connect(m_actionManager->styleIntenseEmphasisAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Intense Emphasis"));
+    });
+    connect(m_actionManager->styleQuoteAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Quote"));
+    });
+    connect(m_actionManager->styleIntenseQuoteAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->applyParagraphStyle(QStringLiteral("Intense Quote"));
+    });
     connect(m_actionManager->fontFaceAction(), &QAction::triggered, this, [this]() {
         if (auto* e = currentEditor())
         {

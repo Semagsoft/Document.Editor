@@ -118,6 +118,11 @@ public:
     void toggleSuperscript();
     void clearFormatting();
 
+    // Paragraph styles (Styles gallery on the Home tab). Applies the named
+    // paragraph style's character and block format to the current selection
+    // (or the current word/paragraph when nothing is selected).
+    void applyParagraphStyle(const QString& styleName);
+
     // Alignment
     void setParagraphAlignment(Qt::Alignment align);
 

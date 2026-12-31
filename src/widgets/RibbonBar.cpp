@@ -22,6 +22,7 @@
 
 #include "editor/DocumentEditor.h"
 #include "mainwindow/ActionManager.h"
+#include "widgets/StyleGallery.h"
 
 #include <QAction>
 #include <QComboBox>
@@ -793,8 +794,26 @@ void RibbonBar::buildHomeTab()
     caseLayout->addLayout(caseRow2);
     groupsLayout->addWidget(caseGroup);
 
+    // ---- Styles ----
+    buildStylesGroup(page, groupsLayout);
+
     finishTabPage(groupsLayout);
     m_tabWidget->addTab(page, tr("Home"));
+}
+
+void RibbonBar::buildStylesGroup(QWidget* page, QHBoxLayout* groupsLayout)
+{
+    auto* group = buildGroup(page, tr("Styles"));
+    auto* groupLayout = new QVBoxLayout(group);
+    groupLayout->setContentsMargins(4, 4, 4, 4);
+    groupLayout->setSpacing(4);
+
+    // The gallery owns its own wrapping flow layout and one thumbnail button
+    // per paragraph style, each bound to its ActionManager action.
+    m_styleGallery = new StyleGallery(m_actionManager, group);
+    groupLayout->addWidget(m_styleGallery);
+
+    groupsLayout->addWidget(group);
 }
 
 // ====================================================================

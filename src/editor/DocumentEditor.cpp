@@ -895,6 +895,158 @@ void DocumentEditor::clearFormatting()
 }
 
 // ============================================================
+// Paragraph styles
+// ============================================================
+
+// Builds the character and block format for the named paragraph style. These
+// definitions mirror StyleGallery::styleDefs(); keep them in sync when styles
+// are added or changed.
+static void styleFormats(const QString& styleName, QTextCharFormat& charFmt,
+                         QTextBlockFormat& blockFmt)
+{
+    const auto pointSizePx = [](qreal points) {
+        return qRound(points * 96.0 / 72.0);
+    };
+
+    blockFmt.setAlignment(Qt::AlignLeft | Qt::AlignAbsolute);
+    blockFmt.setLeftMargin(0);
+    blockFmt.setRightMargin(0);
+    blockFmt.setTopMargin(0);
+    blockFmt.setBottomMargin(pointSizePx(8));
+
+    if (styleName == QLatin1String("Normal"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Normal);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(Qt::black);
+    }
+    else if (styleName == QLatin1String("No Spacing"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Normal);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(Qt::black);
+        blockFmt.setBottomMargin(0);
+    }
+    else if (styleName == QLatin1String("Heading 1"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri Light"), 16));
+        charFmt.setFontWeight(QFont::Bold);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(QColor(0x1F, 0x49, 0x7D));
+        blockFmt.setBottomMargin(pointSizePx(0));
+    }
+    else if (styleName == QLatin1String("Heading 2"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri Light"), 13));
+        charFmt.setFontWeight(QFont::Bold);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(QColor(0x1F, 0x49, 0x7D));
+        blockFmt.setBottomMargin(pointSizePx(0));
+    }
+    else if (styleName == QLatin1String("Heading 3"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri Light"), 12));
+        charFmt.setFontWeight(QFont::Bold);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(Qt::black);
+        blockFmt.setBottomMargin(pointSizePx(0));
+    }
+    else if (styleName == QLatin1String("Title"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri Light"), 26));
+        charFmt.setFontWeight(QFont::Bold);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(QColor(0x1F, 0x49, 0x7D));
+        blockFmt.setBottomMargin(pointSizePx(0));
+    }
+    else if (styleName == QLatin1String("Subtitle"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri Light"), 14));
+        charFmt.setFontWeight(QFont::Normal);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(QColor(0x5B, 0x9B, 0xD5));
+        blockFmt.setBottomMargin(pointSizePx(0));
+    }
+    else if (styleName == QLatin1String("Strong"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Bold);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(Qt::black);
+    }
+    else if (styleName == QLatin1String("Emphasis"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Normal);
+        charFmt.setFontItalic(true);
+        charFmt.setForeground(Qt::black);
+    }
+    else if (styleName == QLatin1String("Subtle Emphasis"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Normal);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(QColor(0x59, 0x59, 0x59));
+    }
+    else if (styleName == QLatin1String("Intense Emphasis"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Bold);
+        charFmt.setFontItalic(true);
+        charFmt.setForeground(QColor(0x59, 0x59, 0x59));
+    }
+    else if (styleName == QLatin1String("Quote"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Normal);
+        charFmt.setFontItalic(false);
+        charFmt.setForeground(QColor(0x40, 0x40, 0x40));
+        blockFmt.setLeftMargin(pointSizePx(36)); // 0.5 inch
+        blockFmt.setBottomMargin(pointSizePx(8));
+    }
+    else if (styleName == QLatin1String("Intense Quote"))
+    {
+        charFmt.setFont(QFont(QLatin1String("Calibri"), 11));
+        charFmt.setFontWeight(QFont::Bold);
+        charFmt.setFontItalic(true);
+        charFmt.setForeground(QColor(0x40, 0x40, 0x40));
+        blockFmt.setLeftMargin(pointSizePx(36));
+        blockFmt.setBottomMargin(pointSizePx(8));
+    }
+    else
+    {
+        // Unknown style: leave default formats (no-op formatting).
+        return;
+    }
+
+    charFmt.setVerticalAlignment(QTextCharFormat::AlignNormal);
+}
+
+void DocumentEditor::applyParagraphStyle(const QString& styleName)
+{
+    QTextCursor cursor = textCursor();
+    cursor.beginEditBlock();
+
+    QTextCharFormat charFmt;
+    QTextBlockFormat blockFmt;
+    styleFormats(styleName, charFmt, blockFmt);
+
+    if (!cursor.hasSelection())
+        cursor.select(QTextCursor::WordUnderCursor);
+
+    // Character format applies to the selected text (or current word). Block
+    // format applies to the current paragraph, consistent with
+    // setParagraphAlignment().
+    cursor.mergeCharFormat(charFmt);
+    cursor.mergeBlockFormat(blockFmt);
+
+    cursor.endEditBlock();
+    setTextCursor(cursor);
+}
+
+// ============================================================
 // Alignment
 // ============================================================
 

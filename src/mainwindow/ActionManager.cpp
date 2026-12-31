@@ -433,6 +433,21 @@ QAction* ActionManager::changeCaseToggleAction() const
     return m_changeCaseToggleAction;
 }
 
+// Paragraph styles (Styles gallery on the Home tab)
+QAction* ActionManager::styleNormalAction() const { return m_styleNormalAction; }
+QAction* ActionManager::styleNoSpacingAction() const { return m_styleNoSpacingAction; }
+QAction* ActionManager::styleHeading1Action() const { return m_styleHeading1Action; }
+QAction* ActionManager::styleHeading2Action() const { return m_styleHeading2Action; }
+QAction* ActionManager::styleHeading3Action() const { return m_styleHeading3Action; }
+QAction* ActionManager::styleTitleAction() const { return m_styleTitleAction; }
+QAction* ActionManager::styleSubtitleAction() const { return m_styleSubtitleAction; }
+QAction* ActionManager::styleStrongAction() const { return m_styleStrongAction; }
+QAction* ActionManager::styleEmphasisAction() const { return m_styleEmphasisAction; }
+QAction* ActionManager::styleSubtleEmphasisAction() const { return m_styleSubtleEmphasisAction; }
+QAction* ActionManager::styleIntenseEmphasisAction() const { return m_styleIntenseEmphasisAction; }
+QAction* ActionManager::styleQuoteAction() const { return m_styleQuoteAction; }
+QAction* ActionManager::styleIntenseQuoteAction() const { return m_styleIntenseQuoteAction; }
+
 // Options action
 QAction* ActionManager::optionsAction() const
 {
@@ -771,6 +786,32 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_underlineAction->setCheckable(true);
     m_strikethroughAction = styleSubMenu->addAction(QObject::tr("&Strikethrough"));
     m_strikethroughAction->setCheckable(true);
+
+    styleSubMenu->addSeparator();
+
+    // Paragraph styles exposed to the Styles gallery on the Home tab. Each
+    // action carries the style name in its data() so MainWindow can route it
+    // to DocumentEditor::applyParagraphStyle().
+    auto addStyleAction = [&](const char* text, QAction*& slot, const char* iconName) {
+        slot = styleSubMenu->addAction(QObject::tr(text));
+        slot->setData(QLatin1String(text));
+        if (iconName && *iconName)
+            slot->setIcon(icon(QLatin1String(iconName)));
+        return slot;
+    };
+    m_styleNormalAction = addStyleAction("&Normal", m_styleNormalAction, "clearformat");
+    m_styleNoSpacingAction = addStyleAction("&No Spacing", m_styleNoSpacingAction, "clearformat");
+    m_styleHeading1Action = addStyleAction("&Heading 1", m_styleHeading1Action, "header");
+    m_styleHeading2Action = addStyleAction("Heading &2", m_styleHeading2Action, "header");
+    m_styleHeading3Action = addStyleAction("Heading &3", m_styleHeading3Action, "header");
+    m_styleTitleAction = addStyleAction("&Title", m_styleTitleAction, "header");
+    m_styleSubtitleAction = addStyleAction("&Subtitle", m_styleSubtitleAction, "title");
+    m_styleStrongAction = addStyleAction("&Strong", m_styleStrongAction, "bold");
+    m_styleEmphasisAction = addStyleAction("&Emphasis", m_styleEmphasisAction, "italic");
+    m_styleSubtleEmphasisAction = addStyleAction("S&ubtle Emphasis", m_styleSubtleEmphasisAction, "fontcolor");
+    m_styleIntenseEmphasisAction = addStyleAction("&Intense Emphasis", m_styleIntenseEmphasisAction, "italic");
+    m_styleQuoteAction = addStyleAction("&Quote", m_styleQuoteAction, "footer");
+    m_styleIntenseQuoteAction = addStyleAction("&Intense Quote", m_styleIntenseQuoteAction, "footer");
 
     m_subscriptAction = m_formatMenu->addAction(QObject::tr("&Subscript"));
     m_superscriptAction = m_formatMenu->addAction(QObject::tr("Su&perscript"));
