@@ -78,6 +78,12 @@ public:
     bool enableGlass() const;
     void setEnableGlass(bool enable);
 
+    // Interface font
+    QFont interfaceFont() const;
+    void setInterfaceFont(const QFont& font);
+    int interfaceFontSize() const;
+    void setInterfaceFontSize(int size);
+
     // Font
     QFont defaultFont() const;
     void setDefaultFont(const QFont& font);

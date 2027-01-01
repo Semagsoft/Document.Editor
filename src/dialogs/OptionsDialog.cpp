@@ -80,6 +80,8 @@ void OptionsDialog::accept()
     m_settings->setTheme(m_themeCombo->currentIndex());
     m_settings->setDefaultFont(m_fontCombo->currentFont());
     m_settings->setDefaultFontSize(m_fontSizeSpin->value());
+    m_settings->setInterfaceFont(m_interfaceFontCombo->currentFont());
+    m_settings->setInterfaceFontSize(m_interfaceFontSizeSpin->value());
     m_settings->setEnableGlass(m_glassCheck->isChecked());
 
     m_settings->setSpellCheckEnabled(m_spellCheck->isChecked());
@@ -187,6 +189,17 @@ QWidget* OptionsDialog::createAppearanceTab()
     glassCheck->setChecked(m_settings->enableGlass());
     layout->addRow(QString(), glassCheck);
     m_glassCheck = glassCheck;
+
+    auto* interfaceFontCombo = new QFontComboBox();
+    interfaceFontCombo->setCurrentFont(QFont(m_settings->interfaceFont()));
+    layout->addRow(tr("Interface font:"), interfaceFontCombo);
+    m_interfaceFontCombo = interfaceFontCombo;
+
+    auto* interfaceFontSizeSpin = new QSpinBox();
+    interfaceFontSizeSpin->setRange(8, 72);
+    interfaceFontSizeSpin->setValue(m_settings->interfaceFontSize());
+    layout->addRow(tr("Interface font size:"), interfaceFontSizeSpin);
+    m_interfaceFontSizeSpin = interfaceFontSizeSpin;
 
     return widget;
 }

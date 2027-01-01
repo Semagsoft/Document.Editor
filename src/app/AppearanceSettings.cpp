@@ -27,6 +27,13 @@ void AppearanceSettings::load(QSettings& settings)
     settings.beginGroup(QStringLiteral("Options"));
     m_theme = settings.value(QStringLiteral("Theme"), 0).toInt();
     m_enableGlass = settings.value(QStringLiteral("EnableGlass"), false).toBool();
+
+    QString family = settings.value(QStringLiteral("InterfaceFont"), QString()).toString();
+    if (!family.isEmpty())
+        m_interfaceFont = QFont(family);
+    else
+        m_interfaceFont = QFont(QStringLiteral("Segoe UI"));
+    m_interfaceFontSize = settings.value(QStringLiteral("InterfaceFontSize"), 9).toInt();
     settings.endGroup();
 }
 
@@ -35,6 +42,8 @@ void AppearanceSettings::save(QSettings& settings) const
     settings.beginGroup(QStringLiteral("Options"));
     settings.setValue(QStringLiteral("Theme"), m_theme);
     settings.setValue(QStringLiteral("EnableGlass"), m_enableGlass);
+    settings.setValue(QStringLiteral("InterfaceFont"), m_interfaceFont.family());
+    settings.setValue(QStringLiteral("InterfaceFontSize"), m_interfaceFontSize);
     settings.endGroup();
 }
 
@@ -47,5 +56,17 @@ void AppearanceSettings::setTheme(int theme)
 void AppearanceSettings::setEnableGlass(bool enable)
 {
     m_enableGlass = enable;
+    emit settingsChanged();
+}
+
+void AppearanceSettings::setInterfaceFont(const QFont& font)
+{
+    m_interfaceFont = font;
+    emit settingsChanged();
+}
+
+void AppearanceSettings::setInterfaceFontSize(int size)
+{
+    m_interfaceFontSize = size;
     emit settingsChanged();
 }

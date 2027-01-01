@@ -53,6 +53,8 @@ private:
     QComboBox* m_themeCombo = nullptr;
     QFontComboBox* m_fontCombo = nullptr;
     QSpinBox* m_fontSizeSpin = nullptr;
+    QFontComboBox* m_interfaceFontCombo = nullptr;
+    QSpinBox* m_interfaceFontSizeSpin = nullptr;
     QCheckBox* m_glassCheck = nullptr;
 
     QCheckBox* m_spellCheck = nullptr;

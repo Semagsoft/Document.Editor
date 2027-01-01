@@ -190,6 +190,27 @@ void Settings::setEnableGlass(bool enable)
 }
 
 // ---------------------------------------------------------------------------
+// Interface font
+// ---------------------------------------------------------------------------
+
+QFont Settings::interfaceFont() const
+{
+    return m_appearanceSettings->interfaceFont();
+}
+void Settings::setInterfaceFont(const QFont& font)
+{
+    m_appearanceSettings->setInterfaceFont(font);
+}
+int Settings::interfaceFontSize() const
+{
+    return m_appearanceSettings->interfaceFontSize();
+}
+void Settings::setInterfaceFontSize(int size)
+{
+    m_appearanceSettings->setInterfaceFontSize(size);
+}
+
+// ---------------------------------------------------------------------------
 // Font
 // ---------------------------------------------------------------------------
 

@@ -40,10 +40,18 @@ public:
     bool enableGlass() const { return m_enableGlass; }
     void setEnableGlass(bool enable);
 
+    // Interface font
+    QFont interfaceFont() const { return m_interfaceFont; }
+    void setInterfaceFont(const QFont& font);
+    int interfaceFontSize() const { return m_interfaceFontSize; }
+    void setInterfaceFontSize(int size);
+
 signals:
     void settingsChanged();
 
 private:
     int m_theme = 0;
     bool m_enableGlass = false;
+    QFont m_interfaceFont;
+    int m_interfaceFontSize = 9;
 };
