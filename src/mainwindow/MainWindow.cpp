@@ -1658,6 +1658,13 @@ void MainWindow::connectEditorActionSignals(DocumentEditor* editor)
     m_actionSignalsEditor = editor;
     if (!editor)
         return;
+
+    connect(editor,
+        &DocumentEditor::cursorPositionUpdated,
+        this,
+        [this]() {
+            m_actionManager->updateEditorActions(currentEditor(), m_docManager, m_statusBarManager);
+        });
 }
 
 void MainWindow::loadSettings()
