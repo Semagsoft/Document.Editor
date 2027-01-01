@@ -115,6 +115,7 @@ private:
     void applyTtsSettings();
     void applyTheme(ThemeManager::Theme theme);
     void applyInterfaceFont();
+    void setFontRecursive(QWidget* widget, const QFont& font);
     void rebuildRecentFilesMenu();
 
     // UX / polish

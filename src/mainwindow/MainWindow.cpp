@@ -512,6 +512,22 @@ void MainWindow::applyInterfaceFont()
     QFont font = m_settings->interfaceFont();
     font.setPointSize(m_settings->interfaceFontSize());
     QApplication::setFont(font);
+    // QApplication::setFont() sets the default font but does not retroactively
+    // update widgets that were created before it was called, or widgets that
+    // are re-polished when a stylesheet changes (e.g. theme application).
+    // Recursively force the font on every child widget so ribbon buttons,
+    // group boxes, menu items, status bar labels, etc. all pick it up.
+    setFontRecursive(this, font);
+}
+
+void MainWindow::setFontRecursive(QWidget* widget, const QFont& font)
+{
+    widget->setFont(font);
+    for (QObject* child : widget->children())
+    {
+        if (QWidget* w = qobject_cast<QWidget*>(child))
+            setFontRecursive(w, font);
+    }
 }
 
 void MainWindow::createCentralArea()
