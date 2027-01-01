@@ -316,6 +316,7 @@ MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent) : QMainWin
     connect(m_settings, &Settings::settingsChanged, this, &MainWindow::restartAutosaveTimer);
     connect(m_settings, &Settings::settingsChanged, this, &MainWindow::updateAutosaveStatus);
     connect(m_settings, &Settings::settingsChanged, this, &MainWindow::applyInterfaceFont);
+    connect(m_themeManager, &ThemeManager::themeChanged, this, &MainWindow::applyInterfaceFont);
     restartAutosaveTimer();
 
     // Recovery check on startup
@@ -346,6 +347,9 @@ MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent) : QMainWin
     updateWindowTitle();
     updateAutosaveStatus();
     applyInterfaceFont();
+    // Deferred call: apply the interface font after all startup operations
+    // complete, in case any late widget re-polishing resets fonts.
+    QTimer::singleShot(0, this, &MainWindow::applyInterfaceFont);
 }
 
 void MainWindow::initSharedManagers(MainWindow* sharedFrom)
