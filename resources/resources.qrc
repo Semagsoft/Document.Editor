@@ -6,7 +6,6 @@
         <file>icons/newdocument.svg</file>
         <file>icons/opendocument.svg</file>
         <file>icons/open.svg</file>
-        <file>icons/save.svg</file>
         <file>icons/saveas.svg</file>
         <file>icons/savedocument.svg</file>
         <file>icons/savedocumentas.svg</file>
@@ -200,8 +199,6 @@
         <file>icons/ruler16.png</file>
         <file>icons/ruler32.png</file>
         <file>icons/ruler48.png</file>
-        <file>icons/save16.png</file>
-        <file>icons/save48.png</file>
         <file>icons/saveas16.png</file>
         <file>icons/saveas48.png</file>
         <file>icons/selectall16.png</file>
