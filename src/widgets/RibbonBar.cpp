@@ -313,7 +313,9 @@ void RibbonBar::buildAppButton()
     m_appButton->setIconSize(QSize(24, 24));
     m_appButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_appButton->setPopupMode(QToolButton::InstantPopup);
-    m_appButton->setFixedSize(170, 32);
+    // Size to fit the app name + icon instead of a fixed width that can
+    // truncate the text at larger interface font sizes.
+    m_appButton->setFixedHeight(32);
 
     auto* menu = new QMenu(m_appButton);
 
