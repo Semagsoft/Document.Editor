@@ -20,12 +20,14 @@
 ***************************************************************************/
 #include "StatusBarManager.h"
 
+#include <QAction>
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QSlider>
 #include <QStatusBar>
+#include <QToolButton>
 
-StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QObject* parent)
+StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QAction* zoomOutAction, QObject* parent)
     : QObject(parent), m_statusBar(statusBar)
 {
     m_lineColLabel = new QLabel(QStringLiteral(" Line: 1 of 1 | Col: 1 of 1 "));
@@ -44,13 +46,17 @@ StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, Q
     m_fileSizeLabel->setMinimumWidth(100);
     m_statusBar->addPermanentWidget(m_fileSizeLabel);
 
-    // Zoom controls: slider to the left of the percentage label, in a single
-    // container so their relative order is fixed regardless of how the status
-    // bar orders permanent widgets.
+    // Zoom controls: zoom out button, slider, and percentage label in a
+    // single container so their relative order is fixed.
     auto* zoomContainer = new QWidget();
     auto* zoomLayout = new QHBoxLayout(zoomContainer);
     zoomLayout->setContentsMargins(0, 0, 0, 0);
     zoomLayout->setSpacing(4);
+
+    m_zoomOutButton = new QToolButton();
+    m_zoomOutButton->setDefaultAction(zoomOutAction);
+    m_zoomOutButton->setMinimumWidth(70);
+    zoomLayout->addWidget(m_zoomOutButton);
 
     m_zoomSlider = zoomSlider;
     if (m_zoomSlider)

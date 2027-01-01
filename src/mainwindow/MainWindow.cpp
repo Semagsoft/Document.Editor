@@ -609,7 +609,7 @@ void MainWindow::removeMdiAreaFromSplitter(QMdiArea* mdiArea)
 
 void MainWindow::createStatusBar()
 {
-    m_statusBarManager = new StatusBarManager(statusBar(), m_actionManager->zoomSlider(), this);
+    m_statusBarManager = new StatusBarManager(statusBar(), m_actionManager->zoomSlider(), m_actionManager->zoomOutAction(), this);
 }
 
 void MainWindow::createRibbonBar()
