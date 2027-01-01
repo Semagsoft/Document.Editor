@@ -198,6 +198,16 @@ void RibbonBar::buildRibbon()
     topLayout->addWidget(m_quickAccessToolbar);
     topLayout->addStretch();
 
+    // Options button: opens the Options dialog.
+    auto* optionsButton = new QToolButton(this);
+    optionsButton->setObjectName(QStringLiteral("RibbonOptionsButton"));
+    optionsButton->setDefaultAction(m_actionManager->optionsAction());
+    optionsButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    optionsButton->setIconSize(QSize(18, 18));
+    optionsButton->setAutoRaise(true);
+    optionsButton->setFixedSize(24, 24);
+    topLayout->addWidget(optionsButton);
+
     // Collapse button: double-chevron that toggles the ribbon body visibility.
     m_collapseButton = new QToolButton(this);
     m_collapseButton->setObjectName(QStringLiteral("RibbonCollapseButton"));
