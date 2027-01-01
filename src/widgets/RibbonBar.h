@@ -64,6 +64,11 @@ public:
     void setChartTabVisible(bool visible);
     void setCurrentEditor(DocumentEditor* editor);
 
+    // Ribbon collapse / expand (public API).
+    void setRibbonCollapsed(bool collapsed);
+    bool isRibbonCollapsed() const { return m_ribbonCollapsed; }
+    void toggleRibbonCollapsed();
+
 private:
     // Per-button data captured at creation, used by staged collapsing.
     struct ButtonInfo
@@ -92,6 +97,7 @@ private:
     QTabWidget* m_tabWidget = nullptr;
     StyleGallery* m_styleGallery = nullptr;
     QToolButton* m_appButton = nullptr;
+    QToolButton* m_collapseButton = nullptr;
     QToolBar* m_quickAccessToolbar = nullptr;
     QHash<QToolButton*, ButtonInfo> m_buttonInfo;
     QList<GroupInfo> m_groups;
@@ -123,6 +129,13 @@ private:
     bool m_contextDismissed = false;
     int m_dismissedTabIndex = -1;
 
+    // Ribbon collapse state. When collapsed, only the top strip and tab
+    // bar row are visible; the body pane (groups) is hidden. Double-clicking
+    // a tab header or clicking the collapse button toggles this state.
+    bool m_ribbonCollapsed = false;
+    int m_ribbonExpandedHeight = 0;
+    int m_tabBarHeight = 0;
+
     DocumentEditor* m_currentEditor = nullptr;
 
     void resizeEvent(QResizeEvent* event) override;
@@ -139,6 +152,9 @@ private:
     void dismissContextualTab();
     bool isContextualShown() const;
     void setMainTabsDeselected(bool deselected);
+
+    // Ribbon collapse / expand
+    void onTabBarDoubleClicked(int index);
 
     QWidget* buildTabPage();
     QGroupBox* buildGroup(QWidget* parent, const QString& title);

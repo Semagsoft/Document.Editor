@@ -198,6 +198,16 @@ void RibbonBar::buildRibbon()
     topLayout->addWidget(m_quickAccessToolbar);
     topLayout->addStretch();
 
+    // Collapse button: double-chevron that toggles the ribbon body visibility.
+    m_collapseButton = new QToolButton(this);
+    m_collapseButton->setObjectName(QStringLiteral("RibbonCollapseButton"));
+    m_collapseButton->setArrowType(Qt::DownArrow);
+    m_collapseButton->setToolTip(tr("Minimize the Ribbon"));
+    m_collapseButton->setAutoRaise(true);
+    m_collapseButton->setFixedSize(24, 24);
+    connect(m_collapseButton, &QToolButton::clicked, this, &RibbonBar::toggleRibbonCollapsed);
+    topLayout->addWidget(m_collapseButton);
+
     mainLayout->addWidget(topStrip);
 
     // ------------------------------------------------------------------
@@ -239,27 +249,32 @@ void RibbonBar::buildRibbon()
     // and row 1 is the content pane (the contextual stack covers it).
     // Layout-managed overlay replaces the previous absolute setGeometry().
     m_tabWidget->ensurePolished();
-    const int tabBarHeight = m_tabWidget->tabBar()->sizeHint().height();
+    m_tabBarHeight = m_tabWidget->tabBar()->sizeHint().height();
     m_bodyHost = new QWidget(this);
     m_bodyHost->setObjectName(QStringLiteral("RibbonBodyHost"));
     m_bodyLayout = new QGridLayout(m_bodyHost);
     m_bodyLayout->setContentsMargins(0, 0, 0, 0);
     m_bodyLayout->setSpacing(0);
     m_bodyLayout->addWidget(m_tabWidget, 0, 0, 2, 1);
-    m_bodyLayout->setRowMinimumHeight(0, tabBarHeight);
+    m_bodyLayout->setRowMinimumHeight(0, m_tabBarHeight);
 
     setupContextualTabBar();
 
     // Cap the tab widget at tab bar + body + page margins (4 top + 8
     // bottom). Without this the pane stretches taller than the groups,
     // leaving dead space above and below the ribbon groups.
-    m_tabWidget->setFixedHeight(tabBarHeight + kRibbonBodyHeight + 12);
+    m_tabWidget->setFixedHeight(m_tabBarHeight + kRibbonBodyHeight + 12);
 
     // Keep the ribbon at a stable height whether or not a contextual tab
     // is active: the body host always contains the fixed-height tab widget.
-    setFixedHeight(40 + tabBarHeight + kRibbonBodyHeight + 12);
+    m_ribbonExpandedHeight = 40 + m_tabBarHeight + kRibbonBodyHeight + 12;
+    setFixedHeight(m_ribbonExpandedHeight);
 
     mainLayout->addWidget(m_bodyHost);
+
+    // Double-clicking a main tab header toggles ribbon collapse.
+    connect(m_tabWidget->tabBar(), &QTabBar::tabBarDoubleClicked,
+        this, &RibbonBar::onTabBarDoubleClicked);
 }
 
 void RibbonBar::buildAppButton()
@@ -584,6 +599,11 @@ int RibbonBar::pageGroupsWidth(const QList<GroupInfo*>& groups) const
 
 void RibbonBar::applyCollapse()
 {
+    // When the ribbon is collapsed, the body pane is hidden and there is
+    // nothing to collapse; bail out early.
+    if (m_ribbonCollapsed)
+        return;
+
     // Collapse whichever page is actually on show: the contextual page
     // while a contextual tab covers the pane, otherwise the main tab's.
     QWidget* page = nullptr;
@@ -1615,6 +1635,11 @@ void RibbonBar::updateContextualVisibility()
         return;
     }
 
+    // If the ribbon is collapsed, expand it first so the contextual tab
+    // content is visible.
+    if (m_ribbonCollapsed)
+        setRibbonCollapsed(false);
+
     // The contextual tab is the only selected ribbon tab.
     setMainTabsDeselected(true);
     // Reveal and select the target first, so hiding the other tabs
@@ -1702,4 +1727,45 @@ void RibbonBar::setCurrentEditor(DocumentEditor* editor)
 {
     m_currentEditor = editor;
     refreshContextualState();
+}
+
+void RibbonBar::setRibbonCollapsed(bool collapsed)
+{
+    if (m_ribbonCollapsed == collapsed)
+        return;
+    m_ribbonCollapsed = collapsed;
+
+    if (collapsed)
+    {
+        // Dismiss any active contextual tab before collapsing.
+        dismissContextualTab();
+
+        // Hide the body pane: shrink the tab widget to just the tab bar row,
+        // and shrink the ribbon to top strip + tab bar.
+        m_tabWidget->setFixedHeight(m_tabBarHeight);
+        setFixedHeight(40 + m_tabBarHeight);
+        m_collapseButton->setArrowType(Qt::UpArrow);
+        m_collapseButton->setToolTip(tr("Expand the Ribbon"));
+    }
+    else
+    {
+        // Restore the full ribbon: tab bar + body pane.
+        m_tabWidget->setFixedHeight(m_tabBarHeight + kRibbonBodyHeight + 12);
+        setFixedHeight(m_ribbonExpandedHeight);
+        m_collapseButton->setArrowType(Qt::DownArrow);
+        m_collapseButton->setToolTip(tr("Minimize the Ribbon"));
+    }
+
+    // Re-run staged collapse/expand for whichever page is visible.
+    applyCollapse();
+}
+
+void RibbonBar::toggleRibbonCollapsed()
+{
+    setRibbonCollapsed(!m_ribbonCollapsed);
+}
+
+void RibbonBar::onTabBarDoubleClicked(int /*index*/)
+{
+    toggleRibbonCollapsed();
 }
