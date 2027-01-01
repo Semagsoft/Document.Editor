@@ -1006,7 +1006,7 @@ void ActionManager::setupIcons()
     m_closeAllButThisAction->setIcon(icon(QStringLiteral("close")));
     m_saveAction->setIcon(icon(QStringLiteral("savedocument")));
     m_saveAsAction->setIcon(icon(QStringLiteral("savedocumentas")));
-    m_saveCopyAction->setIcon(icon(QStringLiteral("saveas")));
+    m_saveCopyAction->setIcon(icon(QStringLiteral("savedocumentas")));
     m_saveAllAction->setIcon(icon(QStringLiteral("save")));
     m_revertAction->setIcon(icon(QStringLiteral("undo")));
     m_printAction->setIcon(icon(QStringLiteral("print")));
