@@ -45,4 +45,5 @@ void parseTable(QXmlStreamReader& xml,
     const QMap<QString, QString>& hyperlinkTargets,
     QTextDocument* doc,
     QMap<QPair<int, int>, QTextList*>& activeLists,
-    const QMap<int, NumDef>& numbering);
+    const QMap<int, NumDef>& numbering,
+    const DocxStyles& styles = {});

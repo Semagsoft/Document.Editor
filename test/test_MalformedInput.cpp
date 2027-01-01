@@ -25,8 +25,8 @@
 //   1. The loader never crashes (no segfault, no abort, no uncaught exception).
 //   2. The loader returns false gracefully instead of producing partial state.
 //
-// These tests exercise the security surface: DOCX parses untrusted ZIP + OOXML,
-// XAML parses untrusted XML, RTF parses untrusted control-word streams.
+// These tests exercise the security surface: DOCX/ODT parse untrusted
+// ZIP + XML, XAML parses untrusted XML, RTF parses untrusted control words.
 #include <QByteArray>
 #include <QColor>
 #include <QMap>
@@ -41,6 +41,7 @@
 #include <QXmlStreamWriter>
 
 #include "converters/DocxConverter.h"
+#include "converters/OdtConverter.h"
 #include "converters/RtfConverter.h"
 #include "converters/XamlConverter.h"
 
@@ -166,6 +167,35 @@ private:
     {
         QTextDocument doc;
         return RtfConverter::loadFromRtf(rtf, &doc);
+    }
+
+    static bool loadOdt(const QByteArray& data)
+    {
+        QTextDocument doc;
+        QMarginsF margins;
+        QColor bg;
+        return OdtConverter::loadFromOdt(data, &doc, margins, bg);
+    }
+
+    static QByteArray minimalOdtContentXml()
+    {
+        return QStringLiteral(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<office:document-content "
+            "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" "
+            "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" office:version=\"1.2\">"
+            "<office:body><office:text>"
+            "<text:p>Hello</text:p>"
+            "</office:text></office:body></office:document-content>\n")
+            .toUtf8();
+    }
+
+    static QByteArray validOdt()
+    {
+        QMap<QString, QByteArray> files;
+        files["mimetype"] = QByteArrayLiteral("application/vnd.oasis.opendocument.text");
+        files["content.xml"] = minimalOdtContentXml();
+        return makeZip(files);
     }
 
 private slots:
@@ -521,6 +551,67 @@ private slots:
     {
         QVERIFY(loadRtf(QByteArrayLiteral("{\\rtf1\\ansi\\deff0 Hello World}")));
     }
+
+    // =====================================================================
+    // ODT: empty / non-ZIP / truncated / missing or malformed content.xml
+    // =====================================================================
+    void odtEmptyInput() { QVERIFY(!loadOdt(QByteArray())); }
+
+    void odtNotAZip()
+    {
+        QVERIFY(!loadOdt(QByteArrayLiteral("not an odt file")));
+        QVERIFY(!loadOdt(QByteArrayLiteral("PK\x03\x04")));
+    }
+
+    void odtTruncatedZip()
+    {
+        const QByteArray zip = validOdt();
+        QVERIFY(!zip.isEmpty());
+        QVERIFY(!loadOdt(zip.left(zip.size() / 2)));
+    }
+
+    void odtZipWithoutContentXml()
+    {
+        QMap<QString, QByteArray> files;
+        files["mimetype"] = QByteArrayLiteral("application/vnd.oasis.opendocument.text");
+        files["readme.txt"] = QByteArrayLiteral("hello");
+        QVERIFY(!loadOdt(makeZip(files)));
+    }
+
+    void odtZipWithMalformedContentXml()
+    {
+        QMap<QString, QByteArray> files;
+        files["content.xml"] = QByteArrayLiteral("<office:document-content><unclosed>");
+        QVERIFY(!loadOdt(makeZip(files)));
+        files["content.xml"] = QByteArrayLiteral("<<<not xml at all>>>");
+        QVERIFY(!loadOdt(makeZip(files)));
+    }
+
+    void odtZipWithExtremeTableSpans()
+    {
+        // Huge spanned/repeated counts must be clamped, not allocate wildly.
+        QMap<QString, QByteArray> files;
+        files["content.xml"] = QStringLiteral(
+            "<?xml version=\"1.0\"?>\n"
+            "<office:document-content "
+            "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" "
+            "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" "
+            "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" "
+            "office:version=\"1.2\">"
+            "<office:body><office:text>"
+            "<table:table><table:table-row>"
+            "<table:table-cell table:number-columns-spanned=\"999999\" "
+            "table:number-rows-spanned=\"999999\" table:number-columns-repeated=\"999999\">"
+            "<text:p>x</text:p></table:table-cell>"
+            "</table:table-row></table:table>"
+            "</office:text></office:body></office:document-content>")
+                                   .toUtf8();
+        // Must terminate (load may succeed with clamping or fail gracefully).
+        (void)loadOdt(makeZip(files));
+        QVERIFY(true);
+    }
+
+    void validOdtStillLoads() { QVERIFY(loadOdt(validOdt())); }
 };
 
 QTEST_MAIN(TestMalformedInput)

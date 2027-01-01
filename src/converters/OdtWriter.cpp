@@ -29,6 +29,7 @@
 #include <QMap>
 #include <QMarginsF>
 #include <QMetaType>
+#include <QSet>
 #include <QTextBlockFormat>
 #include <QTextCharFormat>
 #include <QTextDocument>
@@ -36,6 +37,7 @@
 #include <QTextList>
 #include <QTextListFormat>
 #include <QTextTable>
+#include <QTextTableCellFormat>
 #include <QUrl>
 #include <QUuid>
 #include <QXmlStreamWriter>
@@ -59,13 +61,12 @@ static const QString STYLES_XML = QStringLiteral("styles.xml");
 static const QString META_XML = QStringLiteral("meta.xml");
 static const QString SETTINGS_XML = QStringLiteral("settings.xml");
 static const QString MANIFEST_XML = QStringLiteral("META-INF/manifest.xml");
-static const QString PICTURES_DIR = QStringLiteral("Pictures/");
 
 static constexpr qreal PX_PER_CM = 96.0 / 2.54;
 
 static inline QString pxToCm(qreal px)
 {
-    return QString::number(px / PX_PER_CM, 'f', 2) + QLatin1String("cm");
+    return QString::number(px / PX_PER_CM, 'f', 3) + QLatin1String("cm");
 }
 
 // Streams zip output into a QByteArray (the write target for the ODT writer).
@@ -86,16 +87,205 @@ static bool addZipFile(mz_zip_archive* zip, const QString& name, const QByteArra
         zip, name.toUtf8().constData(), data.constData(), data.size(), MZ_BEST_COMPRESSION);
 }
 
-// Writes a run's text, splitting on soft line separators (U+2028) so that each
-// line break becomes its own text:line-break instead of a literal control char.
+// ---------------------------------------------------------------------------
+// Automatic-style registry. ODF consumers (LibreOffice, Word) only honor
+// formatting carried by referenced styles, so every distinct char/block
+// format gets a named automatic style emitted in content.xml.
+// ---------------------------------------------------------------------------
+struct OdtStyleRegistry
+{
+    struct TextStyle
+    {
+        QTextCharFormat fmt;
+    };
+    struct ParaStyle
+    {
+        QTextBlockFormat fmt;
+        QString userStyle; // original style name (for heading detection)
+    };
+    struct ListStyle
+    {
+        QTextListFormat::Style style = QTextListFormat::ListDisc;
+        int indent = 1;
+    };
+    struct CellStyle
+    {
+        QColor background;
+    };
+
+    QMap<QString, QString> textNameByKey;
+    QVector<TextStyle> textStyles;
+    QMap<QString, QString> paraNameByKey;
+    QVector<ParaStyle> paraStyles;
+    QMap<quintptr, QString> listNameByPtr;
+    QVector<ListStyle> listStyles;
+    QMap<QString, QString> cellNameByKey;
+    QVector<CellStyle> cellStyles;
+    QSet<QString> fontFamilies;
+    int maxTableCols = 0;
+    QSet<quintptr> seenTables;
+
+    static QString num(qreal v) { return QString::number(v, 'f', 3); }
+
+    QString textKey(const QTextCharFormat& cf) const
+    {
+        QString k;
+        k += QString::number(cf.fontWeight()) + QLatin1Char('|');
+        k += (cf.fontItalic() ? QLatin1Char('1') : QLatin1Char('0'));
+        k += QLatin1Char('|');
+        k += (cf.fontUnderline() ? QLatin1Char('1') : QLatin1Char('0'));
+        k += QLatin1Char('|');
+        k += (cf.fontStrikeOut() ? QLatin1Char('1') : QLatin1Char('0'));
+        k += QLatin1Char('|');
+        k += num(cf.fontPointSize()) + QLatin1Char('|');
+        k += cf.fontFamilies().toStringList().join(QLatin1Char(','));
+        k += QLatin1Char('|');
+        k += cf.foreground().color().name();
+        k += QLatin1Char('|');
+        k += cf.background().color().name();
+        k += QLatin1Char('|');
+        k += QString::number(static_cast<int>(cf.verticalAlignment()));
+        k += QLatin1Char('|');
+        k += QString::number(static_cast<int>(cf.fontCapitalization()));
+        k += QLatin1Char('|');
+        k += cf.isAnchor() ? cf.anchorHref() : QString {};
+        return k;
+    }
+
+    QString textStyleName(const QTextCharFormat& cf)
+    {
+        const QString key = textKey(cf);
+        auto it = textNameByKey.find(key);
+        if (it != textNameByKey.end())
+            return it.value();
+        const QString name = QStringLiteral("T%1").arg(textStyles.size() + 1);
+        textStyles.append({cf});
+        textNameByKey.insert(key, name);
+        for (const QString& f : cf.fontFamilies().toStringList())
+            if (!f.isEmpty())
+                fontFamilies.insert(f);
+        return name;
+    }
+
+    QString paraKey(const QTextBlockFormat& bf) const
+    {
+        QString k;
+        k += QString::number(static_cast<int>(bf.alignment())) + QLatin1Char('|');
+        k += num(bf.leftMargin()) + QLatin1Char('|');
+        k += num(bf.rightMargin()) + QLatin1Char('|');
+        k += num(bf.topMargin()) + QLatin1Char('|');
+        k += num(bf.bottomMargin()) + QLatin1Char('|');
+        k += num(bf.textIndent()) + QLatin1Char('|');
+        k += num(bf.lineHeight()) + QLatin1Char('|');
+        k += QString::number(static_cast<int>(bf.lineHeightType())) + QLatin1Char('|');
+        k += (bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore ? QLatin1Char('1')
+                                                                         : QLatin1Char('0'));
+        k += QLatin1Char('|');
+        k += bf.background().color().name();
+        k += QLatin1Char('|');
+        k += bf.property(QTextFormat::UserProperty).toString();
+        return k;
+    }
+
+    QString paraStyleName(const QTextBlockFormat& bf)
+    {
+        const QString key = paraKey(bf);
+        auto it = paraNameByKey.find(key);
+        if (it != paraNameByKey.end())
+            return it.value();
+        const QString name = QStringLiteral("P%1").arg(paraStyles.size() + 1);
+        paraStyles.append({bf, bf.property(QTextFormat::UserProperty).toString()});
+        paraNameByKey.insert(key, name);
+        return name;
+    }
+
+    QString listStyleName(QTextList* list)
+    {
+        const quintptr key = reinterpret_cast<quintptr>(list);
+        auto it = listNameByPtr.find(key);
+        if (it != listNameByPtr.end())
+            return it.value();
+        const QTextListFormat lf = list->format();
+        const QString name = QStringLiteral("L%1").arg(listStyles.size() + 1);
+        listStyles.append({lf.style(), qMax(1, lf.indent())});
+        listNameByPtr.insert(key, name);
+        return name;
+    }
+
+    QString cellStyleName(const QColor& bg)
+    {
+        const QString key = bg.name();
+        auto it = cellNameByKey.find(key);
+        if (it != cellNameByKey.end())
+            return it.value();
+        const QString name = QStringLiteral("C%1").arg(cellStyles.size() + 1);
+        cellStyles.append({bg});
+        cellNameByKey.insert(key, name);
+        return name;
+    }
+};
+
+// "Heading 1" / "Heading_1" / "heading1" -> level 1..6, else 0.
+static int headingLevelFor(const QString& userStyle)
+{
+    QString k = userStyle.toLower();
+    k.remove(QLatin1Char(' ')).remove(QLatin1Char('_'));
+    if (k.startsWith(QLatin1String("heading")))
+    {
+        const QString rest = k.mid(7);
+        if (rest.size() == 1 && rest[0].isDigit())
+        {
+            const int lvl = rest[0].digitValue();
+            if (lvl >= 1 && lvl <= 6)
+                return lvl;
+        }
+    }
+    return 0;
+}
+
+// Writes run text with ODF whitespace handling: tabs and soft line breaks
+// become elements, space runs beyond the first become text:s.
 static void writeOdtText(QXmlStreamWriter& w, const QString& text)
 {
     const QStringList parts = text.split(QChar::LineSeparator);
-    for (int i = 0; i < parts.size(); ++i)
+    for (int pi = 0; pi < parts.size(); ++pi)
     {
-        if (!parts.at(i).isEmpty())
-            w.writeCharacters(parts.at(i));
-        if (i + 1 < parts.size())
+        const QString& part = parts.at(pi);
+        int i = 0;
+        while (i < part.size())
+        {
+            const QChar ch = part.at(i);
+            if (ch == QLatin1Char('\t'))
+            {
+                w.writeStartElement(NS_TEXT, QLatin1String("tab"));
+                w.writeEndElement();
+                ++i;
+            }
+            else if (ch == QLatin1Char(' '))
+            {
+                int run = 0;
+                while (i + run < part.size() && part.at(i + run) == QLatin1Char(' '))
+                    ++run;
+                w.writeCharacters(QStringLiteral(" "));
+                if (run > 1)
+                {
+                    w.writeStartElement(NS_TEXT, QLatin1String("s"));
+                    w.writeAttribute(NS_TEXT, QLatin1String("c"), QString::number(run - 1));
+                    w.writeEndElement();
+                }
+                i += run;
+            }
+            else
+            {
+                int run = i;
+                while (run < part.size() && part.at(run) != QLatin1Char(' ') &&
+                    part.at(run) != QLatin1Char('\t'))
+                    ++run;
+                w.writeCharacters(part.mid(i, run - i));
+                i = run;
+            }
+        }
+        if (pi + 1 < parts.size())
         {
             w.writeStartElement(NS_TEXT, QLatin1String("line-break"));
             w.writeEndElement();
@@ -103,34 +293,8 @@ static void writeOdtText(QXmlStreamWriter& w, const QString& text)
     }
 }
 
-// Writes a single text run (QTextFragment) as a text:span with inline styling.
-static void writeOdtTextRun(QXmlStreamWriter& w, const QTextCharFormat& cf, const QString& text)
-{
-    w.writeStartElement(NS_TEXT, QLatin1String("span"));
-
-    w.writeStartElement(NS_STYLE, QLatin1String("text-properties"));
-    if (cf.fontWeight() == QFont::Bold)
-        w.writeAttribute(NS_FO, QLatin1String("font-weight"), QLatin1String("bold"));
-    if (cf.fontItalic())
-        w.writeAttribute(NS_FO, QLatin1String("font-style"), QLatin1String("italic"));
-    if (cf.fontUnderline())
-        w.writeAttribute(NS_FO, QLatin1String("text-underline-style"), QLatin1String("solid"));
-    if (cf.fontStrikeOut())
-        w.writeAttribute(NS_FO, QLatin1String("text-line-through-style"), QLatin1String("solid"));
-    QColor color = cf.foreground().color();
-    if (color.isValid())
-        w.writeAttribute(NS_FO, QLatin1String("color"), color.name().mid(1));
-    w.writeEndElement(); // style:text-properties
-
-    if (!text.isEmpty())
-        writeOdtText(w, text);
-
-    w.writeEndElement(); // text:span
-}
-
-// Writes an image fragment as a draw:frame containing draw:image. Returns the
-// package picture name used for the href (empty if the image could not be
-// written).
+// Writes an image fragment as draw:frame/draw:image. Size goes on the frame
+// (where ODF consumers look for it), the href on the image.
 static QString writeOdtImage(QXmlStreamWriter& w,
     const QTextDocument* doc,
     const QTextImageFormat& imgFmt,
@@ -142,59 +306,415 @@ static QString writeOdtImage(QXmlStreamWriter& w,
     if (resourceName.isEmpty())
         return QString();
 
-    // Reuse an already-written picture for the same resource.
-    if (resourceToPicName.contains(resourceName))
+    const bool cached = resourceToPicName.contains(resourceName);
+    QString picName = resourceToPicName.value(resourceName);
+    if (!cached)
     {
-        const QString picName = resourceToPicName[resourceName];
-        w.writeStartElement(NS_DRAW, QLatin1String("frame"));
-        w.writeAttribute(NS_TEXT, QLatin1String("anchor-type"), QLatin1String("as-char"));
-        w.writeStartElement(NS_DRAW, QLatin1String("image"));
-        w.writeAttribute(NS_XLINK, QLatin1String("href"), picName);
-        if (imgFmt.width() > 0)
-            w.writeAttribute(NS_SVG, QLatin1String("width"), pxToCm(imgFmt.width()));
-        if (imgFmt.height() > 0)
-            w.writeAttribute(NS_SVG, QLatin1String("height"), pxToCm(imgFmt.height()));
-        w.writeEndElement(); // draw:image
-        w.writeEndElement(); // draw:frame
-        return picName;
+        QUrl url(resourceName);
+        QVariant res = doc->resource(QTextDocument::ImageResource, url);
+        QImage img;
+        if (!res.isNull())
+        {
+            if (res.userType() == qMetaTypeId<QImage>())
+                img = res.value<QImage>();
+            else if (res.userType() == qMetaTypeId<QByteArray>())
+                img = QImage::fromData(res.toByteArray());
+        }
+        if (img.isNull())
+            return QString();
+        QByteArray ba;
+        QBuffer buf(&ba);
+        buf.open(QIODevice::WriteOnly);
+        if (!img.save(&buf, "PNG"))
+            return QString();
+        ++imageCounter;
+        picName = QStringLiteral("Pictures/image%1.png").arg(imageCounter, 4, 10, QLatin1Char('0'));
+        resourceToPicName.insert(resourceName, picName);
+        embeddedImages.insert(picName, ba);
     }
-
-    QUrl url(resourceName);
-    QVariant res = doc->resource(QTextDocument::ImageResource, url);
-    QImage img;
-    if (!res.isNull())
-    {
-        if (res.userType() == qMetaTypeId<QImage>())
-            img = res.value<QImage>();
-        else if (res.userType() == qMetaTypeId<QByteArray>())
-            img = QImage::fromData(res.toByteArray());
-    }
-    if (img.isNull())
-        return QString();
-
-    QByteArray ba;
-    QBuffer buf(&ba);
-    buf.open(QIODevice::WriteOnly);
-    if (!img.save(&buf, "PNG"))
-        return QString();
-
-    ++imageCounter;
-    const QString picName =
-        QStringLiteral("Pictures/image%1.png").arg(imageCounter, 4, 10, QChar(QLatin1Char('0')));
-    resourceToPicName[resourceName] = picName;
-    embeddedImages[picName] = ba;
 
     w.writeStartElement(NS_DRAW, QLatin1String("frame"));
     w.writeAttribute(NS_TEXT, QLatin1String("anchor-type"), QLatin1String("as-char"));
-    w.writeStartElement(NS_DRAW, QLatin1String("image"));
-    w.writeAttribute(NS_XLINK, QLatin1String("href"), picName);
     if (imgFmt.width() > 0)
         w.writeAttribute(NS_SVG, QLatin1String("width"), pxToCm(imgFmt.width()));
     if (imgFmt.height() > 0)
         w.writeAttribute(NS_SVG, QLatin1String("height"), pxToCm(imgFmt.height()));
-    w.writeEndElement(); // draw:image
-    w.writeEndElement(); // draw:frame
+    w.writeStartElement(NS_DRAW, QLatin1String("image"));
+    w.writeAttribute(NS_XLINK, QLatin1String("href"), picName);
+    w.writeEndElement();
+    w.writeEndElement();
     return picName;
+}
+
+struct OdtWriteCtx
+{
+    const QTextDocument* doc = nullptr;
+    OdtStyleRegistry* reg = nullptr;
+    int imageCounter = 0;
+    QMap<QString, QString> resourceToPicName;
+    QMap<QString, QByteArray> embeddedImages;
+};
+
+// Writes all fragments of one block as inline content.
+static void writeBlockRuns(QXmlStreamWriter& w, const QTextBlock& block, OdtWriteCtx& ctx)
+{
+    for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+    {
+        QTextFragment fragment = it.fragment();
+        if (!fragment.isValid())
+            continue;
+        const QTextCharFormat cf = fragment.charFormat();
+        const QString text = fragment.text();
+
+        if (cf.isImageFormat())
+        {
+            writeOdtImage(w,
+                ctx.doc,
+                cf.toImageFormat(),
+                ctx.imageCounter,
+                ctx.resourceToPicName,
+                ctx.embeddedImages);
+            continue;
+        }
+        if (text.isEmpty())
+            continue;
+
+        const QString styleName = ctx.reg->textStyleName(cf);
+        const bool isLink = cf.isAnchor() && !cf.anchorHref().isEmpty();
+        if (isLink)
+        {
+            w.writeStartElement(NS_TEXT, QLatin1String("a"));
+            w.writeAttribute(NS_XLINK, QLatin1String("href"), cf.anchorHref());
+        }
+        w.writeStartElement(NS_TEXT, QLatin1String("span"));
+        w.writeAttribute(NS_TEXT, QLatin1String("style-name"), styleName);
+        writeOdtText(w, text);
+        w.writeEndElement(); // text:span
+        if (isLink)
+            w.writeEndElement(); // text:a
+    }
+}
+
+// Writes one paragraph (text:p or text:h for recognized heading styles).
+static void writeParagraph(QXmlStreamWriter& w, const QTextBlock& block, OdtWriteCtx& ctx)
+{
+    const QTextBlockFormat bf = block.blockFormat();
+    const QString userStyle = bf.property(QTextFormat::UserProperty).toString();
+    const int headingLevel = headingLevelFor(userStyle);
+    if (headingLevel > 0)
+    {
+        w.writeStartElement(NS_TEXT, QLatin1String("h"));
+        w.writeAttribute(NS_TEXT, QLatin1String("outline-level"), QString::number(headingLevel));
+    }
+    else
+    {
+        w.writeStartElement(NS_TEXT, QLatin1String("p"));
+    }
+    w.writeAttribute(NS_TEXT, QLatin1String("style-name"), ctx.reg->paraStyleName(bf));
+    writeBlockRuns(w, block, ctx);
+    w.writeEndElement();
+}
+
+static void writeTable(QXmlStreamWriter& w, QTextTable* table, OdtWriteCtx& ctx, qreal usableCm)
+{
+    w.writeStartElement(NS_TABLE, QLatin1String("table"));
+    w.writeAttribute(NS_TABLE, QLatin1String("name"), QLatin1String("Table1"));
+    w.writeAttribute(NS_TABLE, QLatin1String("style-name"), QLatin1String("Tbl1"));
+
+    const int cols = table->columns();
+    const QList<QTextLength> constraints = table->format().columnWidthConstraints();
+    for (int c = 0; c < cols; ++c)
+    {
+        w.writeStartElement(NS_TABLE, QLatin1String("table-column"));
+        w.writeAttribute(NS_TABLE, QLatin1String("style-name"), QStringLiteral("Col%1").arg(c + 1));
+        w.writeEndElement();
+    }
+
+    for (int row = 0; row < table->rows(); ++row)
+    {
+        w.writeStartElement(NS_TABLE, QLatin1String("table-row"));
+        for (int col = 0; col < cols;)
+        {
+            QTextTableCell cell = table->cellAt(row, col);
+            const int cSpan = cell.columnSpan();
+            const int rSpan = cell.rowSpan();
+            if (cell.row() != row || cell.column() != col)
+            {
+                // Continuation of a merged region.
+                w.writeStartElement(NS_TABLE, QLatin1String("covered-table-cell"));
+                w.writeEndElement();
+                ++col;
+                continue;
+            }
+            w.writeStartElement(NS_TABLE, QLatin1String("table-cell"));
+            const QColor cellBg = cell.format().toTableCellFormat().background().color();
+            if (cellBg.isValid())
+                w.writeAttribute(
+                    NS_TABLE, QLatin1String("style-name"), ctx.reg->cellStyleName(cellBg));
+            if (cSpan > 1)
+                w.writeAttribute(
+                    NS_TABLE, QLatin1String("number-columns-spanned"), QString::number(cSpan));
+            if (rSpan > 1)
+                w.writeAttribute(
+                    NS_TABLE, QLatin1String("number-rows-spanned"), QString::number(rSpan));
+
+            QTextCursor cellCursor = cell.firstCursorPosition();
+            QTextBlock block = cellCursor.block();
+            const int cellEnd = cell.lastPosition();
+            bool wroteAny = false;
+            while (block.isValid() && block.position() <= cellEnd)
+            {
+                writeParagraph(w, block, ctx);
+                wroteAny = true;
+                block = block.next();
+            }
+            if (!wroteAny)
+            {
+                w.writeStartElement(NS_TEXT, QLatin1String("p"));
+                w.writeEndElement();
+            }
+            w.writeEndElement(); // table-cell
+            col += cSpan;
+        }
+        w.writeEndElement(); // table-row
+    }
+    (void)usableCm;
+    w.writeEndElement(); // table
+}
+
+// ---------------------------------------------------------------------------
+// Automatic styles emission.
+// ---------------------------------------------------------------------------
+static void writeTextProperties(QXmlStreamWriter& w, const QTextCharFormat& cf)
+{
+    w.writeStartElement(NS_STYLE, QLatin1String("text-properties"));
+    const QStringList families = cf.fontFamilies().toStringList();
+    if (!families.isEmpty() && !families.first().isEmpty())
+        w.writeAttribute(NS_STYLE, QLatin1String("font-name"), families.first());
+    if (cf.fontPointSize() > 0)
+    {
+        QString sz = QString::number(cf.fontPointSize(), 'f', 2);
+        while (sz.endsWith(QLatin1Char('0')))
+            sz.chop(1);
+        if (sz.endsWith(QLatin1Char('.')))
+            sz.chop(1);
+        w.writeAttribute(NS_FO, QLatin1String("font-size"), sz + QLatin1String("pt"));
+    }
+    if (cf.fontWeight() >= QFont::Bold)
+        w.writeAttribute(NS_FO, QLatin1String("font-weight"), QLatin1String("bold"));
+    else if (cf.fontWeight() > QFont::Normal)
+        w.writeAttribute(NS_FO, QLatin1String("font-weight"), QString::number(cf.fontWeight()));
+    if (cf.fontItalic())
+        w.writeAttribute(NS_FO, QLatin1String("font-style"), QLatin1String("italic"));
+    if (cf.fontUnderline())
+        w.writeAttribute(NS_STYLE, QLatin1String("text-underline-style"), QLatin1String("solid"));
+    if (cf.fontStrikeOut())
+        w.writeAttribute(
+            NS_STYLE, QLatin1String("text-line-through-style"), QLatin1String("solid"));
+    const QColor fg = cf.foreground().color();
+    if (fg.isValid())
+        w.writeAttribute(NS_FO, QLatin1String("color"), fg.name());
+    const QColor bg = cf.background().color();
+    if (bg.isValid())
+        w.writeAttribute(NS_FO, QLatin1String("background-color"), bg.name());
+    if (cf.verticalAlignment() == QTextCharFormat::AlignSuperScript)
+        w.writeAttribute(NS_STYLE, QLatin1String("text-position"), QLatin1String("super"));
+    else if (cf.verticalAlignment() == QTextCharFormat::AlignSubScript)
+        w.writeAttribute(NS_STYLE, QLatin1String("text-position"), QLatin1String("sub"));
+    switch (cf.fontCapitalization())
+    {
+    case QFont::AllUppercase:
+        w.writeAttribute(NS_STYLE, QLatin1String("text-transform"), QLatin1String("uppercase"));
+        break;
+    case QFont::AllLowercase:
+        w.writeAttribute(NS_STYLE, QLatin1String("text-transform"), QLatin1String("lowercase"));
+        break;
+    case QFont::Capitalize:
+        w.writeAttribute(NS_STYLE, QLatin1String("text-transform"), QLatin1String("capitalize"));
+        break;
+    default:
+        break;
+    }
+    w.writeEndElement(); // style:text-properties
+}
+
+static void writeAutomaticStyles(QXmlStreamWriter& w,
+    const OdtStyleRegistry& reg,
+    const QMarginsF& margins,
+    const QSizeF& pageSize)
+{
+    // Font face declarations for every family we reference by style:font-name.
+    if (!reg.fontFamilies.isEmpty())
+    {
+        w.writeStartElement(NS_OFFICE, QLatin1String("font-face-decls"));
+        for (const QString& fam : reg.fontFamilies)
+        {
+            w.writeStartElement(NS_STYLE, QLatin1String("font-face"));
+            w.writeAttribute(NS_STYLE, QLatin1String("name"), fam);
+            w.writeAttribute(NS_SVG, QLatin1String("font-family"), fam);
+            w.writeEndElement();
+        }
+        w.writeEndElement();
+    }
+
+    w.writeStartElement(NS_OFFICE, QLatin1String("automatic-styles"));
+
+    for (int i = 0; i < reg.textStyles.size(); ++i)
+    {
+        w.writeStartElement(NS_STYLE, QLatin1String("style"));
+        w.writeAttribute(NS_STYLE, QLatin1String("name"), QStringLiteral("T%1").arg(i + 1));
+        w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("text"));
+        writeTextProperties(w, reg.textStyles.at(i).fmt);
+        w.writeEndElement();
+    }
+
+    for (int i = 0; i < reg.paraStyles.size(); ++i)
+    {
+        const QTextBlockFormat& bf = reg.paraStyles.at(i).fmt;
+        w.writeStartElement(NS_STYLE, QLatin1String("style"));
+        w.writeAttribute(NS_STYLE, QLatin1String("name"), QStringLiteral("P%1").arg(i + 1));
+        w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("paragraph"));
+        w.writeStartElement(NS_STYLE, QLatin1String("paragraph-properties"));
+        switch (bf.alignment())
+        {
+        case Qt::AlignCenter:
+            w.writeAttribute(NS_FO, QLatin1String("text-align"), QLatin1String("center"));
+            break;
+        case Qt::AlignRight:
+            w.writeAttribute(NS_FO, QLatin1String("text-align"), QLatin1String("right"));
+            break;
+        case Qt::AlignJustify:
+            w.writeAttribute(NS_FO, QLatin1String("text-align"), QLatin1String("justify"));
+            break;
+        default:
+            w.writeAttribute(NS_FO, QLatin1String("text-align"), QLatin1String("start"));
+            break;
+        }
+        if (bf.leftMargin() > 0)
+            w.writeAttribute(NS_FO, QLatin1String("margin-left"), pxToCm(bf.leftMargin()));
+        if (bf.rightMargin() > 0)
+            w.writeAttribute(NS_FO, QLatin1String("margin-right"), pxToCm(bf.rightMargin()));
+        if (bf.topMargin() > 0)
+            w.writeAttribute(NS_FO, QLatin1String("margin-top"), pxToCm(bf.topMargin()));
+        if (bf.bottomMargin() > 0)
+            w.writeAttribute(NS_FO, QLatin1String("margin-bottom"), pxToCm(bf.bottomMargin()));
+        if (bf.textIndent() != 0)
+            w.writeAttribute(NS_FO, QLatin1String("text-indent"), pxToCm(bf.textIndent()));
+        if (bf.lineHeightType() == QTextBlockFormat::ProportionalHeight && bf.lineHeight() > 0 &&
+            bf.lineHeight() != 100)
+            w.writeAttribute(NS_FO,
+                QLatin1String("line-height"),
+                QString::number(bf.lineHeight(), 'f', 1) + QLatin1Char('%'));
+        else if (bf.lineHeightType() == QTextBlockFormat::FixedHeight && bf.lineHeight() > 0)
+            w.writeAttribute(NS_FO, QLatin1String("line-height"), pxToCm(bf.lineHeight()));
+        if (bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore)
+            w.writeAttribute(NS_FO, QLatin1String("break-before"), QLatin1String("page"));
+        const QColor bbg = bf.background().color();
+        if (bbg.isValid())
+            w.writeAttribute(NS_FO, QLatin1String("background-color"), bbg.name());
+        w.writeEndElement(); // paragraph-properties
+        // Empty text-properties keeps the style well-formed for strict readers.
+        w.writeStartElement(NS_STYLE, QLatin1String("text-properties"));
+        w.writeEndElement();
+        w.writeEndElement(); // style
+    }
+
+    for (int i = 0; i < reg.listStyles.size(); ++i)
+    {
+        const auto& ls = reg.listStyles.at(i);
+        w.writeStartElement(NS_STYLE, QLatin1String("style"));
+        w.writeAttribute(NS_STYLE, QLatin1String("name"), QStringLiteral("L%1").arg(i + 1));
+        w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("list"));
+        w.writeStartElement(NS_STYLE, QLatin1String("list-style"));
+        const int levels = qBound(1, ls.indent, 9);
+        for (int lvl = 1; lvl <= levels; ++lvl)
+        {
+            const bool ordered = ls.style == QTextListFormat::ListDecimal ||
+                ls.style == QTextListFormat::ListLowerAlpha ||
+                ls.style == QTextListFormat::ListUpperAlpha ||
+                ls.style == QTextListFormat::ListLowerRoman ||
+                ls.style == QTextListFormat::ListUpperRoman;
+            if (ordered)
+            {
+                w.writeStartElement(NS_TEXT, QLatin1String("list-level-style-number"));
+                w.writeAttribute(NS_TEXT, QLatin1String("level"), QString::number(lvl));
+                QString fmt = QLatin1String("1");
+                if (ls.style == QTextListFormat::ListLowerAlpha)
+                    fmt = QLatin1String("a");
+                else if (ls.style == QTextListFormat::ListUpperAlpha)
+                    fmt = QLatin1String("A");
+                else if (ls.style == QTextListFormat::ListLowerRoman)
+                    fmt = QLatin1String("i");
+                else if (ls.style == QTextListFormat::ListUpperRoman)
+                    fmt = QLatin1String("I");
+                w.writeAttribute(NS_TEXT, QLatin1String("num-format"), fmt);
+                w.writeAttribute(NS_TEXT, QLatin1String("start-value"), QLatin1String("1"));
+            }
+            else
+            {
+                w.writeStartElement(NS_TEXT, QLatin1String("list-level-style-bullet"));
+                w.writeAttribute(NS_TEXT, QLatin1String("level"), QString::number(lvl));
+                QString bullet = QStringLiteral("\u2022");
+                if (ls.style == QTextListFormat::ListSquare)
+                    bullet = QStringLiteral("\u25aa");
+                else if (ls.style == QTextListFormat::ListCircle)
+                    bullet = QStringLiteral("\u25e6");
+                w.writeAttribute(NS_TEXT, QLatin1String("bullet-char"), bullet);
+            }
+            w.writeStartElement(NS_STYLE, QLatin1String("list-level-properties"));
+            w.writeAttribute(NS_TEXT, QLatin1String("space-before"), pxToCm(lvl * 24));
+            w.writeAttribute(NS_TEXT, QLatin1String("min-label-width"), pxToCm(18));
+            w.writeEndElement();
+            w.writeEndElement(); // level style
+        }
+        w.writeEndElement(); // list-style
+        w.writeEndElement(); // style
+    }
+
+    for (int i = 0; i < reg.cellStyles.size(); ++i)
+    {
+        w.writeStartElement(NS_STYLE, QLatin1String("style"));
+        w.writeAttribute(NS_STYLE, QLatin1String("name"), QStringLiteral("C%1").arg(i + 1));
+        w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("table-cell"));
+        w.writeStartElement(NS_STYLE, QLatin1String("table-cell-properties"));
+        if (reg.cellStyles.at(i).background.isValid())
+            w.writeAttribute(
+                NS_FO, QLatin1String("background-color"), reg.cellStyles.at(i).background.name());
+        w.writeEndElement();
+        w.writeEndElement();
+    }
+
+    if (reg.maxTableCols > 0)
+    {
+        // Table + column styles.
+        const qreal usableCmQ =
+            qMax<qreal>(1.0, (pageSize.width() - margins.left() - margins.right()) / PX_PER_CM);
+        w.writeStartElement(NS_STYLE, QLatin1String("style"));
+        w.writeAttribute(NS_STYLE, QLatin1String("name"), QLatin1String("Tbl1"));
+        w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("table"));
+        w.writeStartElement(NS_STYLE, QLatin1String("table-properties"));
+        w.writeAttribute(NS_TABLE,
+            QLatin1String("width"),
+            QString::number(usableCmQ, 'f', 3) + QLatin1String("cm"));
+        w.writeEndElement();
+        w.writeEndElement();
+
+        const qreal colCm = usableCmQ / reg.maxTableCols;
+        for (int c = 1; c <= reg.maxTableCols; ++c)
+        {
+            w.writeStartElement(NS_STYLE, QLatin1String("style"));
+            w.writeAttribute(NS_STYLE, QLatin1String("name"), QStringLiteral("Col%1").arg(c));
+            w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("table-column"));
+            w.writeStartElement(NS_STYLE, QLatin1String("table-column-properties"));
+            w.writeAttribute(NS_STYLE,
+                QLatin1String("column-width"),
+                QString::number(colCm, 'f', 3) + QLatin1String("cm"));
+            w.writeEndElement();
+            w.writeEndElement();
+        }
+    }
+
+    w.writeEndElement(); // office:automatic-styles
 }
 
 QByteArray OdtConverter::saveToOdt(
@@ -217,11 +737,58 @@ QByteArray OdtConverter::saveToOdt(
         return {};
     }
 
-    // 2. content.xml
-    QMap<QString, QString> resourceToPicName;
-    QMap<QString, QByteArray> embeddedImages;
-    int imageCounter = 0;
+    // Pre-scan: register every distinct char/block/list/cell format so the
+    // automatic styles can be emitted before the body.
+    OdtStyleRegistry reg;
+    {
+        QTextBlock block = doc->begin();
+        while (block.isValid())
+        {
+            reg.paraStyleName(block.blockFormat());
+            if (QTextList* list = block.textList())
+                reg.listStyleName(list);
+            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+            {
+                const QTextCharFormat cf = it.fragment().charFormat();
+                if (!cf.isImageFormat())
+                    reg.textStyleName(cf);
+            }
+            // Frame walk for tables (cell backgrounds + column count).
+            QTextFrame* frame = doc->frameAt(block.position());
+            while (frame)
+            {
+                if (auto* table = qobject_cast<QTextTable*>(frame))
+                {
+                    const quintptr tp = reinterpret_cast<quintptr>(table);
+                    if (!reg.seenTables.contains(tp))
+                    {
+                        reg.seenTables.insert(tp);
+                        reg.maxTableCols = qMax(reg.maxTableCols, table->columns());
+                        for (int r = 0; r < table->rows(); ++r)
+                            for (int c = 0; c < table->columns(); ++c)
+                            {
+                                const QColor bg = table->cellAt(r, c)
+                                                      .format()
+                                                      .toTableCellFormat()
+                                                      .background()
+                                                      .color();
+                                if (bg.isValid())
+                                    reg.cellStyleName(bg);
+                            }
+                    }
+                    break;
+                }
+                frame = frame->parentFrame();
+            }
+            block = block.next();
+        }
+    }
 
+    OdtWriteCtx ctx;
+    ctx.doc = doc;
+    ctx.reg = &reg;
+
+    // 2. content.xml
     {
         QString xml;
         QXmlStreamWriter w(&xml);
@@ -237,181 +804,64 @@ QByteArray OdtConverter::saveToOdt(
         w.writeNamespace(NS_SVG, QLatin1String("svg"));
         w.writeNamespace(NS_XLINK, QLatin1String("xlink"));
 
+        writeAutomaticStyles(w, reg, margins, doc->pageSize());
+
         w.writeStartElement(NS_OFFICE, QLatin1String("body"));
         w.writeStartElement(NS_OFFICE, QLatin1String("text"));
 
-        // Track unique lists for text:list output.
-        QSet<quintptr> seenLists;
-
+        const qreal usableCm = qMax<qreal>(
+            1.0, (doc->pageSize().width() - margins.left() - margins.right()) / PX_PER_CM);
+        QSet<quintptr> writtenTables;
         QTextBlock block = doc->begin();
         while (block.isValid())
         {
-            QTextList* list = block.textList();
-            if (list)
+            // Table? Walk frames like the DOCX writer.
+            QTextFrame* frame = doc->frameAt(block.position());
+            QTextTable* table = nullptr;
+            while (frame)
             {
-                quintptr ptr = reinterpret_cast<quintptr>(list);
-                if (!seenLists.contains(ptr))
-                {
-                    seenLists.insert(ptr);
-
-                    w.writeStartElement(NS_TEXT, QLatin1String("list"));
-                    w.writeAttribute(NS_TEXT, QLatin1String("style-name"), QLatin1String("List"));
-
-                    QTextBlock b = block;
-                    while (b.isValid() && b.textList() == list)
-                    {
-                        w.writeStartElement(NS_TEXT, QLatin1String("list-item"));
-                        w.writeStartElement(NS_TEXT, QLatin1String("p"));
-                        w.writeAttribute(NS_STYLE,
-                            QLatin1String("paragraph-style-name"),
-                            QLatin1String("Text Body"));
-
-                        QTextCursor cursor(b);
-                        cursor.select(QTextCursor::BlockUnderCursor);
-                        QString text = cursor.selectedText();
-
-                        w.writeStartElement(NS_TEXT, QLatin1String("span"));
-                        w.writeStartElement(NS_STYLE, QLatin1String("text-properties"));
-                        w.writeAttribute(
-                            NS_FO, QLatin1String("font-weight"), QLatin1String("bold"));
-                        w.writeEndElement(); // style:text-properties
-                        writeOdtText(w, text);
-                        w.writeEndElement(); // text:span
-                        w.writeEndElement(); // text:p
-                        w.writeEndElement(); // text:list-item
-
-                        b = b.next();
-                    }
-                    w.writeEndElement(); // text:list
-                    block = b;
-                    continue;
-                }
+                table = qobject_cast<QTextTable*>(frame);
+                if (table)
+                    break;
+                frame = frame->parentFrame();
             }
-
-            // Table: if the block is inside a QTextTable, write the whole table
-            // from the first cell and skip past it.
-            QTextCursor probeCursor(block);
-            QTextTable* probeTable = probeCursor.currentTable();
-            if (probeTable)
+            if (table)
             {
-                QTextCursor firstCursor = probeTable->cellAt(0, 0).firstCursorPosition();
-                if (firstCursor.block() == block)
+                const quintptr tp = reinterpret_cast<quintptr>(table);
+                if (!writtenTables.contains(tp))
                 {
-                    w.writeStartElement(NS_TABLE, QLatin1String("table"));
-                    w.writeAttribute(NS_TABLE, QLatin1String("style-name"), QLatin1String("Table"));
-
-                    for (int row = 0; row < probeTable->rows(); ++row)
-                    {
-                        w.writeStartElement(NS_TABLE, QLatin1String("table-row"));
-                        for (int col = 0; col < probeTable->columns(); ++col)
-                        {
-                            w.writeStartElement(NS_TABLE, QLatin1String("table-cell"));
-                            w.writeAttribute(
-                                NS_TABLE, QLatin1String("style-name"), QLatin1String("Table Cell"));
-
-                            QTextCursor cellCursor =
-                                probeTable->cellAt(row, col).firstCursorPosition();
-                            w.writeStartElement(NS_TEXT, QLatin1String("p"));
-                            w.writeAttribute(NS_STYLE,
-                                QLatin1String("paragraph-style-name"),
-                                QLatin1String("Text Body"));
-
-                            bool cellHadContent = false;
-                            for (QTextBlock::iterator it = cellCursor.block().begin(); !it.atEnd();
-                                ++it)
-                            {
-                                QTextFragment fragment = it.fragment();
-                                if (!fragment.isValid())
-                                    continue;
-                                QTextCharFormat cf = fragment.charFormat();
-                                QString text = fragment.text();
-
-                                if (cf.isImageFormat())
-                                {
-                                    QTextImageFormat imgFmt = cf.toImageFormat();
-                                    writeOdtImage(w,
-                                        doc,
-                                        imgFmt,
-                                        imageCounter,
-                                        resourceToPicName,
-                                        embeddedImages);
-                                    cellHadContent = true;
-                                    continue;
-                                }
-
-                                writeOdtTextRun(w, cf, text);
-                                cellHadContent = true;
-                            }
-
-                            if (!cellHadContent)
-                                writeOdtText(w, QString());
-
-                            w.writeEndElement(); // text:p
-                            w.writeEndElement(); // table:table-cell
-                        }
-                        w.writeEndElement(); // table:table-row
-                    }
-
-                    w.writeEndElement(); // table:table
+                    writeTable(w, table, ctx, usableCm);
+                    writtenTables.insert(tp);
                 }
-
-                // Skip past the entire table.
-                block = probeTable->lastCursorPosition().block().next();
+                const int tableEnd = table->lastPosition();
+                while (block.isValid() && block.position() <= tableEnd)
+                    block = block.next();
+                if (!block.isValid())
+                {
+                    // ODF requires a paragraph after a trailing table.
+                    w.writeStartElement(NS_TEXT, QLatin1String("p"));
+                    w.writeEndElement();
+                }
                 continue;
             }
 
-            // Regular paragraph.
-            w.writeStartElement(NS_TEXT, QLatin1String("p"));
-            w.writeAttribute(
-                NS_STYLE, QLatin1String("paragraph-style-name"), QLatin1String("Text Body"));
-
-            const QTextBlock prevBlock = block.previous();
-            const bool prevFlagged = prevBlock.isValid() &&
-                doc->frameAt(prevBlock.position()) == doc->rootFrame() &&
-                (prevBlock.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore);
-            if ((block.blockFormat().pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore) &&
-                !prevFlagged)
-                w.writeAttribute(NS_FO, QLatin1String("break-before"), QLatin1String("page"));
-
-            Qt::Alignment align = block.blockFormat().alignment();
-            if (align != Qt::AlignLeft)
+            // List? Group consecutive blocks of the same list.
+            if (QTextList* list = block.textList())
             {
-                QString al;
-                if (align == Qt::AlignCenter)
-                    al = QLatin1String("center");
-                else if (align == Qt::AlignRight)
-                    al = QLatin1String("right");
-                else if (align == Qt::AlignJustify)
-                    al = QLatin1String("justify");
-                w.writeAttribute(NS_FO, QLatin1String("text-align"), al);
-            }
-
-            bool blockHadContent = false;
-            for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
-            {
-                QTextFragment fragment = it.fragment();
-                if (!fragment.isValid())
-                    continue;
-                QTextCharFormat cf = fragment.charFormat();
-                QString text = fragment.text();
-
-                if (cf.isImageFormat())
+                w.writeStartElement(NS_TEXT, QLatin1String("list"));
+                w.writeAttribute(NS_TEXT, QLatin1String("style-name"), reg.listStyleName(list));
+                while (block.isValid() && block.textList() == list)
                 {
-                    QTextImageFormat imgFmt = cf.toImageFormat();
-                    writeOdtImage(w, doc, imgFmt, imageCounter, resourceToPicName, embeddedImages);
-                    blockHadContent = true;
-                    continue;
+                    w.writeStartElement(NS_TEXT, QLatin1String("list-item"));
+                    writeParagraph(w, block, ctx);
+                    w.writeEndElement(); // list-item
+                    block = block.next();
                 }
-
-                writeOdtTextRun(w, cf, text);
-                blockHadContent = true;
+                w.writeEndElement(); // list
+                continue;
             }
 
-            if (!blockHadContent)
-                writeOdtText(w, QString());
-
-            w.writeEndElement(); // text:p
-
+            writeParagraph(w, block, ctx);
             block = block.next();
         }
 
@@ -427,7 +877,7 @@ QByteArray OdtConverter::saveToOdt(
         }
     }
 
-    // 3. styles.xml (page geometry + default styles)
+    // 3. styles.xml (page geometry + master page referencing the layout).
     {
         QString xml;
         QXmlStreamWriter w(&xml);
@@ -440,16 +890,15 @@ QByteArray OdtConverter::saveToOdt(
         w.writeNamespace(NS_TEXT, QLatin1String("text"));
 
         w.writeStartElement(NS_OFFICE, QLatin1String("styles"));
-
-        // Default style.
         w.writeStartElement(NS_STYLE, QLatin1String("default-style"));
         w.writeStartElement(NS_STYLE, QLatin1String("text-properties"));
         w.writeAttribute(NS_FO, QLatin1String("font-family"), QLatin1String("Liberation Serif"));
         w.writeAttribute(NS_FO, QLatin1String("font-size"), QLatin1String("12pt"));
-        w.writeEndElement(); // style:text-properties
-        w.writeEndElement(); // style:default-style
+        w.writeEndElement();
+        w.writeEndElement();
+        w.writeEndElement(); // office:styles
 
-        // Page layout with geometry and margins.
+        w.writeStartElement(NS_OFFICE, QLatin1String("automatic-styles"));
         w.writeStartElement(NS_STYLE, QLatin1String("page-layout"));
         w.writeAttribute(NS_STYLE, QLatin1String("name"), QLatin1String("Report"));
         w.writeStartElement(NS_STYLE, QLatin1String("page-layout-properties"));
@@ -460,40 +909,18 @@ QByteArray OdtConverter::saveToOdt(
         w.writeAttribute(NS_FO, QLatin1String("margin-left"), pxToCm(margins.left()));
         w.writeAttribute(NS_FO, QLatin1String("margin-right"), pxToCm(margins.right()));
         if (pageBackground.isValid() && pageBackground != QColor(Qt::white))
-        {
-            w.writeAttribute(
-                NS_FO, QLatin1String("background-color"), pageBackground.name().mid(1));
-        }
-        w.writeEndElement(); // style:page-layout-properties
-        w.writeEndElement(); // style:page-layout
+            w.writeAttribute(NS_FO, QLatin1String("background-color"), pageBackground.name());
+        w.writeEndElement();
+        w.writeEndElement();
+        w.writeEndElement(); // automatic-styles
 
-        // Master page referencing the layout.
+        w.writeStartElement(NS_OFFICE, QLatin1String("master-styles"));
         w.writeStartElement(NS_STYLE, QLatin1String("master-page"));
         w.writeAttribute(NS_STYLE, QLatin1String("name"), QLatin1String("Default"));
-        w.writeStartElement(NS_STYLE, QLatin1String("master-page-properties"));
         w.writeAttribute(NS_STYLE, QLatin1String("page-layout-name"), QLatin1String("Report"));
-        w.writeEndElement(); // style:master-page-properties
-        w.writeEndElement(); // style:master-page
+        w.writeEndElement();
+        w.writeEndElement(); // master-styles
 
-        // Paragraph styles.
-        auto writeParagraphStyle = [&](const QString& name, const QString& parent) {
-            w.writeStartElement(NS_STYLE, QLatin1String("style"));
-            w.writeAttribute(NS_STYLE, QLatin1String("name"), name);
-            w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("paragraph"));
-            if (!parent.isEmpty())
-                w.writeAttribute(NS_STYLE, QLatin1String("parent-style-name"), parent);
-            w.writeStartElement(NS_STYLE, QLatin1String("paragraph-properties"));
-            w.writeAttribute(NS_FO, QLatin1String("margin-top"), QLatin1String("0cm"));
-            w.writeAttribute(NS_FO, QLatin1String("margin-bottom"), QLatin1String("0cm"));
-            w.writeEndElement(); // style:paragraph-properties
-            w.writeStartElement(NS_STYLE, QLatin1String("text-properties"));
-            w.writeEndElement(); // style:text-properties
-            w.writeEndElement(); // style:style
-        };
-        writeParagraphStyle(QLatin1String("Text Body"), QString());
-        writeParagraphStyle(QLatin1String("Heading"), QLatin1String("Text Body"));
-
-        w.writeEndElement(); // office:styles
         w.writeEndElement(); // office:document-styles
         w.writeEndDocument();
 
@@ -516,11 +943,10 @@ QByteArray OdtConverter::saveToOdt(
         w.writeStartElement(NS_OFFICE, QLatin1String("meta"));
         w.writeStartElement(NS_META, QLatin1String("generator"));
         w.writeCharacters(QStringLiteral("Document.Editor"));
-        w.writeEndElement(); // meta:generator
-        w.writeEndElement(); // office:meta
-        w.writeEndElement(); // office:document-meta
+        w.writeEndElement();
+        w.writeEndElement();
+        w.writeEndElement();
         w.writeEndDocument();
-
         if (!addZipFile(&zip, META_XML, xml.toUtf8()))
         {
             mz_zip_writer_end(&zip);
@@ -537,10 +963,9 @@ QByteArray OdtConverter::saveToOdt(
         w.writeStartElement(NS_OFFICE, QLatin1String("document-settings"));
         w.writeAttribute(NS_OFFICE, QLatin1String("version"), QLatin1String("1.2"));
         w.writeStartElement(NS_OFFICE, QLatin1String("settings"));
-        w.writeEndElement(); // office:settings
-        w.writeEndElement(); // office:document-settings
+        w.writeEndElement();
+        w.writeEndElement();
         w.writeEndDocument();
-
         if (!addZipFile(&zip, SETTINGS_XML, xml.toUtf8()))
         {
             mz_zip_writer_end(&zip);
@@ -548,37 +973,30 @@ QByteArray OdtConverter::saveToOdt(
         }
     }
 
-    // 6. META-INF/manifest.xml
+    // 6. META-INF/manifest.xml (including the root "/" entry ODF requires).
     {
-        QStringList entries;
-        entries << MIMETYPE << CONTENT_XML << STYLES_XML << META_XML << SETTINGS_XML;
-        for (auto it = embeddedImages.constBegin(); it != embeddedImages.constEnd(); ++it)
-            entries << it.key();
-
         QString xml;
         QXmlStreamWriter w(&xml);
         w.setAutoFormatting(false);
         w.writeStartDocument();
         w.writeStartElement(NS_OFFICE, QLatin1String("manifest"));
         w.writeAttribute(NS_OFFICE, QLatin1String("version"), QLatin1String("1.2"));
-        for (const QString& path : entries)
-        {
-            QString mediaType;
-            if (path == MIMETYPE)
-                mediaType = MIMETYPE_VALUE;
-            else if (path == CONTENT_XML || path == STYLES_XML || path == META_XML ||
-                path == SETTINGS_XML || path == MANIFEST_XML)
-                mediaType = QLatin1String("text/xml");
-            else
-                mediaType = QLatin1String("image/png");
+        auto entry = [&](const QString& path, const QString& mediaType) {
             w.writeStartElement(NS_OFFICE, QLatin1String("file-entry"));
-            w.writeAttribute(NS_OFFICE, QLatin1String("path"), QLatin1String("/") + path);
+            w.writeAttribute(NS_OFFICE, QLatin1String("full-path"), path);
             w.writeAttribute(NS_OFFICE, QLatin1String("media-type"), mediaType);
-            w.writeEndElement(); // office:file-entry
-        }
-        w.writeEndElement(); // office:manifest
+            w.writeEndElement();
+        };
+        entry(QStringLiteral("/"), MIMETYPE_VALUE);
+        entry(QStringLiteral("/") + MIMETYPE, MIMETYPE_VALUE);
+        entry(QStringLiteral("/") + CONTENT_XML, QLatin1String("text/xml"));
+        entry(QStringLiteral("/") + STYLES_XML, QLatin1String("text/xml"));
+        entry(QStringLiteral("/") + META_XML, QLatin1String("text/xml"));
+        entry(QStringLiteral("/") + SETTINGS_XML, QLatin1String("text/xml"));
+        for (auto it = ctx.embeddedImages.constBegin(); it != ctx.embeddedImages.constEnd(); ++it)
+            entry(QStringLiteral("/") + it.key(), QLatin1String("image/png"));
+        w.writeEndElement();
         w.writeEndDocument();
-
         if (!addZipFile(&zip, MANIFEST_XML, xml.toUtf8()))
         {
             mz_zip_writer_end(&zip);
@@ -586,8 +1004,7 @@ QByteArray OdtConverter::saveToOdt(
         }
     }
 
-    // Add embedded picture data as zip entries.
-    for (auto it = embeddedImages.constBegin(); it != embeddedImages.constEnd(); ++it)
+    for (auto it = ctx.embeddedImages.constBegin(); it != ctx.embeddedImages.constEnd(); ++it)
     {
         if (!addZipFile(&zip, it.key(), it.value()))
         {
@@ -601,8 +1018,7 @@ QByteArray OdtConverter::saveToOdt(
         mz_zip_writer_end(&zip);
         return {};
     }
-    bool end_ok = mz_zip_writer_end(&zip);
-    if (!end_ok)
+    if (!mz_zip_writer_end(&zip))
         return {};
     return zipBuffer;
 }

@@ -25,6 +25,7 @@
 #include <QFileInfo>
 #include <QFont>
 #include <QImage>
+#include <QSet>
 #include <QTextFormat>
 #include <QTextImageFormat>
 #include <QUrl>
@@ -36,7 +37,8 @@
 // for <w:txbxContent>, and collectTextboxParagraphs() calls parseParagraph() (below).
 static QVector<RunFragment> collectTextboxParagraphs(QXmlStreamReader& r,
     const QMap<QString, ImageRel>& imagesByRelId,
-    const QMap<QString, QString>& hyperlinkTargets);
+    const QMap<QString, QString>& hyperlinkTargets,
+    const DocxStyles& styles);
 
 static QColor parseColor(const QString& val, const QColor& fallback = QColor())
 {
@@ -64,7 +66,7 @@ static QString readValAttrOrText(QXmlStreamReader& r)
     return v;
 }
 
-static void readRPr(QXmlStreamReader& r, QTextCharFormat& fmt)
+static void readRPr(QXmlStreamReader& r, QTextCharFormat& fmt, QString* rStyleOut = nullptr)
 {
     while (r.readNext() != QXmlStreamReader::Invalid)
     {
@@ -75,29 +77,73 @@ static void readRPr(QXmlStreamReader& r, QTextCharFormat& fmt)
             continue;
         QString n = r.name().toString();
 
-        if (n == QLatin1String("b") || n == QLatin1String("bCs"))
+        if (n == QLatin1String("rStyle"))
+        {
+            if (rStyleOut)
+                *rStyleOut = readValAttrOrText(r);
+            else
+                r.readElementText();
+        }
+        else if (n == QLatin1String("b") || n == QLatin1String("bCs"))
         {
             QString v = readValAttrOrText(r);
             if (v.isEmpty() || v == QLatin1String("true") || v == QLatin1String("1"))
                 fmt.setFontWeight(QFont::Bold);
+            else if (n == QLatin1String("b"))
+                fmt.setFontWeight(QFont::Normal);
         }
         else if (n == QLatin1String("i") || n == QLatin1String("iCs"))
         {
             QString v = readValAttrOrText(r);
             if (v.isEmpty() || v == QLatin1String("true") || v == QLatin1String("1"))
                 fmt.setFontItalic(true);
+            else if (n == QLatin1String("i"))
+                fmt.setFontItalic(false);
         }
         else if (n == QLatin1String("u"))
         {
             QString v = readValAttrOrText(r);
-            if (!v.isEmpty() && v != QLatin1String("none"))
-                fmt.setFontUnderline(true);
+            fmt.setFontUnderline(v != QLatin1String("none"));
+        }
+        else if (n == QLatin1String("caps"))
+        {
+            QString v = readValAttrOrText(r);
+            fmt.setFontCapitalization(
+                (v.isEmpty() || v == QLatin1String("true") || v == QLatin1String("1"))
+                    ? QFont::AllUppercase
+                    : QFont::MixedCase);
+        }
+        else if (n == QLatin1String("highlight"))
+        {
+            QString v = readValAttrOrText(r).toLower();
+            static const QMap<QString, QColor> kHighlights = {
+                {QStringLiteral("yellow"), QColor(Qt::yellow)},
+                {QStringLiteral("green"), QColor(Qt::green)},
+                {QStringLiteral("cyan"), QColor(Qt::cyan)},
+                {QStringLiteral("magenta"), QColor(Qt::magenta)},
+                {QStringLiteral("blue"), QColor(Qt::blue)},
+                {QStringLiteral("red"), QColor(Qt::red)},
+                {QStringLiteral("darkblue"), QColor(Qt::darkBlue)},
+                {QStringLiteral("darkcyan"), QColor(Qt::darkCyan)},
+                {QStringLiteral("darkgray"), QColor(Qt::darkGray)},
+                {QStringLiteral("darkgreen"), QColor(Qt::darkGreen)},
+                {QStringLiteral("darkmagenta"), QColor(Qt::darkMagenta)},
+                {QStringLiteral("darkred"), QColor(Qt::darkRed)},
+                {QStringLiteral("darkyellow"), QColor(Qt::darkYellow)},
+                {QStringLiteral("lightgray"), QColor(Qt::lightGray)},
+                {QStringLiteral("black"), QColor(Qt::black)},
+                {QStringLiteral("white"), QColor(Qt::white)},
+            };
+            if (kHighlights.contains(v))
+                fmt.setBackground(kHighlights.value(v));
         }
         else if (n == QLatin1String("strike"))
         {
             QString v = readValAttrOrText(r);
             if (v.isEmpty() || v == QLatin1String("true") || v == QLatin1String("1"))
                 fmt.setFontStrikeOut(true);
+            else
+                fmt.setFontStrikeOut(false);
         }
         else if (n == QLatin1String("vertAlign"))
         {
@@ -184,13 +230,26 @@ static PPrResult readPPr(QXmlStreamReader& r)
                 res.align = Qt::AlignJustify;
             else
                 res.align = Qt::AlignLeft;
+            res.hasAlign = true;
         }
         else if (n == QLatin1String("spacing"))
         {
-            QString line = r.attributes().value(QLatin1String("w:line")).toString();
+            auto sa = r.attributes();
+            QString line = sa.value(QLatin1String("w:line")).toString();
             if (!line.isEmpty())
-                res.blockFmt.setLineHeight(
-                    docxLineToProportional(line.toInt()), QTextBlockFormat::ProportionalHeight);
+            {
+                const QString rule = sa.value(QLatin1String("w:lineRule")).toString();
+                if (rule == QLatin1String("exact") || rule == QLatin1String("atLeast"))
+                    res.blockFmt.setLineHeight(
+                        twipToPx(line.toInt()), QTextBlockFormat::FixedHeight);
+                else
+                    res.blockFmt.setLineHeight(
+                        docxLineToProportional(line.toInt()), QTextBlockFormat::ProportionalHeight);
+            }
+            if (auto before = sa.value(QLatin1String("w:before")); !before.isEmpty())
+                res.blockFmt.setTopMargin(twipToPx(before.toInt()));
+            if (auto after = sa.value(QLatin1String("w:after")); !after.isEmpty())
+                res.blockFmt.setBottomMargin(twipToPx(after.toInt()));
         }
         else if (n == QLatin1String("ind"))
         {
@@ -216,7 +275,10 @@ static PPrResult readPPr(QXmlStreamReader& r)
                     continue;
                 QString sn = r.name().toString();
                 if (sn == QLatin1String("numId"))
+                {
                     res.numId = r.readElementText().toInt();
+                    res.hasNumPr = true;
+                }
                 else if (sn == QLatin1String("ilvl"))
                     res.ilvl = r.readElementText().toInt();
             }
@@ -229,13 +291,165 @@ static PPrResult readPPr(QXmlStreamReader& r)
     return res;
 }
 
+// ---- styles.xml resolution helpers -------------------------------------
+
+static void overlayCharFormat(QTextCharFormat& target, const QTextCharFormat& over)
+{
+    const QMap<int, QVariant> props = over.properties();
+    for (auto it = props.constBegin(); it != props.constEnd(); ++it)
+        target.setProperty(it.key(), it.value());
+}
+
+static void overlayPPr(PPrResult& target, const PPrResult& over)
+{
+    const QMap<int, QVariant> props = over.blockFmt.properties();
+    for (auto it = props.constBegin(); it != props.constEnd(); ++it)
+        target.blockFmt.setProperty(it.key(), it.value());
+    if (over.hasAlign)
+    {
+        target.align = over.align;
+        target.hasAlign = true;
+    }
+    if (over.hasNumPr)
+    {
+        target.numId = over.numId;
+        target.ilvl = over.ilvl;
+        target.hasNumPr = true;
+    }
+    if (!over.pStyle.isEmpty())
+        target.pStyle = over.pStyle;
+}
+
+static void applyRPrXml(QTextCharFormat& fmt, const QString& xml)
+{
+    if (xml.isEmpty())
+        return;
+    QXmlStreamReader r(xml);
+    while (!r.atEnd())
+    {
+        r.readNext();
+        if (r.isStartElement() && r.name().toString() == QLatin1String("rPr"))
+        {
+            readRPr(r, fmt);
+            return;
+        }
+    }
+}
+
+static void applyPPrXml(PPrResult& target, const QString& xml)
+{
+    if (xml.isEmpty())
+        return;
+    QXmlStreamReader r(xml);
+    while (!r.atEnd())
+    {
+        r.readNext();
+        if (r.isStartElement() && r.name().toString() == QLatin1String("pPr"))
+        {
+            overlayPPr(target, readPPr(r));
+            return;
+        }
+    }
+}
+
+// Style chain root->leaf for styleId, following w:basedOn (cycle-guarded).
+static QList<DocxStyle> styleChain(const DocxStyles& styles, const QString& styleId)
+{
+    QList<DocxStyle> chain;
+    QSet<QString> seen;
+    QString cur = styleId;
+    while (!cur.isEmpty() && !seen.contains(cur) && styles.byId.contains(cur) && chain.size() < 20)
+    {
+        seen.insert(cur);
+        const DocxStyle& s = styles.byId.value(cur);
+        chain.prepend(s);
+        cur = s.basedOn;
+    }
+    return chain;
+}
+
+static QTextCharFormat baseCharFormatForStyle(const DocxStyles& styles, const QString& styleId)
+{
+    QTextCharFormat fmt;
+    applyRPrXml(fmt, styles.defaultRPrXml);
+    for (const DocxStyle& s : styleChain(styles, styleId))
+        applyRPrXml(fmt, s.rPrXml);
+    return fmt;
+}
+
+DocxStyles parseDocxStyles(const QByteArray& xml)
+{
+    DocxStyles out;
+    if (xml.isEmpty())
+        return out;
+    QXmlStreamReader r(xml);
+    while (!r.atEnd())
+    {
+        r.readNext();
+        if (!r.isStartElement() || r.namespaceUri() != NS_W)
+            continue;
+        const QString n = r.name().toString();
+        if (n == QLatin1String("rPrDefault") || n == QLatin1String("pPrDefault"))
+        {
+            const bool isR = (n == QLatin1String("rPrDefault"));
+            while (!r.atEnd())
+            {
+                r.readNext();
+                if (r.isEndElement() && r.name().toString() == n)
+                    break;
+                if (r.isStartElement() && r.namespaceUri() == NS_W &&
+                    ((isR && r.name().toString() == QLatin1String("rPr")) ||
+                        (!isR && r.name().toString() == QLatin1String("pPr"))))
+                {
+                    QString frag = serializeElementXml(r);
+                    if (isR)
+                        out.defaultRPrXml = frag;
+                    else
+                        out.defaultPPrXml = frag;
+                }
+            }
+        }
+        else if (n == QLatin1String("style"))
+        {
+            auto a = r.attributes();
+            DocxStyle s;
+            s.styleId = a.value(QLatin1String("w:styleId")).toString();
+            s.type = a.value(QLatin1String("w:type")).toString();
+            while (!r.atEnd())
+            {
+                r.readNext();
+                if (r.isEndElement() && r.name().toString() == QLatin1String("style"))
+                    break;
+                if (!r.isStartElement() || r.namespaceUri() != NS_W)
+                    continue;
+                const QString cn = r.name().toString();
+                if (cn == QLatin1String("name"))
+                    s.name = r.attributes().value(QLatin1String("w:val")).toString();
+                else if (cn == QLatin1String("basedOn"))
+                    s.basedOn = r.attributes().value(QLatin1String("w:val")).toString();
+                else if (cn == QLatin1String("rPr"))
+                    s.rPrXml = serializeElementXml(r);
+                else if (cn == QLatin1String("pPr"))
+                    s.pPrXml = serializeElementXml(r);
+                else
+                    skipElement(r);
+            }
+            if (!s.styleId.isEmpty())
+                out.byId.insert(s.styleId, s);
+        }
+    }
+    return out;
+}
+
 QVector<RunFragment> collectRuns(QXmlStreamReader& r,
     const QMap<QString, ImageRel>& imagesByRelId,
     const QMap<QString, QString>& hyperlinkTargets,
-    const QString& initialHref)
+    const QString& initialHref,
+    const DocxStyles& styles,
+    const QTextCharFormat& baseCharFmt)
 {
     QVector<RunFragment> fragments;
-    QTextCharFormat currentFmt;
+    QTextCharFormat currentFmt = baseCharFmt;
     QString currentHref = initialHref;
 
     while (r.readNext() != QXmlStreamReader::Invalid)
@@ -243,7 +457,7 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
         if (r.isEndElement() && r.namespaceUri() == NS_W &&
             r.name().toString() == QLatin1String("r"))
         {
-            currentFmt = QTextCharFormat();
+            currentFmt = baseCharFmt;
             continue;
         }
         if (r.isEndElement() && r.namespaceUri() == NS_W &&
@@ -264,10 +478,26 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
         {
             QString relId = r.attributes().value(QLatin1String("r:id")).toString();
             currentHref = hyperlinkTargets.value(relId);
+            if (currentHref.isEmpty())
+            {
+                const QString anchor = r.attributes().value(QLatin1String("w:anchor")).toString();
+                if (!anchor.isEmpty())
+                    currentHref = QLatin1Char('#') + anchor;
+            }
         }
         else if (ns == NS_W && n == QLatin1String("rPr"))
         {
-            readRPr(r, currentFmt);
+            // Layering: paragraph base -> character style chain -> direct rPr.
+            QTextCharFormat direct;
+            QString rStyle;
+            readRPr(r, direct, &rStyle);
+            // baseCharFmt already holds docDefaults + paragraph style chain;
+            // layer the character-style chain (without re-applying defaults)
+            // above it, then the direct rPr properties on top.
+            currentFmt = baseCharFmt;
+            for (const DocxStyle& s : styleChain(styles, rStyle))
+                applyRPrXml(currentFmt, s.rPrXml);
+            overlayCharFormat(currentFmt, direct);
         }
         else if (ns == NS_W && n == QLatin1String("t"))
         {
@@ -283,7 +513,23 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
         }
         else if (ns == NS_W && n == QLatin1String("r"))
         {
-            currentFmt = QTextCharFormat();
+            currentFmt = baseCharFmt;
+        }
+        else if (ns == NS_W &&
+            (n == QLatin1String("sdt") || n == QLatin1String("sdtContent") ||
+                n == QLatin1String("smartTag") || n == QLatin1String("ins") ||
+                n == QLatin1String("fldSimple") || n == QLatin1String("customXml") ||
+                n == QLatin1String("customXmlInsRangeStart") ||
+                n == QLatin1String("customXmlInsRangeEnd")))
+        {
+            // Transparent wrappers: contained runs are processed normally by
+            // continuing the token loop instead of skipping the subtree.
+        }
+        else if (ns == NS_W &&
+            (n == QLatin1String("sdtPr") || n == QLatin1String("instrText") ||
+                n == QLatin1String("del") || n == QLatin1String("moveFrom")))
+        {
+            skipElement(r);
         }
         else if (ns == NS_W && n == QLatin1String("br"))
         {
@@ -339,7 +585,7 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
                 if (rns == NS_W && rn == QLatin1String("txbxContent"))
                 {
                     QVector<RunFragment> txbx =
-                        collectTextboxParagraphs(r, imagesByRelId, hyperlinkTargets);
+                        collectTextboxParagraphs(r, imagesByRelId, hyperlinkTargets, styles);
                     fragments.append(txbx);
                 }
             }
@@ -407,47 +653,60 @@ void insertRunsIntoCursor(QTextCursor& cursor, const QVector<RunFragment>& runs,
 
 ParaBuffer parseParagraph(QXmlStreamReader& r,
     const QMap<QString, ImageRel>& imagesByRelId,
-    const QMap<QString, QString>& hyperlinkTargets)
+    const QMap<QString, QString>& hyperlinkTargets,
+    const DocxStyles& styles)
 {
     ParaBuffer pb;
     const QString xml = serializeElementXml(r);
 
+    // Pass 1: direct pPr, then layer style pPr (docDefaults -> basedOn chain)
+    // underneath it so style-derived alignment/spacing/numbering apply.
+    PPrResult direct;
+    bool haveDirect = false;
+    {
+        QXmlStreamReader px(xml);
+        while (!px.atEnd())
+        {
+            px.readNext();
+            if (px.isStartElement() && px.name().toString() == QLatin1String("pPr") &&
+                px.namespaceUri().toString() == NS_W)
+            {
+                direct = readPPr(px);
+                haveDirect = true;
+                break;
+            }
+            if (px.isEndElement() && px.name().toString() == QLatin1String("p"))
+                break;
+        }
+    }
+    PPrResult merged;
+    applyPPrXml(merged, styles.defaultPPrXml);
+    for (const DocxStyle& s : styleChain(styles, direct.pStyle))
+        applyPPrXml(merged, s.pPrXml);
+    if (haveDirect)
+        overlayPPr(merged, direct);
+    pb.numId = merged.numId;
+    pb.ilvl = merged.ilvl;
+    pb.blockFmt = merged.blockFmt;
+    pb.align = merged.align;
+    if (!direct.pStyle.isEmpty())
+        pb.blockFmt.setProperty(QTextFormat::UserProperty, direct.pStyle);
+    // Alignment lives both in pb.align and in blockFmt (insertion code fixes
+    // it up from pb.align); keep blockFmt consistent for table cells.
+    pb.blockFmt.setAlignment(merged.align);
+
+    const QTextCharFormat baseFmt = baseCharFormatForStyle(styles, direct.pStyle);
+
+    // Pass 2: collect runs with the resolved base format.
     QXmlStreamReader px(xml);
     while (!px.atEnd())
     {
         px.readNext();
-        if (px.isStartElement() && px.name().toString() == QLatin1String("p"))
+        if (px.isStartElement() && px.namespaceUri().toString() == NS_W &&
+            px.name().toString() == QLatin1String("p"))
             break;
     }
-    while (!px.atEnd())
-    {
-        px.readNext();
-        if (px.isEndElement() && px.name().toString() == QLatin1String("p"))
-            break;
-        if (!px.isStartElement() || px.namespaceUri().toString() != NS_W)
-            continue;
-        QString pn = px.name().toString();
-        if (pn == QLatin1String("pPr"))
-        {
-            PPrResult ppr = readPPr(px);
-            pb.numId = ppr.numId;
-            pb.ilvl = ppr.ilvl;
-            pb.blockFmt = ppr.blockFmt;
-            pb.align = ppr.align;
-            if (!ppr.pStyle.isEmpty())
-                pb.blockFmt.setProperty(QTextFormat::UserProperty, ppr.pStyle);
-        }
-        else if (pn == QLatin1String("r"))
-        {
-            pb.runs = collectRuns(px, imagesByRelId, hyperlinkTargets);
-        }
-        else if (pn == QLatin1String("hyperlink"))
-        {
-            QString relId = px.attributes().value(QLatin1String("r:id")).toString();
-            pb.runs =
-                collectRuns(px, imagesByRelId, hyperlinkTargets, hyperlinkTargets.value(relId));
-        }
-    }
+    pb.runs = collectRuns(px, imagesByRelId, hyperlinkTargets, {}, styles, baseFmt);
     if (px.hasError())
         qWarning() << "Failed to re-parse paragraph XML:" << px.errorString();
     return pb;
@@ -455,7 +714,8 @@ ParaBuffer parseParagraph(QXmlStreamReader& r,
 
 static QVector<RunFragment> collectTextboxParagraphs(QXmlStreamReader& r,
     const QMap<QString, ImageRel>& imagesByRelId,
-    const QMap<QString, QString>& hyperlinkTargets)
+    const QMap<QString, QString>& hyperlinkTargets,
+    const DocxStyles& styles)
 {
     QVector<RunFragment> fragments;
     while (r.readNext() != QXmlStreamReader::Invalid)
@@ -470,7 +730,7 @@ static QVector<RunFragment> collectTextboxParagraphs(QXmlStreamReader& r,
             RunFragment br;
             br.isLineBreak = true;
             fragments.append(br);
-            ParaBuffer pb = parseParagraph(r, imagesByRelId, hyperlinkTargets);
+            ParaBuffer pb = parseParagraph(r, imagesByRelId, hyperlinkTargets, styles);
             for (const RunFragment& rf : pb.runs)
                 fragments.append(rf);
         }

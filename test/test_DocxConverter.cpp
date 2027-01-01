@@ -840,6 +840,42 @@ private slots:
         QVERIFY(text3.contains(QStringLiteral("Continuation text")));
         QVERIFY(text3.contains(QStringLiteral("Box text")));
     }
+
+    void testRealWorldStylesFixture()
+    {
+        QFile file(QStringLiteral(DOCX_FIXTURE_DIR) + QStringLiteral("/realworld.docx"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QTextDocument doc2;
+        QMarginsF margins;
+        QColor bg;
+        QVERIFY(DocxConverter::loadFromDocx(file.readAll(), &doc2, margins, bg));
+
+        auto fmtOf = [](QTextDocument* d, const QString& needle) {
+            for (QTextBlock b = d->begin(); b.isValid(); b = b.next())
+                for (auto it = b.begin(); !it.atEnd(); ++it)
+                    if (it.fragment().text().contains(needle))
+                        return it.fragment().charFormat();
+            return QTextCharFormat();
+        };
+        // Heading 1 via styles.xml (basedOn Normal): 16pt bold, themed color.
+        const QTextCharFormat head = fmtOf(&doc2, QStringLiteral("Fixture Heading"));
+        QVERIFY(head.fontWeight() == QFont::Bold);
+        QCOMPARE(head.fontPointSize(), 16.0);
+        QCOMPARE(head.foreground().color().name(), QStringLiteral("#1f497d"));
+        // Centre paragraph via direct pPr jc.
+        bool centered = false;
+        for (QTextBlock b = doc2.begin(); b.isValid(); b = b.next())
+            if (b.text().contains(QStringLiteral("Centered")))
+                centered = b.blockFormat().alignment() == Qt::AlignCenter;
+        QVERIFY(centered);
+        // Character style via rStyle.
+        const QTextCharFormat emph = fmtOf(&doc2, QStringLiteral("EmphRun"));
+        QVERIFY(emph.fontItalic());
+        QCOMPARE(emph.foreground().color().name(), QStringLiteral("#c00000"));
+        // Hyperlink target resolved from rels.
+        const QTextCharFormat link = fmtOf(&doc2, QStringLiteral("LinkText"));
+        QCOMPARE(link.anchorHref(), QStringLiteral("https://example.com/"));
+    }
 };
 
 QTEST_MAIN(TestDocxConverter)

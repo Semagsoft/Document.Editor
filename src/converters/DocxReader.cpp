@@ -113,6 +113,10 @@ bool DocxConverter::loadFromDocx(
     if (files.contains(QLatin1String("word/numbering.xml")))
         numbering = parseNumbering(files[QLatin1String("word/numbering.xml")]);
 
+    DocxStyles docxStyles;
+    if (files.contains(QLatin1String("word/styles.xml")))
+        docxStyles = parseDocxStyles(files[QLatin1String("word/styles.xml")]);
+
     QMap<QString, ImageRel> imageDataByRelId;
     QMap<QString, QString> hyperlinkTargets;
     if (files.contains(QLatin1String("word/_rels/document.xml.rels")))
@@ -202,12 +206,15 @@ bool DocxConverter::loadFromDocx(
 
         QString n = xml.name().toString();
 
-        if (n == QLatin1String("document") || n == QLatin1String("body"))
-            continue;
+        if (n == QLatin1String("document") || n == QLatin1String("body") ||
+            n == QLatin1String("sdt") || n == QLatin1String("sdtContent") ||
+            n == QLatin1String("smartTag") || n == QLatin1String("ins") ||
+            n == QLatin1String("customXml"))
+            continue; // transparent wrappers: descend into contained blocks
 
         if (n == QLatin1String("p"))
         {
-            ParaBuffer pb = parseParagraph(xml, imageDataByRelId, hyperlinkTargets);
+            ParaBuffer pb = parseParagraph(xml, imageDataByRelId, hyperlinkTargets, docxStyles);
 
             if (firstBlock)
             {
@@ -252,8 +259,14 @@ bool DocxConverter::loadFromDocx(
 
         if (n == QLatin1String("tbl"))
         {
-            parseTable(
-                xml, cursor, imageDataByRelId, hyperlinkTargets, doc, activeLists, numbering);
+            parseTable(xml,
+                cursor,
+                imageDataByRelId,
+                hyperlinkTargets,
+                doc,
+                activeLists,
+                numbering,
+                docxStyles);
             firstBlock = false;
             continue;
         }

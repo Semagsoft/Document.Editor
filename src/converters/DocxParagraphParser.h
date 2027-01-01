@@ -61,6 +61,30 @@ struct PPrResult
     QString pStyle;
     QTextBlockFormat blockFmt;
     Qt::Alignment align = Qt::AlignLeft;
+    bool hasAlign = false;
+    bool hasNumPr = false;
+};
+
+// One named style from word/styles.xml, with its rPr/pPr subtrees kept as
+// serialized XML so they can be replayed (in basedOn order) under the direct
+// formatting of a run/paragraph.
+struct DocxStyle
+{
+    QString styleId;
+    QString type;
+    QString name;
+    QString basedOn;
+    QString rPrXml;
+    QString pPrXml;
+};
+
+// Parsed word/styles.xml: styles by id plus docDefaults fragments.
+struct DocxStyles
+{
+    QMap<QString, DocxStyle> byId;
+    QString defaultRPrXml;
+    QString defaultPPrXml;
+    bool isEmpty() const { return byId.isEmpty() && defaultRPrXml.isEmpty(); }
 };
 
 // A buffered paragraph: its block formatting plus the list of run fragments to
@@ -81,12 +105,18 @@ struct ParaBuffer
 QVector<RunFragment> collectRuns(QXmlStreamReader& r,
     const QMap<QString, ImageRel>& imagesByRelId,
     const QMap<QString, QString>& hyperlinkTargets = {},
-    const QString& initialHref = {});
+    const QString& initialHref = {},
+    const DocxStyles& styles = {},
+    const QTextCharFormat& baseCharFmt = {});
 
 // Parses a <w:p> element (positioned at its start tag) into a ParaBuffer.
 ParaBuffer parseParagraph(QXmlStreamReader& r,
     const QMap<QString, ImageRel>& imagesByRelId,
-    const QMap<QString, QString>& hyperlinkTargets = {});
+    const QMap<QString, QString>& hyperlinkTargets = {},
+    const DocxStyles& styles = {});
+
+// Parses word/styles.xml (empty DocxStyles when absent/unreadable).
+DocxStyles parseDocxStyles(const QByteArray& xml);
 
 // Inserts collected run fragments into a text cursor, embedding images as
 // document resources.

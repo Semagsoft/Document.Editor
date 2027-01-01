@@ -6,5 +6,5 @@ Exec=Document.Editor
 Icon=document-editor
 Terminal=false
 Categories=Office;WordProcessor;
-MimeType=application/vnd.semagsoft.dexml;application/vnd.openxmlformats-officedocument.wordprocessingml.document;text/html;application/rtf;text/plain;
+MimeType=application/vnd.semagsoft.dexml;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;text/html;application/rtf;text/plain;
 Keywords=editor;document;word;text;

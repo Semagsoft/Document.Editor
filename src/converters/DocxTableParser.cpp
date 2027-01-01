@@ -31,7 +31,8 @@ void parseTable(QXmlStreamReader& xml,
     const QMap<QString, QString>& hyperlinkTargets,
     QTextDocument* doc,
     QMap<QPair<int, int>, QTextList*>& activeLists,
-    const QMap<int, NumDef>& numbering)
+    const QMap<int, NumDef>& numbering,
+    const DocxStyles& styles)
 {
     QString tblXml;
     {
@@ -85,7 +86,9 @@ void parseTable(QXmlStreamReader& xml,
         int gridCol = 0;
         bool vMergeRestart = false;
         bool vMergeContinue = false;
+        QColor shading;
     };
+    QVector<qreal> gridColsPx;
     QVector<QVector<CellContent>> grid;
     int currentRow = -1;
     int rowColCursor = 0;
@@ -96,7 +99,13 @@ void parseTable(QXmlStreamReader& xml,
         tx.readNext();
         if (!tx.isStartElement())
             continue;
-        if (tx.name().toString() == QLatin1String("tr"))
+        if (tx.name().toString() == QLatin1String("gridCol"))
+        {
+            const QString wv = tx.attributes().value(QLatin1String("w:w")).toString();
+            if (!wv.isEmpty())
+                gridColsPx.append(twipToPx(wv.toInt()));
+        }
+        else if (tx.name().toString() == QLatin1String("tr"))
         {
             grid.append(QVector<CellContent>());
             ++currentRow;
@@ -134,6 +143,19 @@ void parseTable(QXmlStreamReader& xml,
                             else
                                 cell.vMergeRestart = true;
                         }
+                        else if (tx.name().toString() == QLatin1String("shd"))
+                        {
+                            const QString fill =
+                                tx.attributes().value(QLatin1String("w:fill")).toString();
+                            if (fill.size() == 6)
+                            {
+                                bool ok = false;
+                                const int rgb = fill.toInt(&ok, 16);
+                                if (ok)
+                                    cell.shading =
+                                        QColor((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+                            }
+                        }
                         else
                         {
                             skipElement(tx);
@@ -142,7 +164,8 @@ void parseTable(QXmlStreamReader& xml,
                 }
                 else if (tx.name().toString() == QLatin1String("p"))
                 {
-                    cell.paragraphs.append(parseParagraph(tx, imagesByRelId, hyperlinkTargets));
+                    cell.paragraphs.append(
+                        parseParagraph(tx, imagesByRelId, hyperlinkTargets, styles));
                 }
             }
             if (currentRow >= 0 && currentRow < grid.size())
@@ -175,6 +198,16 @@ void parseTable(QXmlStreamReader& xml,
     cols = qBound(1, cols, kMaxTableCols);
 
     QTextTable* table = cursor.insertTable(rows, cols);
+
+    if (gridColsPx.size() >= cols && cols > 0)
+    {
+        QList<QTextLength> constraints;
+        for (int c = 0; c < cols; ++c)
+            constraints.append(QTextLength(QTextLength::FixedLength, gridColsPx.at(c)));
+        QTextTableFormat tf = table->format();
+        tf.setColumnWidthConstraints(constraints);
+        table->setFormat(tf);
+    }
 
     // Collect vertical-merge ranges (per column) first, then apply each merge
     // exactly once. Merging incrementally as rows are scanned would re-merge
@@ -224,6 +257,12 @@ void parseTable(QXmlStreamReader& xml,
             if (cc.gridCol >= cols)
                 continue; // cell lies beyond the clamped column count
             QTextTableCell cell = table->cellAt(r, cc.gridCol);
+            if (cc.shading.isValid())
+            {
+                QTextTableCellFormat cf = cell.format().toTableCellFormat();
+                cf.setBackground(cc.shading);
+                cell.setFormat(cf);
+            }
             QTextCursor cellCursor = cell.firstCursorPosition();
             cellCursor.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
             cellCursor.removeSelectedText();

@@ -173,6 +173,19 @@ static void writeTextRunXml(QXmlStreamWriter& w,
         w.writeEndElement();
     }
 
+    if (cf.fontCapitalization() == QFont::AllUppercase)
+        w.writeEmptyElement(QLatin1String("w:caps"));
+
+    const QColor bgc = cf.background().color();
+    if (bgc.isValid())
+    {
+        w.writeStartElement(QLatin1String("w:shd"));
+        w.writeAttribute(QLatin1String("w:val"), QLatin1String("clear"));
+        w.writeAttribute(QLatin1String("w:color"), QLatin1String("auto"));
+        w.writeAttribute(QLatin1String("w:fill"), bgc.name().mid(1));
+        w.writeEndElement();
+    }
+
     w.writeEndElement();
     writeTextWithBreaks(w, text);
     w.writeEndElement();
@@ -290,7 +303,8 @@ static void writeTableXml(QXmlStreamWriter& w,
     mz_zip_archive& zip,
     QSet<QString>& usedStyles,
     QMap<QString, QString>& hyperlinkUrlToRelId,
-    QMap<QString, QString>& hyperlinkRelIdToUrl)
+    QMap<QString, QString>& hyperlinkRelIdToUrl,
+    QMap<quintptr, int>& numIdByList)
 {
     w.writeStartElement(QLatin1String("w:tbl"));
     w.writeStartElement(QLatin1String("w:tblPr"));
@@ -299,6 +313,31 @@ static void writeTableXml(QXmlStreamWriter& w,
     w.writeAttribute(QLatin1String("w:type"), QLatin1String("pct"));
     w.writeEndElement();
     w.writeEndElement();
+
+    // tblGrid: column widths (twips) from the table's width constraints when
+    // present, otherwise an equal split of the usable page width.
+    {
+        const int colsN = table->columns();
+        const QList<QTextLength> constraints = table->format().columnWidthConstraints();
+        constexpr int kUsableTwips = 9360; // 6.5in text width
+        w.writeStartElement(QLatin1String("w:tblGrid"));
+        for (int c = 0; c < colsN; ++c)
+        {
+            int twips = kUsableTwips / qMax(1, colsN);
+            if (c < constraints.size())
+            {
+                const QTextLength len = constraints.at(c);
+                if (len.type() == QTextLength::FixedLength)
+                    twips = pxToTwip(len.rawValue());
+                else if (len.type() == QTextLength::PercentageLength)
+                    twips = qRound(kUsableTwips * len.rawValue() / 100.0);
+            }
+            w.writeStartElement(QLatin1String("w:gridCol"));
+            w.writeAttribute(QLatin1String("w:w"), QString::number(qMax(1, twips)));
+            w.writeEndElement();
+        }
+        w.writeEndElement();
+    }
 
     for (int row = 0; row < table->rows(); ++row)
     {
@@ -315,9 +354,18 @@ static void writeTableXml(QXmlStreamWriter& w,
             {
                 w.writeStartElement(QLatin1String("w:tc"));
 
-                if (cSpan > 1 || rSpan > 1)
+                const QColor cellBg = cell.format().toTableCellFormat().background().color();
+                if (cSpan > 1 || rSpan > 1 || cellBg.isValid())
                 {
                     w.writeStartElement(QLatin1String("w:tcPr"));
+                    if (cellBg.isValid())
+                    {
+                        w.writeStartElement(QLatin1String("w:shd"));
+                        w.writeAttribute(QLatin1String("w:val"), QLatin1String("clear"));
+                        w.writeAttribute(QLatin1String("w:color"), QLatin1String("auto"));
+                        w.writeAttribute(QLatin1String("w:fill"), cellBg.name().mid(1));
+                        w.writeEndElement();
+                    }
                     if (cSpan > 1)
                     {
                         w.writeStartElement(QLatin1String("w:gridSpan"));
@@ -388,6 +436,43 @@ static void writeTableXml(QXmlStreamWriter& w,
                                 w.writeAttribute(QLatin1String("w:hanging"),
                                     QString::number(pxToTwip(-bf.textIndent())));
                         }
+                        w.writeEndElement();
+                    }
+
+                    if (bf.topMargin() > 0 || bf.bottomMargin() > 0 ||
+                        (bf.lineHeight() > 0 && bf.lineHeight() != 100))
+                    {
+                        w.writeStartElement(QLatin1String("w:spacing"));
+                        if (bf.topMargin() > 0)
+                            w.writeAttribute(QLatin1String("w:before"),
+                                QString::number(pxToTwip(bf.topMargin())));
+                        if (bf.bottomMargin() > 0)
+                            w.writeAttribute(QLatin1String("w:after"),
+                                QString::number(pxToTwip(bf.bottomMargin())));
+                        if (bf.lineHeight() > 0 && bf.lineHeight() != 100)
+                        {
+                            w.writeAttribute(QLatin1String("w:line"),
+                                QString::number(propToDocxLine(bf.lineHeight())));
+                            w.writeAttribute(QLatin1String("w:lineRule"), QLatin1String("auto"));
+                        }
+                        w.writeEndElement();
+                    }
+
+                    if (QTextList* cellList = block.textList())
+                    {
+                        const quintptr key = reinterpret_cast<quintptr>(cellList);
+                        int numId = numIdByList.value(key);
+                        if (numId == 0)
+                        {
+                            numId = numIdByList.size() + 1;
+                            numIdByList.insert(key, numId);
+                        }
+                        int ilvl = 0;
+                        if (cellList->itemNumber(block) >= 0)
+                            ilvl = qMax(0, cellList->format().indent() - 1);
+                        w.writeStartElement(QLatin1String("w:numPr"));
+                        w.writeTextElement(QLatin1String("w:ilvl"), QString::number(ilvl));
+                        w.writeTextElement(QLatin1String("w:numId"), QString::number(numId));
                         w.writeEndElement();
                     }
 
@@ -597,7 +682,8 @@ QByteArray DocxConverter::saveToDocx(
                         zip,
                         usedStyles,
                         hyperlinkUrlToRelId,
-                        hyperlinkRelIdToUrl);
+                        hyperlinkRelIdToUrl,
+                        numIdByList);
                     writtenTables.insert(tp);
                 }
                 int tableEnd = table->lastPosition();
@@ -650,12 +736,22 @@ QByteArray DocxConverter::saveToDocx(
                 w.writeEndElement();
             }
 
-            if (bf.lineHeight() > 0 && bf.lineHeight() != 100)
+            if ((bf.lineHeight() > 0 && bf.lineHeight() != 100) || bf.topMargin() > 0 ||
+                bf.bottomMargin() > 0)
             {
                 w.writeStartElement(QLatin1String("w:spacing"));
-                w.writeAttribute(
-                    QLatin1String("w:line"), QString::number(propToDocxLine(bf.lineHeight())));
-                w.writeAttribute(QLatin1String("w:lineRule"), QLatin1String("auto"));
+                if (bf.topMargin() > 0)
+                    w.writeAttribute(
+                        QLatin1String("w:before"), QString::number(pxToTwip(bf.topMargin())));
+                if (bf.bottomMargin() > 0)
+                    w.writeAttribute(
+                        QLatin1String("w:after"), QString::number(pxToTwip(bf.bottomMargin())));
+                if (bf.lineHeight() > 0 && bf.lineHeight() != 100)
+                {
+                    w.writeAttribute(
+                        QLatin1String("w:line"), QString::number(propToDocxLine(bf.lineHeight())));
+                    w.writeAttribute(QLatin1String("w:lineRule"), QLatin1String("auto"));
+                }
                 w.writeEndElement();
             }
 
@@ -776,6 +872,13 @@ QByteArray DocxConverter::saveToDocx(
             QLatin1String(
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"));
         w.writeAttribute(QLatin1String("Target"), QLatin1String("styles.xml"));
+        w.writeEndElement();
+        w.writeStartElement(QLatin1String("Relationship"));
+        w.writeAttribute(QLatin1String("Id"), QLatin1String("rIdNumbering"));
+        w.writeAttribute(QLatin1String("Type"),
+            QLatin1String(
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"));
+        w.writeAttribute(QLatin1String("Target"), QLatin1String("numbering.xml"));
         w.writeEndElement();
         for (int i = 0; i < imageRels.size(); ++i)
         {
@@ -927,10 +1030,37 @@ QByteArray DocxConverter::saveToDocx(
         w.writeAttribute(QLatin1String("w:val"), QLatin1String("Normal"));
         w.writeEndElement();
         w.writeEndElement();
+        // Real definitions for the styles this app itself applies (matching
+        // StyleGallery/applyParagraphStyle), so Word renders them as
+        // intended instead of an empty name-only style.
+        struct KnownStyle
+        {
+            const char* key;
+            const char* font;
+            int halfPt;
+            bool bold;
+            const char* color;
+            int afterTwips;
+        };
+        static const KnownStyle kKnown[] = {
+            {"heading1", "Calibri Light", 32, true, "1F497D", 0},
+            {"heading2", "Calibri Light", 26, true, "1F497D", 0},
+            {"heading3", "Calibri Light", 24, true, "000000", 0},
+            {"title", "Calibri Light", 52, true, "1F497D", 0},
+            {"subtitle", "Calibri Light", 28, false, "5B9BD5", 0},
+            {"quote", "Calibri", 22, false, "404040", 160},
+            {"intensequote", "Calibri", 22, false, "404040", 160},
+        };
         for (const QString& sn : usedStyles)
         {
             if (sn == QLatin1String("Normal"))
                 continue;
+            QString key = sn.toLower();
+            key.remove(QLatin1Char(' ')).remove(QLatin1Char('_'));
+            const KnownStyle* known = nullptr;
+            for (const KnownStyle& k : kKnown)
+                if (key == QLatin1String(k.key))
+                    known = &k;
             w.writeStartElement(QLatin1String("w:style"));
             w.writeAttribute(QLatin1String("w:type"), QLatin1String("paragraph"));
             w.writeAttribute(QLatin1String("w:styleId"), sn);
@@ -940,6 +1070,30 @@ QByteArray DocxConverter::saveToDocx(
             w.writeStartElement(QLatin1String("w:basedOn"));
             w.writeAttribute(QLatin1String("w:val"), QLatin1String("Normal"));
             w.writeEndElement();
+            w.writeStartElement(QLatin1String("w:qFormat"));
+            w.writeEndElement();
+            if (known)
+            {
+                w.writeStartElement(QLatin1String("w:pPr"));
+                w.writeStartElement(QLatin1String("w:spacing"));
+                w.writeAttribute(QLatin1String("w:after"), QString::number(known->afterTwips));
+                w.writeEndElement();
+                w.writeEndElement();
+                w.writeStartElement(QLatin1String("w:rPr"));
+                w.writeStartElement(QLatin1String("w:rFonts"));
+                w.writeAttribute(QLatin1String("w:ascii"), QLatin1String(known->font));
+                w.writeAttribute(QLatin1String("w:hAnsi"), QLatin1String(known->font));
+                w.writeEndElement();
+                if (known->bold)
+                    w.writeEmptyElement(QLatin1String("w:b"));
+                w.writeStartElement(QLatin1String("w:color"));
+                w.writeAttribute(QLatin1String("w:val"), QLatin1String(known->color));
+                w.writeEndElement();
+                w.writeStartElement(QLatin1String("w:sz"));
+                w.writeAttribute(QLatin1String("w:val"), QString::number(known->halfPt));
+                w.writeEndElement();
+                w.writeEndElement();
+            }
             w.writeEndElement();
         }
         w.writeEndElement();

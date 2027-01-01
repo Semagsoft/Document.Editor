@@ -20,6 +20,7 @@
 ****************************************************************************/
 #include <QBuffer>
 #include <QColor>
+#include <QFile>
 #include <QImage>
 #include <QMarginsF>
 #include <QTest>
@@ -259,6 +260,95 @@ private slots:
         badZip.append("readme"); // file name (4 bytes)
         badZip.append(QByteArray(4096, '\x00')); // padding to make it look like a body
         QVERIFY(!OdtConverter::loadFromOdt(badZip, &doc, margins, outBg));
+    }
+
+    void testRealWorldStylesFixture()
+    {
+        QFile file(QStringLiteral(ODT_FIXTURE_DIR) + QStringLiteral("/realworld.odt"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QTextDocument doc;
+        QMarginsF margins;
+        QColor bg;
+        QVERIFY(OdtConverter::loadFromOdt(file.readAll(), &doc, margins, bg));
+
+        auto fmtOf = [](QTextDocument* d, const QString& needle) {
+            for (QTextBlock b = d->begin(); b.isValid(); b = b.next())
+                for (auto it = b.begin(); !it.atEnd(); ++it)
+                    if (it.fragment().text().contains(needle))
+                        return it.fragment().charFormat();
+            return QTextCharFormat();
+        };
+        // Heading_1 from office:styles: 18pt bold #1F497D.
+        const QTextCharFormat head = fmtOf(&doc, QStringLiteral("Fixture Heading"));
+        QVERIFY(head.fontWeight() == QFont::Bold);
+        QCOMPARE(head.fontPointSize(), 18.0);
+        QCOMPARE(head.foreground().color().name(), QStringLiteral("#1f497d"));
+        // Automatic text style T1.
+        const QTextCharFormat styled = fmtOf(&doc, QStringLiteral("StyledRun"));
+        QVERIFY(styled.fontWeight() == QFont::Bold);
+        QVERIFY(styled.fontItalic());
+        QCOMPARE(styled.fontPointSize(), 14.0);
+        QCOMPARE(styled.foreground().color().name(), QStringLiteral("#ff0000"));
+        // Centered automatic paragraph style P1.
+        bool centered = false;
+        for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
+            if (b.text().contains(QStringLiteral("CenteredPara")))
+                centered = b.blockFormat().alignment() == Qt::AlignCenter;
+        QVERIFY(centered);
+        // Link text preserved with href; text:s expands to 3 spaces.
+        QCOMPARE(fmtOf(&doc, QStringLiteral("LinkText")).anchorHref(),
+            QStringLiteral("https://example.com/"));
+        QVERIFY(doc.toPlainText().contains(QStringLiteral("   spaced")));
+        // List items are a real QTextList with T2 formatting on ItemOne.
+        bool inList = false;
+        for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
+            if (b.text().contains(QStringLiteral("ItemOne")) && b.textList())
+                inList = true;
+        QVERIFY(inList);
+        QVERIFY(fmtOf(&doc, QStringLiteral("ItemOne")).fontUnderline());
+        // Merged table cell: WideCell spans 2 columns; repeated cells exist.
+        QVERIFY(findFirstTableHasCellText(&doc, QStringLiteral("WideCell")));
+        QVERIFY(findFirstTableHasCellText(&doc, QStringLiteral("Repeated")));
+    }
+
+    void testOdtFormattingRoundTrip()
+    {
+        // Direct char formatting must survive save->load with values, not
+        // just text presence (regression guard for the style engine).
+        QTextDocument doc;
+        QTextCursor cursor(&doc);
+        QTextCharFormat cf;
+        cf.setFontWeight(QFont::Bold);
+        cf.setFontItalic(true);
+        cf.setFontPointSize(15.0);
+        cf.setFontFamilies({QStringLiteral("Calibri")});
+        cf.setForeground(QColor(QStringLiteral("#123456")));
+        cf.setBackground(QColor(QStringLiteral("#fedcba")));
+        cf.setFontUnderline(true);
+        cf.setFontStrikeOut(true);
+        cf.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
+        cursor.insertText(QStringLiteral("FancyRun"), cf);
+        QMarginsF m(96, 96, 96, 96);
+        const QByteArray odt = OdtConverter::saveToOdt(&doc, m);
+        QVERIFY(!odt.isEmpty());
+        QTextDocument loaded;
+        QMarginsF om;
+        QColor bg;
+        QVERIFY(OdtConverter::loadFromOdt(odt, &loaded, om, bg));
+        QTextCharFormat got;
+        for (QTextBlock b = loaded.begin(); b.isValid(); b = b.next())
+            for (auto it = b.begin(); !it.atEnd(); ++it)
+                if (it.fragment().text().contains(QStringLiteral("FancyRun")))
+                    got = it.fragment().charFormat();
+        QVERIFY(got.fontWeight() == QFont::Bold);
+        QVERIFY(got.fontItalic());
+        QCOMPARE(got.fontPointSize(), 15.0);
+        QCOMPARE(got.foreground().color().name(), QStringLiteral("#123456"));
+        QCOMPARE(got.background().color().name(), QStringLiteral("#fedcba"));
+        QVERIFY(got.fontUnderline());
+        QVERIFY(got.fontStrikeOut());
+        QCOMPARE(got.verticalAlignment(), QTextCharFormat::AlignSuperScript);
+        QVERIFY(got.fontFamilies().toStringList().contains(QStringLiteral("Calibri")));
     }
 };
 
