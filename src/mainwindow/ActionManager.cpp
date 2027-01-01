@@ -979,7 +979,7 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     // because the ribbon replaces the toolbars). They are owned by
     // ActionManager and referenced by updateEditorActions() and the RibbonBar.
     m_fontCombo = new QComboBox();
-    m_fontCombo->setMinimumWidth(150);
+    m_fontCombo->setMinimumWidth(100);
     m_fontCombo->setEditable(false);
     const QStringList families = QFontDatabase::families();
     for (const QString& family : families)
