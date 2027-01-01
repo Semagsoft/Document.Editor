@@ -227,9 +227,12 @@ void RibbonBar::buildRibbon()
     helpButton->setIcon(icon(QStringLiteral("help")));
     helpButton->setIconSize(QSize(16, 16));
     helpButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    helpButton->setMenu(helpMenu);
-    helpButton->setPopupMode(QToolButton::MenuButtonPopup);
     helpButton->setAutoRaise(true);
+    // Show the About menu when the button is clicked: pure dropdown button,
+    // not a split button with separate action and menu areas.
+    connect(helpButton, &QToolButton::clicked, helpButton, [helpButton, helpMenu]() {
+        helpMenu->exec(helpButton->mapToGlobal(QPoint(0, helpButton->height())));
+    });
     topLayout->addWidget(helpButton);
 
     mainLayout->addWidget(topStrip);
