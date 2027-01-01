@@ -1000,7 +1000,7 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
 
 void ActionManager::setupIcons()
 {
-    m_newAction->setIcon(icon(QStringLiteral("new")));
+    m_newAction->setIcon(icon(QStringLiteral("newdocument")));
     m_closeAction->setIcon(icon(QStringLiteral("close")));
     m_closeAllAction->setIcon(icon(QStringLiteral("close")));
     m_closeAllButThisAction->setIcon(icon(QStringLiteral("close")));
