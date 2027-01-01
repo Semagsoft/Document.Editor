@@ -664,7 +664,7 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
 
     m_openAction = m_fileMenu->addAction(QObject::tr("&Open..."));
     m_openAction->setShortcut(QKeySequence::Open);
-    m_openAction->setIcon(mainWindow->style()->standardIcon(QStyle::SP_DialogOpenButton));
+    m_openAction->setIcon(icon(QStringLiteral("opendocument")));
 
     m_fileMenu->addSeparator();
 

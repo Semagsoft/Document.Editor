@@ -3,8 +3,8 @@
     <qresource prefix="/">
         <file>icons/app.png</file>
         <file>icons/app.svg</file>
-        <file>icons/new.svg</file>
         <file>icons/newdocument.svg</file>
+        <file>icons/opendocument.svg</file>
         <file>icons/open.svg</file>
         <file>icons/save.svg</file>
         <file>icons/saveas.svg</file>
@@ -169,9 +169,6 @@
         <file>icons/ltr16.png</file>
         <file>icons/ltr32.png</file>
         <file>icons/ltr48.png</file>
-        <file>icons/new16.png</file>
-        <file>icons/new32.png</file>
-        <file>icons/new48.png</file>
         <file>icons/numberlist16.png</file>
         <file>icons/numberlist48.png</file>
         <file>icons/options16.png</file>
