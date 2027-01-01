@@ -19,6 +19,7 @@ set(SOURCES
     widgets/TableGridPicker.cpp
     widgets/SymbolPicker.cpp
     widgets/StyleGallery.cpp
+    widgets/ObjectStyleGallery.cpp
     widgets/RibbonBar.cpp
 
     utils/DpiUtils.cpp
@@ -85,6 +86,7 @@ set(HEADERS
     widgets/TableGridPicker.h
     widgets/SymbolPicker.h
     widgets/StyleGallery.h
+    widgets/ObjectStyleGallery.h
     widgets/RibbonBar.h
 
     utils/DpiUtils.h

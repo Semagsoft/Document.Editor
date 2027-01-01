@@ -714,6 +714,75 @@ void DocumentEditor::deleteTableColumn()
 }
 
 // ============================================================
+// Table formatting (contextual tab)
+// ============================================================
+
+void DocumentEditor::setTableBorders(bool enabled)
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table)
+        return;
+
+    QTextTableFormat fmt = table->format();
+    if (enabled)
+    {
+        fmt.setBorderStyle(QTextFrameFormat::BorderStyle_Solid);
+        fmt.setBorderBrush(Qt::black);
+        fmt.setBorder(1);
+    }
+    else
+    {
+        fmt.setBorderStyle(QTextFrameFormat::BorderStyle_None);
+        fmt.setBorder(0);
+    }
+    table->setFormat(fmt);
+}
+
+void DocumentEditor::setTableShading(const QColor& color)
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table || !color.isValid())
+        return;
+
+    // Apply shading to every cell in the table.
+    const int rows = table->rows();
+    const int cols = table->columns();
+    cursor.beginEditBlock();
+    for (int r = 0; r < rows; ++r)
+    {
+        for (int c = 0; c < cols; ++c)
+        {
+            QTextTableCell cell = table->cellAt(r, c);
+            QTextBlockFormat bf = cell.firstCursorPosition().blockFormat();
+            bf.setBackground(color);
+            cell.firstCursorPosition().mergeBlockFormat(bf);
+        }
+    }
+    cursor.endEditBlock();
+}
+
+void DocumentEditor::setTableAlignment(Qt::Alignment alignment)
+{
+    QTextCursor cursor = textCursor();
+    QTextTable* table = cursor.currentTable();
+    if (!table)
+        return;
+
+    QTextTableFormat fmt = table->format();
+    if (alignment & Qt::AlignHCenter)
+        fmt.setAlignment(Qt::AlignCenter);
+    else if (alignment & Qt::AlignRight)
+        fmt.setAlignment(Qt::AlignRight);
+    else if (alignment & Qt::AlignJustify)
+        fmt.setAlignment(Qt::AlignJustify);
+    else
+        fmt.setAlignment(Qt::AlignLeft);
+    table->setFormat(fmt);
+}
+
+// ============================================================
 // Image/shape/chart operations (contextual tab).
 // resetImageSize() works on images, shapes, and charts: they are all
 // stored as QTextImageFormat, so isImageFormat() returns true for each.
@@ -729,6 +798,65 @@ void DocumentEditor::resetImageSize()
     fmt.setWidth(0);
     fmt.setHeight(0);
     cursor.mergeCharFormat(fmt);
+}
+
+void DocumentEditor::setObjectSize(qreal width, qreal height)
+{
+    QTextCursor cursor = textCursor();
+    if (!cursor.charFormat().isImageFormat())
+        return;
+    QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+    // A negative value means "leave unchanged" so a single spinbox can update
+    // just width or just height.
+    if (width >= 0)
+        fmt.setWidth(width);
+    if (height >= 0)
+        fmt.setHeight(height);
+    cursor.mergeCharFormat(fmt);
+}
+
+void DocumentEditor::setShapeFill(const QColor& color)
+{
+    QTextCursor cursor = textCursor();
+    if (!cursor.charFormat().isImageFormat())
+        return;
+    const QString userProp =
+        cursor.charFormat().property(QTextFormat::UserProperty).toString();
+    if (userProp != QStringLiteral("shape"))
+        return;
+    QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+    fmt.setBackground(color);
+    cursor.mergeCharFormat(fmt);
+}
+
+void DocumentEditor::setShapeOutline(const QColor& color)
+{
+    QTextCursor cursor = textCursor();
+    if (!cursor.charFormat().isImageFormat())
+        return;
+    const QString userProp =
+        cursor.charFormat().property(QTextFormat::UserProperty).toString();
+    if (userProp != QStringLiteral("shape"))
+        return;
+    QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+    // QTextImageFormat has no dedicated outline; store the outline color as
+    // a named property so rendering code (or future export) can read it.
+    fmt.setProperty(QTextFormat::UserProperty + 1, color.name());
+    cursor.mergeCharFormat(fmt);
+}
+
+void DocumentEditor::setChartType(const QString& chartType)
+{
+    QTextCursor cursor = textCursor();
+    if (!cursor.charFormat().isImageFormat())
+        return;
+    const QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+    const QString name = fmt.name();
+    if (!name.startsWith(QStringLiteral("chart_")))
+        return;
+    QTextImageFormat newFmt = fmt;
+    newFmt.setProperty(QTextFormat::UserProperty, chartType);
+    cursor.mergeCharFormat(newFmt);
 }
 
 bool DocumentEditor::inTable() const

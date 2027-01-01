@@ -26,6 +26,7 @@
 #include <QString>
 #include <QWidget>
 class ActionManager;
+class QDoubleSpinBox;
 class QHBoxLayout;
 class QGridLayout;
 class QTabBar;
@@ -40,6 +41,7 @@ class QLabel;
 class QMenu;
 class QWidget;
 class StyleGallery;
+class ObjectStyleGallery;
 class DocumentEditor;
 
 // RibbonBar replaces the traditional menu bar + toolbars with an Office-style

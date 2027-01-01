@@ -100,6 +100,7 @@ private:
     void connectFormatActions();
     void connectInsertActions();
     void connectPageLayoutActions();
+    void connectContextualActions();
     void connectReviewActions();
     void connectViewActions();
     void connectHelpActions();

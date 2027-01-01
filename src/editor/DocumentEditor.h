@@ -97,10 +97,29 @@ public:
     void insertTableColumnRight();
     void deleteTableColumn();
 
+    // Table formatting (contextual tab)
+    void setTableBorders(bool enabled);
+    void setTableShading(const QColor& color);
+    void setTableAlignment(Qt::Alignment alignment);
+
     // Image/shape/chart operations (contextual tab).
     // resetImageSize() works on images, shapes, and charts: they are all
     // stored as QTextImageFormat, so isImageFormat() returns true for each.
     void resetImageSize();
+
+    // Object sizing (contextual tab) — applies to the image/shape/chart under
+    // the cursor via QTextImageFormat width/height.
+    void setObjectSize(qreal width, qreal height);
+
+    // Shape formatting (contextual tab) — applies to the shape under the
+    // cursor. Shapes are QTextImageFormat tagged with UserProperty "shape".
+    void setShapeFill(const QColor& color);
+    void setShapeOutline(const QColor& color);
+
+    // Chart formatting (contextual tab) — applies to the chart under the
+    // cursor. Charts are QTextImageFormat tagged with a "chart_*" resource
+    // name or a UserProperty ending in "Chart".
+    void setChartType(const QString& chartType);
 
     // Current contextual-tab state, so RibbonBar can query it when the
     // active editor changes instead of relying only on edge signals.

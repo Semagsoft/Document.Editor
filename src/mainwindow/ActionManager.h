@@ -134,6 +134,26 @@ public:
     QAction* insertFooterAction() const;
     QAction* insertPageBreakAction() const;
 
+    // Table formatting actions (contextual tab)
+    QAction* tableBordersAction() const;
+    QAction* tableShadingAction() const;
+    QAction* tableAlignLeftAction() const;
+    QAction* tableAlignCenterAction() const;
+    QAction* tableAlignRightAction() const;
+    QAction* tableAlignJustifyAction() const;
+
+    // Image formatting actions (contextual tab)
+    QAction* imageWrapTextAction() const;
+    QAction* imageAltTextAction() const;
+    QAction* imagePositionAction() const;
+
+    // Shape formatting actions (contextual tab)
+    QAction* shapeFillAction() const;
+    QAction* shapeOutlineAction() const;
+
+    // Chart formatting actions (contextual tab)
+    QAction* chartTypeAction() const;
+
     // Page Layout actions
     QAction* pageSizeAction() const;
     QAction* pageMarginsAction() const;
@@ -313,6 +333,26 @@ private:
     QAction* m_insertHeaderAction = nullptr;
     QAction* m_insertFooterAction = nullptr;
     QAction* m_insertPageBreakAction = nullptr;
+
+    // Table formatting actions (contextual tab)
+    QAction* m_tableBordersAction = nullptr;
+    QAction* m_tableShadingAction = nullptr;
+    QAction* m_tableAlignLeftAction = nullptr;
+    QAction* m_tableAlignCenterAction = nullptr;
+    QAction* m_tableAlignRightAction = nullptr;
+    QAction* m_tableAlignJustifyAction = nullptr;
+
+    // Image formatting actions (contextual tab)
+    QAction* m_imageWrapTextAction = nullptr;
+    QAction* m_imageAltTextAction = nullptr;
+    QAction* m_imagePositionAction = nullptr;
+
+    // Shape formatting actions (contextual tab)
+    QAction* m_shapeFillAction = nullptr;
+    QAction* m_shapeOutlineAction = nullptr;
+
+    // Chart formatting actions (contextual tab)
+    QAction* m_chartTypeAction = nullptr;
 
     // Page Layout actions
     QAction* m_pageSizeAction = nullptr;

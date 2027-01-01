@@ -22,10 +22,12 @@
 
 #include "editor/DocumentEditor.h"
 #include "mainwindow/ActionManager.h"
+#include "widgets/ObjectStyleGallery.h"
 #include "widgets/StyleGallery.h"
 
 #include <QAction>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QHBoxLayout>
 #include <QResizeEvent>
 #include <QStackedWidget>
@@ -45,6 +47,9 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QMenu>
+#include <QPainter>
+#include <QTextCursor>
+#include <QTextImageFormat>
 #include <QStringList>
 
 // Uniform height of every ribbon group on every tab: tallest group
@@ -117,6 +122,29 @@ static QString cleanLabel(const QString& text)
     while (label.endsWith(QLatin1Char('.')))
         label.chop(1);
     return label.trimmed();
+}
+
+// Render a small style preview swatch: a rounded rectangle filled with fill
+// color and an accent bar at the top.
+static QPixmap renderStylePreview(const QColor& fill, const QColor& accent, int size)
+{
+    QPixmap pixmap(size, size);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    const int margin = 4;
+    const QRect body(margin, margin, size - 2 * margin, size - 2 * margin);
+    painter.setBrush(fill);
+    painter.setPen(Qt::NoPen);
+    painter.drawRoundedRect(body, 6, 6);
+
+    const int barH = qMax(4, size / 8);
+    QRect bar(margin, margin, size - 2 * margin, barH);
+    painter.setBrush(accent);
+    painter.drawRoundedRect(bar, 3, 3);
+
+    return pixmap;
 }
 
 RibbonBar::RibbonBar(ActionManager* actionManager, QWidget* parent)
@@ -1064,6 +1092,56 @@ QWidget* RibbonBar::buildTableTab()
     tableLayout->addWidget(makeToolButton(deleteCol));
     groupsLayout->addWidget(tableGroup);
 
+    // ---- Table Properties ----
+    auto* propsGroup = buildGroup(page, tr("Table Properties"));
+    auto* propsLayout = new QVBoxLayout(propsGroup);
+    propsLayout->setContentsMargins(4, 4, 4, 4);
+    propsLayout->setSpacing(4);
+
+    auto* bordersRow = new QHBoxLayout();
+    bordersRow->setSpacing(4);
+    bordersRow->addWidget(makeToolButton(m_actionManager->tableBordersAction(), false, tr("Borders")));
+    bordersRow->addWidget(makeToolButton(m_actionManager->tableShadingAction(), false, tr("Shading")));
+    propsLayout->addLayout(bordersRow);
+
+    auto* alignRow = new QHBoxLayout();
+    alignRow->setSpacing(4);
+    alignRow->addWidget(makeToolButton(m_actionManager->tableAlignLeftAction(), false, tr("Left")));
+    alignRow->addWidget(makeToolButton(m_actionManager->tableAlignCenterAction(), false, tr("Center")));
+    alignRow->addWidget(makeToolButton(m_actionManager->tableAlignRightAction(), false, tr("Right")));
+    alignRow->addWidget(makeToolButton(m_actionManager->tableAlignJustifyAction(), false, tr("Justify")));
+    propsLayout->addLayout(alignRow);
+
+    groupsLayout->addWidget(propsGroup);
+
+    // ---- Table Styles gallery ----
+    auto buildTableStyle = [this](const QString& name, const QColor& fill, const QColor& accent,
+                                   bool borders) {
+        ObjectStyleGallery::StyleDef def;
+        def.name = name;
+        def.preview = renderStylePreview(fill, accent, 44);
+        def.apply = [this, borders]() {
+            if (m_currentEditor)
+                m_currentEditor->setTableBorders(borders);
+        };
+        return def;
+    };
+
+    QList<ObjectStyleGallery::StyleDef> tableStyles = {
+        buildTableStyle(tr("Simple Table"), QColor(0xF2, 0xF2, 0xF2), QColor(0xD9, 0xD9, 0xD9), false),
+        buildTableStyle(tr("Grid Table"), Qt::white, QColor(0x2E, 0x74, 0xB5), true),
+        buildTableStyle(tr("List Table"), QColor(0xE7, 0xE6, 0xE6), QColor(0xBF, 0xBF, 0xBF), false),
+        buildTableStyle(tr("Classic Table"), Qt::white, QColor(0x1F, 0x49, 0x7D), true),
+    };
+
+    auto* tableStyleGallery = new ObjectStyleGallery(tableStyles, page);
+    auto* galleryGroup = buildGroup(page, tr("Table Styles"));
+    auto* galleryLayout = new QVBoxLayout(galleryGroup);
+    galleryLayout->setContentsMargins(4, 4, 4, 4);
+    galleryLayout->setSpacing(4);
+    galleryLayout->addWidget(tableStyleGallery);
+    groupsLayout->addWidget(galleryGroup);
+
     finishTabPage(groupsLayout);
     return page;
 }
@@ -1085,11 +1163,100 @@ QWidget* RibbonBar::buildImageTab()
 
     // ---- Image ----
     auto* imageGroup = buildGroup(page, tr("Image"));
-    auto* imageLayout = new QHBoxLayout(imageGroup);
+    auto* imageLayout = new QVBoxLayout(imageGroup);
     imageLayout->setContentsMargins(4, 4, 4, 4);
     imageLayout->setSpacing(4);
+
+    // Reset Size button.
     imageLayout->addWidget(makeToolButton(resetSize));
+
+    // Size controls: width/height spinboxes in cm.
+    auto* sizeRow = new QHBoxLayout();
+    sizeRow->setSpacing(4);
+
+    auto* widthLabel = new QLabel(tr("W:"));
+    widthLabel->setFixedSize(14, 14);
+    sizeRow->addWidget(widthLabel);
+
+    auto* widthSpin = new QDoubleSpinBox();
+    widthSpin->setRange(0, 200);
+    widthSpin->setDecimals(1);
+    widthSpin->setSuffix(QStringLiteral(" cm"));
+    widthSpin->setFixedWidth(70);
+    connect(widthSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double val) {
+        if (m_currentEditor)
+            m_currentEditor->setObjectSize(val, -1);
+    });
+    sizeRow->addWidget(widthSpin);
+
+    auto* heightLabel = new QLabel(tr("H:"));
+    heightLabel->setFixedSize(14, 14);
+    sizeRow->addWidget(heightLabel);
+
+    auto* heightSpin = new QDoubleSpinBox();
+    heightSpin->setRange(0, 200);
+    heightSpin->setDecimals(1);
+    heightSpin->setSuffix(QStringLiteral(" cm"));
+    heightSpin->setFixedWidth(70);
+    connect(heightSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double val) {
+        if (m_currentEditor)
+            m_currentEditor->setObjectSize(-1, val);
+    });
+    sizeRow->addWidget(heightSpin);
+
+    imageLayout->addLayout(sizeRow);
+
     groupsLayout->addWidget(imageGroup);
+
+    // ---- Image Properties ----
+    auto* propsGroup = buildGroup(page, tr("Image Properties"));
+    auto* propsLayout = new QVBoxLayout(propsGroup);
+    propsLayout->setContentsMargins(4, 4, 4, 4);
+    propsLayout->setSpacing(4);
+
+    propsLayout->addWidget(makeToolButton(m_actionManager->imageWrapTextAction(), false, tr("Wrap Text")));
+    propsLayout->addWidget(makeToolButton(m_actionManager->imageAltTextAction(), false, tr("Alt Text")));
+    propsLayout->addWidget(makeToolButton(m_actionManager->imagePositionAction(), false, tr("Position")));
+
+    groupsLayout->addWidget(propsGroup);
+
+    // ---- Picture Styles gallery ----
+    auto buildPicStyle = [this](const QString& name, const QColor& fill, const QColor& accent) {
+        ObjectStyleGallery::StyleDef def;
+        def.name = name;
+        def.preview = renderStylePreview(fill, accent, 44);
+        def.apply = [this, name]() {
+            if (m_currentEditor)
+            {
+                // Apply a simple border/shadow style via a named property
+                // that future rendering/export can read.
+                QTextCursor cursor = m_currentEditor->textCursor();
+                if (cursor.charFormat().isImageFormat())
+                {
+                    QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+                    fmt.setProperty(QTextFormat::UserProperty + 10, name);
+                    m_currentEditor->textCursor().mergeCharFormat(fmt);
+                    m_currentEditor->setTextCursor(m_currentEditor->textCursor());
+                }
+            }
+        };
+        return def;
+    };
+
+    QList<ObjectStyleGallery::StyleDef> picStyles = {
+        buildPicStyle(tr("Simple Frame"), QColor(0xFF, 0xFF, 0xFF), QColor(0x80, 0x80, 0x80)),
+        buildPicStyle(tr("Soft Edge"), QColor(0xF2, 0xF2, 0xF2), QColor(0x2E, 0x74, 0xB5)),
+        buildPicStyle(tr("Bordered"), QColor(0xFF, 0xFF, 0xFF), QColor(0xC0, 0x00, 0x00)),
+        buildPicStyle(tr("Reflection"), QColor(0xF7, 0xF9, 0xFC), QColor(0x1F, 0x49, 0x7D)),
+    };
+
+    auto* picStyleGallery = new ObjectStyleGallery(picStyles, page);
+    auto* galleryGroup = buildGroup(page, tr("Picture Styles"));
+    auto* galleryLayout = new QVBoxLayout(galleryGroup);
+    galleryLayout->setContentsMargins(4, 4, 4, 4);
+    galleryLayout->setSpacing(4);
+    galleryLayout->addWidget(picStyleGallery);
+    groupsLayout->addWidget(galleryGroup);
 
     finishTabPage(groupsLayout);
     return page;
@@ -1111,14 +1278,101 @@ QWidget* RibbonBar::buildShapeTab()
     });
 
     // ---- Shape ----
-    // Shapes are inserted as QTextImageFormat (see InsertService::insertShapeInteractive),
-    // so resetImageSize() (which checks isImageFormat()) applies here too.
     auto* shapeGroup = buildGroup(page, tr("Shape"));
-    auto* shapeLayout = new QHBoxLayout(shapeGroup);
+    auto* shapeLayout = new QVBoxLayout(shapeGroup);
     shapeLayout->setContentsMargins(4, 4, 4, 4);
     shapeLayout->setSpacing(4);
+
     shapeLayout->addWidget(makeToolButton(resetSize));
+
+    // Size controls.
+    auto* sizeRow = new QHBoxLayout();
+    sizeRow->setSpacing(4);
+
+    auto* widthLabel = new QLabel(tr("W:"));
+    widthLabel->setFixedSize(14, 14);
+    sizeRow->addWidget(widthLabel);
+
+    auto* widthSpin = new QDoubleSpinBox();
+    widthSpin->setRange(0, 200);
+    widthSpin->setDecimals(1);
+    widthSpin->setSuffix(QStringLiteral(" cm"));
+    widthSpin->setFixedWidth(70);
+    connect(widthSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double val) {
+        if (m_currentEditor)
+            m_currentEditor->setObjectSize(val, -1);
+    });
+    sizeRow->addWidget(widthSpin);
+
+    auto* heightLabel = new QLabel(tr("H:"));
+    heightLabel->setFixedSize(14, 14);
+    sizeRow->addWidget(heightLabel);
+
+    auto* heightSpin = new QDoubleSpinBox();
+    heightSpin->setRange(0, 200);
+    heightSpin->setDecimals(1);
+    heightSpin->setSuffix(QStringLiteral(" cm"));
+    heightSpin->setFixedWidth(70);
+    connect(heightSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double val) {
+        if (m_currentEditor)
+            m_currentEditor->setObjectSize(-1, val);
+    });
+    sizeRow->addWidget(heightSpin);
+
+    shapeLayout->addLayout(sizeRow);
+
     groupsLayout->addWidget(shapeGroup);
+
+    // ---- Shape Properties ----
+    auto* propsGroup = buildGroup(page, tr("Shape Properties"));
+    auto* propsLayout = new QVBoxLayout(propsGroup);
+    propsLayout->setContentsMargins(4, 4, 4, 4);
+    propsLayout->setSpacing(4);
+
+    propsLayout->addWidget(makeToolButton(m_actionManager->shapeFillAction(), false, tr("Fill")));
+    propsLayout->addWidget(makeToolButton(m_actionManager->shapeOutlineAction(), false, tr("Outline")));
+
+    groupsLayout->addWidget(propsGroup);
+
+    // ---- Shape Styles gallery ----
+    auto buildShapeStyle = [this](const QString& name, const QColor& fill, const QColor& accent) {
+        ObjectStyleGallery::StyleDef def;
+        def.name = name;
+        def.preview = renderStylePreview(fill, accent, 44);
+        def.apply = [this, name]() {
+            if (m_currentEditor)
+            {
+                QTextCursor cursor = m_currentEditor->textCursor();
+                if (cursor.charFormat().isImageFormat())
+                {
+                    const QString userProp =
+                        cursor.charFormat().property(QTextFormat::UserProperty).toString();
+                    if (userProp != QStringLiteral("shape"))
+                        return;
+                    QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+                    fmt.setProperty(QTextFormat::UserProperty + 10, name);
+                    cursor.mergeCharFormat(fmt);
+                    m_currentEditor->setTextCursor(cursor);
+                }
+            }
+        };
+        return def;
+    };
+
+    QList<ObjectStyleGallery::StyleDef> shapeStyles = {
+        buildShapeStyle(tr("Simple Shape"), QColor(0xFF, 0xFF, 0xFF), QColor(0x00, 0x00, 0x00)),
+        buildShapeStyle(tr("Colored Shape"), QColor(0x2E, 0x74, 0xB5), QColor(0x1F, 0x49, 0x7D)),
+        buildShapeStyle(tr("Outlined Shape"), QColor(0xFF, 0xFF, 0xFF), QColor(0xC0, 0x00, 0x00)),
+        buildShapeStyle(tr("Subtle Shape"), QColor(0xF2, 0xF2, 0xF2), QColor(0x80, 0x80, 0x80)),
+    };
+
+    auto* shapeStyleGallery = new ObjectStyleGallery(shapeStyles, page);
+    auto* galleryGroup = buildGroup(page, tr("Shape Styles"));
+    auto* galleryLayout = new QVBoxLayout(galleryGroup);
+    galleryLayout->setContentsMargins(4, 4, 4, 4);
+    galleryLayout->setSpacing(4);
+    galleryLayout->addWidget(shapeStyleGallery);
+    groupsLayout->addWidget(galleryGroup);
 
     finishTabPage(groupsLayout);
     return page;
@@ -1140,14 +1394,100 @@ QWidget* RibbonBar::buildChartTab()
     });
 
     // ---- Chart ----
-    // Charts are inserted as QTextImageFormat (see InsertService::insertChartInteractive),
-    // so resetImageSize() (which checks isImageFormat()) applies here too.
     auto* chartGroup = buildGroup(page, tr("Chart"));
-    auto* chartLayout = new QHBoxLayout(chartGroup);
+    auto* chartLayout = new QVBoxLayout(chartGroup);
     chartLayout->setContentsMargins(4, 4, 4, 4);
     chartLayout->setSpacing(4);
+
     chartLayout->addWidget(makeToolButton(resetSize));
+
+    // Size controls.
+    auto* sizeRow = new QHBoxLayout();
+    sizeRow->setSpacing(4);
+
+    auto* widthLabel = new QLabel(tr("W:"));
+    widthLabel->setFixedSize(14, 14);
+    sizeRow->addWidget(widthLabel);
+
+    auto* widthSpin = new QDoubleSpinBox();
+    widthSpin->setRange(0, 200);
+    widthSpin->setDecimals(1);
+    widthSpin->setSuffix(QStringLiteral(" cm"));
+    widthSpin->setFixedWidth(70);
+    connect(widthSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double val) {
+        if (m_currentEditor)
+            m_currentEditor->setObjectSize(val, -1);
+    });
+    sizeRow->addWidget(widthSpin);
+
+    auto* heightLabel = new QLabel(tr("H:"));
+    heightLabel->setFixedSize(14, 14);
+    sizeRow->addWidget(heightLabel);
+
+    auto* heightSpin = new QDoubleSpinBox();
+    heightSpin->setRange(0, 200);
+    heightSpin->setDecimals(1);
+    heightSpin->setSuffix(QStringLiteral(" cm"));
+    heightSpin->setFixedWidth(70);
+    connect(heightSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double val) {
+        if (m_currentEditor)
+            m_currentEditor->setObjectSize(-1, val);
+    });
+    sizeRow->addWidget(heightSpin);
+
+    chartLayout->addLayout(sizeRow);
+
     groupsLayout->addWidget(chartGroup);
+
+    // ---- Chart Properties ----
+    auto* propsGroup = buildGroup(page, tr("Chart Properties"));
+    auto* propsLayout = new QVBoxLayout(propsGroup);
+    propsLayout->setContentsMargins(4, 4, 4, 4);
+    propsLayout->setSpacing(4);
+
+    propsLayout->addWidget(makeToolButton(m_actionManager->chartTypeAction(), false, tr("Chart Type")));
+
+    groupsLayout->addWidget(propsGroup);
+
+    // ---- Chart Styles gallery ----
+    auto buildChartStyle = [this](const QString& name, const QColor& fill, const QColor& accent) {
+        ObjectStyleGallery::StyleDef def;
+        def.name = name;
+        def.preview = renderStylePreview(fill, accent, 44);
+        def.apply = [this, name]() {
+            if (m_currentEditor)
+            {
+                QTextCursor cursor = m_currentEditor->textCursor();
+                if (cursor.charFormat().isImageFormat())
+                {
+                    const QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+                    const QString nameStr = fmt.name();
+                    if (!nameStr.startsWith(QStringLiteral("chart_")))
+                        return;
+                    QTextImageFormat newFmt = fmt;
+                    newFmt.setProperty(QTextFormat::UserProperty + 10, name);
+                    cursor.mergeCharFormat(newFmt);
+                    m_currentEditor->setTextCursor(cursor);
+                }
+            }
+        };
+        return def;
+    };
+
+    QList<ObjectStyleGallery::StyleDef> chartStyles = {
+        buildChartStyle(tr("Colorful"), QColor(0x2E, 0x74, 0xB5), QColor(0x1F, 0x49, 0x7D)),
+        buildChartStyle(tr("Monochrome"), QColor(0xF2, 0xF2, 0xF2), QColor(0x40, 0x40, 0x40)),
+        buildChartStyle(tr("Pastel"), QColor(0xE7, 0xE6, 0xE6), QColor(0xBF, 0xBF, 0xBF)),
+        buildChartStyle(tr("Classic"), Qt::white, QColor(0xC0, 0x00, 0x00)),
+    };
+
+    auto* chartStyleGallery = new ObjectStyleGallery(chartStyles, page);
+    auto* galleryGroup = buildGroup(page, tr("Chart Styles"));
+    auto* galleryLayout = new QVBoxLayout(galleryGroup);
+    galleryLayout->setContentsMargins(4, 4, 4, 4);
+    galleryLayout->setSpacing(4);
+    galleryLayout->addWidget(chartStyleGallery);
+    groupsLayout->addWidget(galleryGroup);
 
     finishTabPage(groupsLayout);
     return page;

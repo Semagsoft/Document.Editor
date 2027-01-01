@@ -31,6 +31,7 @@
 #include "services/InsertService.h"
 
 #include <QAbstractItemView>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
@@ -52,6 +53,7 @@
 #include <QHeaderView>
 #include <QImage>
 #include <QInputDialog>
+#include <QLineEdit>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
@@ -653,6 +655,7 @@ void MainWindow::connectActions()
     connectFormatActions();
     connectInsertActions();
     connectPageLayoutActions();
+    connectContextualActions();
     connectReviewActions();
     connectViewActions();
     connectHelpActions();
@@ -1307,6 +1310,158 @@ void MainWindow::connectPageLayoutActions()
             QColorDialog::getColor(currentEditor()->pageBackground(), this, tr("Page Background"));
         if (color.isValid())
             currentEditor()->setPageBackground(color);
+    });
+}
+
+void MainWindow::connectContextualActions()
+{
+    // ---- Table contextual tab ----
+    connect(m_actionManager->tableBordersAction(), &QAction::triggered, this, [this](bool checked) {
+        if (auto* e = currentEditor())
+            e->setTableBorders(checked);
+    });
+    connect(m_actionManager->tableShadingAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        QColor color = QColorDialog::getColor(Qt::white, this, tr("Table Shading"));
+        if (color.isValid())
+            currentEditor()->setTableShading(color);
+    });
+    connect(m_actionManager->tableAlignLeftAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->setTableAlignment(Qt::AlignLeft);
+    });
+    connect(m_actionManager->tableAlignCenterAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->setTableAlignment(Qt::AlignCenter);
+    });
+    connect(m_actionManager->tableAlignRightAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->setTableAlignment(Qt::AlignRight);
+    });
+    connect(m_actionManager->tableAlignJustifyAction(), &QAction::triggered, this, [this]() {
+        if (auto* e = currentEditor())
+            e->setTableAlignment(Qt::AlignJustify);
+    });
+
+    // Table alignment actions are mutually exclusive.
+    auto* tableAlignGroup = new QActionGroup(this);
+    tableAlignGroup->setExclusive(true);
+    tableAlignGroup->addAction(m_actionManager->tableAlignLeftAction());
+    tableAlignGroup->addAction(m_actionManager->tableAlignCenterAction());
+    tableAlignGroup->addAction(m_actionManager->tableAlignRightAction());
+    tableAlignGroup->addAction(m_actionManager->tableAlignJustifyAction());
+
+    // ---- Image contextual tab ----
+    connect(m_actionManager->imageWrapTextAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        // Wrap text for the image/shape/chart under the cursor.
+        QTextCursor cursor = currentEditor()->textCursor();
+        if (!cursor.charFormat().isImageFormat())
+            return;
+        const QStringList options = {
+            tr("In Line with Text"),
+            tr("Square"),
+            tr("Tight"),
+            tr("Top and Bottom"),
+            tr("Behind Text"),
+            tr("In Front of Text"),
+        };
+        bool ok = false;
+        const QString choice = QInputDialog::getItem(
+            this, tr("Wrap Text"), tr("Wrap style:"), options, 0, false, &ok);
+        if (ok && !choice.isEmpty())
+        {
+            QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+            fmt.setProperty(QTextFormat::UserProperty + 2, choice);
+            cursor.mergeCharFormat(fmt);
+        }
+    });
+    connect(m_actionManager->imageAltTextAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        QTextCursor cursor = currentEditor()->textCursor();
+        if (!cursor.charFormat().isImageFormat())
+            return;
+        const QString currentAlt = cursor.charFormat().toImageFormat().name();
+        bool ok = false;
+        const QString alt = QInputDialog::getText(
+            this, tr("Alt Text"), tr("Description:"), QLineEdit::Normal, currentAlt, &ok);
+        if (ok)
+        {
+            QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+            fmt.setName(alt);
+            cursor.mergeCharFormat(fmt);
+        }
+    });
+    connect(m_actionManager->imagePositionAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        QTextCursor cursor = currentEditor()->textCursor();
+        if (!cursor.charFormat().isImageFormat())
+            return;
+        const QStringList options = {
+            tr("In Line with Text"),
+            tr("Square"),
+            tr("Tight"),
+            tr("Top and Bottom"),
+            tr("Behind Text"),
+            tr("In Front of Text"),
+        };
+        bool ok = false;
+        const QString choice = QInputDialog::getItem(
+            this, tr("Position"), tr("Position style:"), options, 0, false, &ok);
+        if (ok && !choice.isEmpty())
+        {
+            QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+            fmt.setProperty(QTextFormat::UserProperty + 3, choice);
+            cursor.mergeCharFormat(fmt);
+        }
+    });
+
+    // ---- Shape contextual tab ----
+    connect(m_actionManager->shapeFillAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        QColor color = QColorDialog::getColor(Qt::white, this, tr("Shape Fill"));
+        if (color.isValid())
+            currentEditor()->setShapeFill(color);
+    });
+    connect(m_actionManager->shapeOutlineAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        QColor color = QColorDialog::getColor(Qt::black, this, tr("Shape Outline"));
+        if (color.isValid())
+            currentEditor()->setShapeOutline(color);
+    });
+
+    // ---- Chart contextual tab ----
+    connect(m_actionManager->chartTypeAction(), &QAction::triggered, this, [this]() {
+        if (!currentEditor())
+            return;
+        QTextCursor cursor = currentEditor()->textCursor();
+        if (!cursor.charFormat().isImageFormat())
+            return;
+        const QTextImageFormat fmt = cursor.charFormat().toImageFormat();
+        const QString name = fmt.name();
+        if (!name.startsWith(QStringLiteral("chart_")))
+            return;
+        const QStringList types = {
+            QStringLiteral("Pie Chart"),
+            QStringLiteral("Column Chart"),
+            QStringLiteral("Bar Chart"),
+            QStringLiteral("Line Chart"),
+        };
+        bool ok = false;
+        const QString currentType = fmt.property(QTextFormat::UserProperty).toString();
+        int currentIdx = types.indexOf(currentType);
+        if (currentIdx < 0)
+            currentIdx = 0;
+        const QString choice = QInputDialog::getItem(
+            this, tr("Chart Type"), tr("Type:"), types, currentIdx, false, &ok);
+        if (ok && !choice.isEmpty())
+            currentEditor()->setChartType(choice);
     });
 }
 

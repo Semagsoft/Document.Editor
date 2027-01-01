@@ -375,6 +375,26 @@ QAction* ActionManager::insertPageBreakAction() const
     return m_insertPageBreakAction;
 }
 
+// Table formatting actions (contextual tab)
+QAction* ActionManager::tableBordersAction() const { return m_tableBordersAction; }
+QAction* ActionManager::tableShadingAction() const { return m_tableShadingAction; }
+QAction* ActionManager::tableAlignLeftAction() const { return m_tableAlignLeftAction; }
+QAction* ActionManager::tableAlignCenterAction() const { return m_tableAlignCenterAction; }
+QAction* ActionManager::tableAlignRightAction() const { return m_tableAlignRightAction; }
+QAction* ActionManager::tableAlignJustifyAction() const { return m_tableAlignJustifyAction; }
+
+// Image formatting actions (contextual tab)
+QAction* ActionManager::imageWrapTextAction() const { return m_imageWrapTextAction; }
+QAction* ActionManager::imageAltTextAction() const { return m_imageAltTextAction; }
+QAction* ActionManager::imagePositionAction() const { return m_imagePositionAction; }
+
+// Shape formatting actions (contextual tab)
+QAction* ActionManager::shapeFillAction() const { return m_shapeFillAction; }
+QAction* ActionManager::shapeOutlineAction() const { return m_shapeOutlineAction; }
+
+// Chart formatting actions (contextual tab)
+QAction* ActionManager::chartTypeAction() const { return m_chartTypeAction; }
+
 // Page Layout actions
 QAction* ActionManager::pageSizeAction() const
 {
@@ -762,6 +782,44 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
     m_insertMenu->addSeparator();
     m_insertPageBreakAction = m_insertMenu->addAction(QObject::tr("Page &Break"));
     m_insertPageBreakAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return));
+
+    // Table formatting actions (contextual tab). These are not added to any
+    // menu; they are exposed solely for the RibbonBar's Table contextual tab.
+    m_tableBordersAction = new QAction(QObject::tr("&Borders"), this);
+    m_tableBordersAction->setCheckable(true);
+    m_tableBordersAction->setIcon(icon(QStringLiteral("table")));
+    m_tableShadingAction = new QAction(QObject::tr("&Shading..."), this);
+    m_tableShadingAction->setIcon(icon(QStringLiteral("table")));
+    m_tableAlignLeftAction = new QAction(QObject::tr("&Left"), this);
+    m_tableAlignLeftAction->setCheckable(true);
+    m_tableAlignLeftAction->setIcon(icon(QStringLiteral("alignleft")));
+    m_tableAlignCenterAction = new QAction(QObject::tr("&Center"), this);
+    m_tableAlignCenterAction->setCheckable(true);
+    m_tableAlignCenterAction->setIcon(icon(QStringLiteral("aligncenter")));
+    m_tableAlignRightAction = new QAction(QObject::tr("&Right"), this);
+    m_tableAlignRightAction->setCheckable(true);
+    m_tableAlignRightAction->setIcon(icon(QStringLiteral("alignright")));
+    m_tableAlignJustifyAction = new QAction(QObject::tr("&Justify"), this);
+    m_tableAlignJustifyAction->setCheckable(true);
+    m_tableAlignJustifyAction->setIcon(icon(QStringLiteral("alignjustify")));
+
+    // Image formatting actions (contextual tab)
+    m_imageWrapTextAction = new QAction(QObject::tr("&Wrap Text..."), this);
+    m_imageWrapTextAction->setIcon(icon(QStringLiteral("image")));
+    m_imageAltTextAction = new QAction(QObject::tr("&Alt Text..."), this);
+    m_imageAltTextAction->setIcon(icon(QStringLiteral("image")));
+    m_imagePositionAction = new QAction(QObject::tr("&Position..."), this);
+    m_imagePositionAction->setIcon(icon(QStringLiteral("image")));
+
+    // Shape formatting actions (contextual tab)
+    m_shapeFillAction = new QAction(QObject::tr("Shape &Fill..."), this);
+    m_shapeFillAction->setIcon(icon(QStringLiteral("shape")));
+    m_shapeOutlineAction = new QAction(QObject::tr("Shape &Outline..."), this);
+    m_shapeOutlineAction->setIcon(icon(QStringLiteral("shape")));
+
+    // Chart formatting actions (contextual tab)
+    m_chartTypeAction = new QAction(QObject::tr("&Chart Type..."), this);
+    m_chartTypeAction->setIcon(icon(QStringLiteral("chart")));
 
     // Format menu
     m_formatMenu = mb->addMenu(QObject::tr("F&ormat"));
@@ -1202,6 +1260,21 @@ void ActionManager::updateEditorActions(
     m_insertHeaderAction->setEnabled(hasDoc);
     m_insertFooterAction->setEnabled(hasDoc);
     m_insertPageBreakAction->setEnabled(hasDoc);
+
+    // Contextual tab formatting actions: enabled whenever a document is open.
+    // The RibbonBar further refines enabled state based on the active context.
+    m_tableBordersAction->setEnabled(hasDoc);
+    m_tableShadingAction->setEnabled(hasDoc);
+    m_tableAlignLeftAction->setEnabled(hasDoc);
+    m_tableAlignCenterAction->setEnabled(hasDoc);
+    m_tableAlignRightAction->setEnabled(hasDoc);
+    m_tableAlignJustifyAction->setEnabled(hasDoc);
+    m_imageWrapTextAction->setEnabled(hasDoc);
+    m_imageAltTextAction->setEnabled(hasDoc);
+    m_imagePositionAction->setEnabled(hasDoc);
+    m_shapeFillAction->setEnabled(hasDoc);
+    m_shapeOutlineAction->setEnabled(hasDoc);
+    m_chartTypeAction->setEnabled(hasDoc);
 
     m_pageSizeAction->setEnabled(hasDoc);
     m_pageMarginsAction->setEnabled(hasDoc);
