@@ -21,6 +21,7 @@
 #include "StatusBarManager.h"
 
 #include <QLabel>
+#include <QHBoxLayout>
 #include <QSlider>
 #include <QStatusBar>
 
@@ -43,13 +44,23 @@ StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, Q
     m_fileSizeLabel->setMinimumWidth(100);
     m_statusBar->addPermanentWidget(m_fileSizeLabel);
 
-    m_zoomLabel = new QLabel(QStringLiteral(" 100% "));
-    m_zoomLabel->setMinimumWidth(60);
-    m_statusBar->addPermanentWidget(m_zoomLabel);
+    // Zoom controls: slider to the left of the percentage label, in a single
+    // container so their relative order is fixed regardless of how the status
+    // bar orders permanent widgets.
+    auto* zoomContainer = new QWidget();
+    auto* zoomLayout = new QHBoxLayout(zoomContainer);
+    zoomLayout->setContentsMargins(0, 0, 0, 0);
+    zoomLayout->setSpacing(4);
 
     m_zoomSlider = zoomSlider;
     if (m_zoomSlider)
-        m_statusBar->addPermanentWidget(m_zoomSlider);
+        zoomLayout->addWidget(m_zoomSlider);
+
+    m_zoomLabel = new QLabel(QStringLiteral(" 100% "));
+    m_zoomLabel->setMinimumWidth(60);
+    zoomLayout->addWidget(m_zoomLabel);
+
+    m_statusBar->addPermanentWidget(zoomContainer);
 
     m_autosaveLabel = new QLabel(QStringLiteral(" "));
     m_autosaveLabel->setMinimumWidth(120);
