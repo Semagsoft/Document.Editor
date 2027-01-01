@@ -756,6 +756,7 @@ void RibbonBar::buildHomeTab()
     cutCopyColumn->setSpacing(4);
     cutCopyColumn->addWidget(makeToolButton(m_actionManager->cutAction()));
     cutCopyColumn->addWidget(makeToolButton(m_actionManager->copyAction()));
+    cutCopyColumn->addWidget(makeToolButton(m_actionManager->deleteAction()));
     clipboardLayout->addLayout(cutCopyColumn);
     groupsLayout->addWidget(clipboard);
 
