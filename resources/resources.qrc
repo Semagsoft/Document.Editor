@@ -1,8 +1,6 @@
 <!DOCTYPE RCC>
 <RCC version="1.0">
     <qresource prefix="/">
-        <file>icons/app.png</file>
-        <file>icons/app.svg</file>
         <file>icons/newdocument.svg</file>
         <file>icons/opendocument.svg</file>
         <file>icons/open.svg</file>

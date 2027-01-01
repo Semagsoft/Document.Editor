@@ -183,17 +183,6 @@ QWidget* OptionsDialog::createAppearanceTab()
     layout->addRow(tr("Theme:"), themeCombo);
     m_themeCombo = themeCombo;
 
-    auto* fontCombo = new QFontComboBox();
-    fontCombo->setCurrentFont(QFont(m_settings->defaultFont()));
-    layout->addRow(tr("Default font:"), fontCombo);
-    m_fontCombo = fontCombo;
-
-    auto* fontSizeSpin = new QSpinBox();
-    fontSizeSpin->setRange(8, 72);
-    fontSizeSpin->setValue(m_settings->defaultFontSize());
-    layout->addRow(tr("Default font size:"), fontSizeSpin);
-    m_fontSizeSpin = fontSizeSpin;
-
     auto* glassCheck = new QCheckBox(tr("Enable glass (Aero)"));
     glassCheck->setChecked(m_settings->enableGlass());
     layout->addRow(QString(), glassCheck);
@@ -212,6 +201,21 @@ QWidget* OptionsDialog::createEditingTab()
     layout->addWidget(spellCheck);
     m_spellCheck = spellCheck;
 
+    auto* fontGroup = new QGroupBox(tr("Default Font"));
+    auto* fontLayout = new QFormLayout(fontGroup);
+
+    auto* fontCombo = new QFontComboBox();
+    fontCombo->setCurrentFont(QFont(m_settings->defaultFont()));
+    fontLayout->addRow(tr("Default font:"), fontCombo);
+    m_fontCombo = fontCombo;
+
+    auto* fontSizeSpin = new QSpinBox();
+    fontSizeSpin->setRange(8, 72);
+    fontSizeSpin->setValue(m_settings->defaultFontSize());
+    fontLayout->addRow(tr("Default font size:"), fontSizeSpin);
+    m_fontSizeSpin = fontSizeSpin;
+
+    layout->addWidget(fontGroup);
     layout->addStretch();
     return widget;
 }

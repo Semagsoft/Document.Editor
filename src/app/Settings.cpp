@@ -195,19 +195,19 @@ void Settings::setEnableGlass(bool enable)
 
 QFont Settings::defaultFont() const
 {
-    return m_appearanceSettings->defaultFont();
+    return m_editingSettings->defaultFont();
 }
 void Settings::setDefaultFont(const QFont& font)
 {
-    m_appearanceSettings->setDefaultFont(font);
+    m_editingSettings->setDefaultFont(font);
 }
 int Settings::defaultFontSize() const
 {
-    return m_appearanceSettings->defaultFontSize();
+    return m_editingSettings->defaultFontSize();
 }
 void Settings::setDefaultFontSize(int size)
 {
-    m_appearanceSettings->setDefaultFontSize(size);
+    m_editingSettings->setDefaultFontSize(size);
 }
 
 // ---------------------------------------------------------------------------

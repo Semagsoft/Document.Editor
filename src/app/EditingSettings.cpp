@@ -26,6 +26,14 @@ void EditingSettings::load(QSettings& settings)
 {
     settings.beginGroup(QStringLiteral("Options"));
     m_spellCheckEnabled = settings.value(QStringLiteral("SpellCheck"), false).toBool();
+
+    QString family = settings.value(QStringLiteral("DefaultFont"), QString()).toString();
+    if (!family.isEmpty())
+        m_defaultFont = QFont(family);
+    else
+        m_defaultFont = QFont(QStringLiteral("Segoe UI"));
+    m_defaultFontSize = settings.value(QStringLiteral("DefaultFontSize"), 12).toInt();
+
     m_tabPlacement = settings.value(QStringLiteral("TabPlacement"), 0).toInt();
     m_tabSizeMode = settings.value(QStringLiteral("TabSizeMode"), 0).toInt();
     m_tabCloseButtonMode = settings.value(QStringLiteral("TabCloseButtonMode"), 0).toInt();
@@ -38,6 +46,8 @@ void EditingSettings::save(QSettings& settings) const
 {
     settings.beginGroup(QStringLiteral("Options"));
     settings.setValue(QStringLiteral("SpellCheck"), m_spellCheckEnabled);
+    settings.setValue(QStringLiteral("DefaultFont"), m_defaultFont.family());
+    settings.setValue(QStringLiteral("DefaultFontSize"), m_defaultFontSize);
     settings.setValue(QStringLiteral("TabPlacement"), m_tabPlacement);
     settings.setValue(QStringLiteral("TabSizeMode"), m_tabSizeMode);
     settings.setValue(QStringLiteral("TabCloseButtonMode"), m_tabCloseButtonMode);
@@ -79,5 +89,17 @@ void EditingSettings::setRulerMeasurement(int measurement)
 void EditingSettings::setTemplatesFolder(const QString& folder)
 {
     m_templatesFolder = folder;
+    emit settingsChanged();
+}
+
+void EditingSettings::setDefaultFont(const QFont& font)
+{
+    m_defaultFont = font;
+    emit settingsChanged();
+}
+
+void EditingSettings::setDefaultFontSize(int size)
+{
+    m_defaultFontSize = size;
     emit settingsChanged();
 }

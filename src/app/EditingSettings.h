@@ -20,6 +20,7 @@
 ***************************************************************************/
 #pragma once
 
+#include <QFont>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -38,6 +39,12 @@ public:
     // Editing
     bool spellCheckEnabled() const { return m_spellCheckEnabled; }
     void setSpellCheckEnabled(bool enabled);
+
+    // Default font
+    QFont defaultFont() const { return m_defaultFont; }
+    void setDefaultFont(const QFont& font);
+    int defaultFontSize() const { return m_defaultFontSize; }
+    void setDefaultFontSize(int size);
 
     // Tabs
     int tabPlacement() const { return m_tabPlacement; }
@@ -58,6 +65,8 @@ signals:
 
 private:
     bool m_spellCheckEnabled = false;
+    QFont m_defaultFont;
+    int m_defaultFontSize = 12;
     int m_tabPlacement = 0;
     int m_tabSizeMode = 0;
     int m_tabCloseButtonMode = 0;
