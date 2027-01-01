@@ -201,7 +201,7 @@ void RibbonBar::buildRibbon()
     // Collapse button: double-chevron that toggles the ribbon body visibility.
     m_collapseButton = new QToolButton(this);
     m_collapseButton->setObjectName(QStringLiteral("RibbonCollapseButton"));
-    m_collapseButton->setArrowType(Qt::DownArrow);
+    m_collapseButton->setArrowType(Qt::UpArrow);
     m_collapseButton->setToolTip(tr("Minimize the Ribbon"));
     m_collapseButton->setAutoRaise(true);
     m_collapseButton->setFixedSize(24, 24);
@@ -1744,7 +1744,7 @@ void RibbonBar::setRibbonCollapsed(bool collapsed)
         // and shrink the ribbon to top strip + tab bar.
         m_tabWidget->setFixedHeight(m_tabBarHeight);
         setFixedHeight(40 + m_tabBarHeight);
-        m_collapseButton->setArrowType(Qt::UpArrow);
+        m_collapseButton->setArrowType(Qt::DownArrow);
         m_collapseButton->setToolTip(tr("Expand the Ribbon"));
     }
     else
@@ -1752,7 +1752,7 @@ void RibbonBar::setRibbonCollapsed(bool collapsed)
         // Restore the full ribbon: tab bar + body pane.
         m_tabWidget->setFixedHeight(m_tabBarHeight + kRibbonBodyHeight + 12);
         setFixedHeight(m_ribbonExpandedHeight);
-        m_collapseButton->setArrowType(Qt::DownArrow);
+        m_collapseButton->setArrowType(Qt::UpArrow);
         m_collapseButton->setToolTip(tr("Minimize the Ribbon"));
     }
 
