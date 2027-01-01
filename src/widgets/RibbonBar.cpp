@@ -224,8 +224,9 @@ void RibbonBar::buildRibbon()
 
     auto* helpButton = new QToolButton(this);
     helpButton->setObjectName(QStringLiteral("RibbonHelpButton"));
-    helpButton->setText(tr("Help"));
-    helpButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    helpButton->setIcon(icon(QStringLiteral("help")));
+    helpButton->setIconSize(QSize(16, 16));
+    helpButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
     helpButton->setMenu(helpMenu);
     helpButton->setPopupMode(QToolButton::MenuButtonPopup);
     helpButton->setAutoRaise(true);
