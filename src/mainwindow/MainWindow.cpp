@@ -504,6 +504,7 @@ void MainWindow::applyTheme(ThemeManager::Theme theme)
     };
     for (const auto& pair : themeActions)
         pair.second->setChecked(pair.first == theme);
+    applyInterfaceFont();
 }
 
 void MainWindow::applyInterfaceFont()
