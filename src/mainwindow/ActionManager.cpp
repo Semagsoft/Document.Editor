@@ -660,7 +660,7 @@ void ActionManager::setupActions(QMainWindow* mainWindow)
 
     m_newAction = m_fileMenu->addAction(QObject::tr("&New"));
     m_newAction->setShortcut(QKeySequence::New);
-    m_newAction->setIcon(mainWindow->style()->standardIcon(QStyle::SP_FileIcon));
+    m_newAction->setIcon(icon(QStringLiteral("newdocument")));
 
     m_openAction = m_fileMenu->addAction(QObject::tr("&Open..."));
     m_openAction->setShortcut(QKeySequence::Open);
