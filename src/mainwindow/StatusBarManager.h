@@ -33,7 +33,7 @@ class StatusBarManager : public QObject
     Q_OBJECT
 
 public:
-    explicit StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QAction* zoomOutAction, QObject* parent = nullptr);
+    explicit StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QAction* zoomOutAction, QAction* zoomInAction, QObject* parent = nullptr);
 
     void setLineColumn(int line, int column, int totalLines, int totalColumns);
     void setPage(int page, int totalPages);
@@ -51,5 +51,6 @@ private:
     QLabel* m_zoomLabel = nullptr;
     QSlider* m_zoomSlider = nullptr;
     QToolButton* m_zoomOutButton = nullptr;
+    QToolButton* m_zoomInButton = nullptr;
     QLabel* m_autosaveLabel = nullptr;
 };

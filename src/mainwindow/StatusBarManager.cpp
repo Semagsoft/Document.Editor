@@ -27,7 +27,7 @@
 #include <QStatusBar>
 #include <QToolButton>
 
-StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QAction* zoomOutAction, QObject* parent)
+StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, QAction* zoomOutAction, QAction* zoomInAction, QObject* parent)
     : QObject(parent), m_statusBar(statusBar)
 {
     m_lineColLabel = new QLabel(QStringLiteral(" Line: 1 of 1 | Col: 1 of 1 "));
@@ -61,6 +61,11 @@ StatusBarManager::StatusBarManager(QStatusBar* statusBar, QSlider* zoomSlider, Q
     m_zoomSlider = zoomSlider;
     if (m_zoomSlider)
         zoomLayout->addWidget(m_zoomSlider);
+
+    m_zoomInButton = new QToolButton();
+    m_zoomInButton->setDefaultAction(zoomInAction);
+    m_zoomInButton->setMinimumWidth(70);
+    zoomLayout->addWidget(m_zoomInButton);
 
     m_zoomLabel = new QLabel(QStringLiteral(" 100% "));
     m_zoomLabel->setMinimumWidth(60);
