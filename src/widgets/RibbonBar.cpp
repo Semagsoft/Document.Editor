@@ -218,6 +218,19 @@ void RibbonBar::buildRibbon()
     optionsButton->setFixedSize(24, 24);
     topLayout->addWidget(optionsButton);
 
+    // Help button: dropdown with About.
+    auto* helpMenu = new QMenu(this);
+    helpMenu->addAction(m_actionManager->aboutAction());
+
+    auto* helpButton = new QToolButton(this);
+    helpButton->setObjectName(QStringLiteral("RibbonHelpButton"));
+    helpButton->setText(tr("Help"));
+    helpButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    helpButton->setMenu(helpMenu);
+    helpButton->setPopupMode(QToolButton::MenuButtonPopup);
+    helpButton->setAutoRaise(true);
+    topLayout->addWidget(helpButton);
+
     mainLayout->addWidget(topStrip);
 
     // ------------------------------------------------------------------
