@@ -195,6 +195,11 @@ MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent) : QMainWin
 {
     initSharedManagers(sharedFrom);
 
+    // Apply the interface font before creating any widgets so they pick it up
+    // automatically. QApplication::setFont() does not retroactively update
+    // widgets that were created before it was called.
+    applyInterfaceFont();
+
     setWindowTitle(QStringLiteral("Document.Editor"));
     setMinimumSize(800, 600);
     resize(1200, 800);
@@ -310,6 +315,7 @@ MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent) : QMainWin
     connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::saveAllRecoveryFiles);
     connect(m_settings, &Settings::settingsChanged, this, &MainWindow::restartAutosaveTimer);
     connect(m_settings, &Settings::settingsChanged, this, &MainWindow::updateAutosaveStatus);
+    connect(m_settings, &Settings::settingsChanged, this, &MainWindow::applyInterfaceFont);
     restartAutosaveTimer();
 
     // Recovery check on startup
