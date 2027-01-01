@@ -339,6 +339,7 @@ MainWindow::MainWindow(MainWindow* sharedFrom, QWidget* widgetParent) : QMainWin
 
     updateWindowTitle();
     updateAutosaveStatus();
+    applyInterfaceFont();
 }
 
 void MainWindow::initSharedManagers(MainWindow* sharedFrom)
@@ -497,6 +498,13 @@ void MainWindow::applyTheme(ThemeManager::Theme theme)
     };
     for (const auto& pair : themeActions)
         pair.second->setChecked(pair.first == theme);
+}
+
+void MainWindow::applyInterfaceFont()
+{
+    QFont font = m_settings->interfaceFont();
+    font.setPointSize(m_settings->interfaceFontSize());
+    QApplication::setFont(font);
 }
 
 void MainWindow::createCentralArea()
@@ -761,6 +769,7 @@ void MainWindow::connectFileActions()
             int themeIdx = m_settings->theme();
             if (themeIdx >= ThemeManager::Office2010Blue && themeIdx <= ThemeManager::System)
                 applyTheme(static_cast<ThemeManager::Theme>(themeIdx));
+            applyInterfaceFont();
             applyTabSettings();
             applyRulerToTabs();
             applyEditorSettings(currentEditor());

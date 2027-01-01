@@ -114,6 +114,7 @@ private:
     void applyEditorSettings(DocumentEditor* editor);
     void applyTtsSettings();
     void applyTheme(ThemeManager::Theme theme);
+    void applyInterfaceFont();
     void rebuildRecentFilesMenu();
 
     // UX / polish
