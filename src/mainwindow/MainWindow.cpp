@@ -1695,6 +1695,7 @@ void MainWindow::loadSettings()
     int themeIdx = m_settings->theme();
     if (themeIdx >= ThemeManager::Office2010Blue && themeIdx <= ThemeManager::System)
         applyTheme(static_cast<ThemeManager::Theme>(themeIdx));
+    applyInterfaceFont();
 
     applyTabSettings();
     applyRulerToTabs();
