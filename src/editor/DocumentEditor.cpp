@@ -271,6 +271,59 @@ void DocumentEditor::paintEvent(QPaintEvent* event)
             p.drawLine(0, top + h - 1, sheetW, top + h - 1);
             drawHeaderFooterText(p, geo, totalPages, m_zoomLevel);
         }
+        // Per-section sheet backgrounds: repaint differing sheets (fill +
+        // redraw their contents) since the base paint used the global
+        // page color. Skipped in dark mode, which inverts all sheets.
+        if (!m_darkMode)
+        {
+            const auto eff = effectiveSections();
+            for (const PageGeometry& geo : m_pages)
+            {
+                if (geo.sectionIndex < 0 || geo.sectionIndex >= eff.size())
+                    continue;
+                const PageSection& sec = eff.at(geo.sectionIndex);
+                const bool hasImage = !sec.backgroundImage.isEmpty();
+                if (!hasImage && !sec.background.isValid())
+                    continue;
+                const int top = qRound(geo.top);
+                const int h = qRound(geo.size.height() * m_zoomLevel);
+                if (top + h < visible.top() || top > visible.bottom())
+                    continue;
+                const int sheetW = qRound(geo.size.width() * m_zoomLevel);
+                const QRectF sheetRect(0, geo.top, sheetW, geo.size.height() * m_zoomLevel);
+                p.save();
+                if (hasImage)
+                {
+                    auto it = m_bgImageCache.constFind(geo.sectionIndex);
+                    if (it == m_bgImageCache.constEnd())
+                    {
+                        QImage img = QImage::fromData(sec.backgroundImage);
+                        m_bgImageCache.insert(geo.sectionIndex, img);
+                        it = m_bgImageCache.constFind(geo.sectionIndex);
+                    }
+                    if (!it.value().isNull())
+                        p.drawImage(sheetRect, it.value());
+                    else if (sec.background.isValid())
+                        p.fillRect(sheetRect, sec.background);
+                }
+                else if (sec.background != m_pageBackground)
+                {
+                    p.fillRect(sheetRect, sec.background);
+                }
+                else
+                {
+                    p.restore();
+                    continue;
+                }
+                p.translate(0, -geo.top);
+                document()->drawContents(&p,
+                    QRectF(0,
+                        geo.top,
+                        geo.size.width() * m_zoomLevel,
+                        geo.size.height() * m_zoomLevel));
+                p.restore();
+            }
+        }
     }
     const QRect r = viewport()->rect();
     p.drawRect(r.adjusted(0, 0, -1, -1));
@@ -636,12 +689,17 @@ QVector<PageSection> DocumentEditor::sections() const
 void DocumentEditor::setSections(const QVector<PageSection>& sections)
 {
     m_sections = sections;
+    m_bgImageCache.clear();
     if (!m_sections.isEmpty())
     {
         m_pageSize = m_sections.first().pageSize;
         m_pageMargins = m_sections.first().margins;
+        if (m_sections.first().background.isValid())
+            m_pageBackground = m_sections.first().background;
     }
     applyPageSize();
+    if (!m_sections.isEmpty() && m_sections.first().background.isValid())
+        applyPageBackground();
 }
 
 QMarginsF DocumentEditor::pageMargins() const
@@ -2066,6 +2124,26 @@ void DocumentEditor::printDocument(QPrinter* printer)
                 ptMargins,
                 QPageLayout::Point);
             printer->setPageLayout(pl);
+        }
+        {
+            const auto eff = effectiveSections();
+            if (geo.sectionIndex >= 0 && geo.sectionIndex < eff.size())
+            {
+                const PageSection& sec = eff.at(geo.sectionIndex);
+                const QRectF sheetRect(0, geo.top, geo.size.width(), geo.size.height());
+                if (!sec.backgroundImage.isEmpty())
+                {
+                    const QImage img = QImage::fromData(sec.backgroundImage);
+                    if (!img.isNull())
+                        painter.drawImage(sheetRect, img);
+                    else if (sec.background.isValid())
+                        painter.fillRect(sheetRect, sec.background);
+                }
+                else if (sec.background.isValid())
+                {
+                    painter.fillRect(sheetRect, sec.background);
+                }
+            }
         }
         painter.save();
         painter.translate(0, -geo.top);

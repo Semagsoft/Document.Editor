@@ -20,6 +20,8 @@
 ****************************************************************************/
 #pragma once
 
+#include <QByteArray>
+#include <QColor>
 #include <QMarginsF>
 #include <QSizeF>
 #include <QString>
@@ -54,6 +56,9 @@ struct PageSection
     QString masterName; // ODT master page this section uses (if any)
     bool titlePage = false; // DOCX: different first-page header/footer
     int pageNumberStart = 0; // 0 = continue numbering
+    QColor background; // solid page color (invalid = use document default)
+    QByteArray backgroundImage; // optional bitmap page background (stretched)
+    QString backgroundImageName;
     QString pageNumberFormat; // "decimal", "lowerRoman", ... (empty = decimal)
     int columns = 1;
     std::shared_ptr<QTextDocument> header;

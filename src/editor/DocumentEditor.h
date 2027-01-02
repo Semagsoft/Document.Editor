@@ -20,6 +20,7 @@
 ***************************************************************************/
 #pragma once
 
+#include <QImage>
 #include <QMap>
 #include <QMarginsF>
 #include <QString>
@@ -315,6 +316,7 @@ private:
     QMap<int, qreal> m_breakPadding;
     bool m_applyingPadding = false;
     bool m_suppressPagePadding = false; // true while padding is stripped for export
+    QMap<int, QImage> m_bgImageCache; // section index -> decoded page background
     bool m_applyingTextColor = false;
 
     std::shared_ptr<SpellChecker> m_spellChecker;

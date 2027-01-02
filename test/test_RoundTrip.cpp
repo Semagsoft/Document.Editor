@@ -303,6 +303,7 @@ private slots:
         QVERIFY(editor.loadFromFile(
             QStringLiteral(DOCX_FIXTURE_DIR) + QStringLiteral("/sections.docx")));
         QCOMPARE(editor.sections().size(), 2);
+        QCOMPARE(editor.sections().at(0).background.name(), QStringLiteral("#00ff00"));
         QVERIFY(editor.pageCount() >= 2);
         const auto geos = editor.pagesGeometry();
         QVERIFY(geos.size() >= 2);

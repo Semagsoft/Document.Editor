@@ -365,11 +365,13 @@ private slots:
         QVERIFY(sections.at(0).pageSize.height() > sections.at(0).pageSize.width());
         QVERIFY(sections.at(0).header != nullptr);
         QVERIFY(sections.at(0).header->toPlainText().contains(QStringLiteral("DefaultHeader")));
+        QCOMPARE(sections.at(0).background.name(), QStringLiteral("#ffffcc"));
         QCOMPARE(sections.at(1).masterName, QStringLiteral("Master2"));
         QCOMPARE(sections.at(1).startBlock, 1);
         QVERIFY(sections.at(1).pageSize.width() > sections.at(1).pageSize.height());
         QVERIFY(sections.at(1).header != nullptr);
         QVERIFY(sections.at(1).header->toPlainText().contains(QStringLiteral("SecondHeader")));
+        QVERIFY(!sections.at(1).backgroundImage.isEmpty());
         // Body page-number field is tagged for substitution.
         bool sawField = false;
         for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
@@ -390,6 +392,8 @@ private slots:
         QVERIFY(sections2.at(1).pageSize.width() > sections2.at(1).pageSize.height());
         QVERIFY(sections2.at(1).header != nullptr);
         QVERIFY(sections2.at(1).header->toPlainText().contains(QStringLiteral("SecondHeader")));
+        QVERIFY(!sections2.at(1).backgroundImage.isEmpty());
+        QCOMPARE(sections2.at(0).background.name(), QStringLiteral("#ffffcc"));
     }
 };
 

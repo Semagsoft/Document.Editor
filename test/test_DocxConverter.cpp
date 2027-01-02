@@ -892,6 +892,7 @@ private slots:
         QCOMPARE(sections.at(0).margins.top(), 48.0);
         QVERIFY(sections.at(0).header != nullptr);
         QVERIFY(sections.at(0).header->toPlainText().contains(QStringLiteral("MyHeader")));
+        QCOMPARE(sections.at(0).background.name(), QStringLiteral("#00ff00"));
         // Section 2 starts at block 1, portrait, numbering restart.
         QCOMPARE(sections.at(1).startBlock, 1);
         QVERIFY(sections.at(1).pageSize.height() > sections.at(1).pageSize.width());
@@ -912,6 +913,7 @@ private slots:
         QVERIFY(sections3.at(0).pageSize.width() > sections3.at(0).pageSize.height());
         QVERIFY(sections3.at(0).header != nullptr);
         QVERIFY(sections3.at(0).header->toPlainText().contains(QStringLiteral("MyHeader")));
+        QCOMPARE(sections3.at(0).background.name(), QStringLiteral("#00ff00"));
         QVERIFY(doc3.toPlainText().contains(QStringLiteral("SectionTwo")));
     }
 };

@@ -748,6 +748,8 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
     }
     QStringList masterNames;
     QMap<int, QString> masterByStartBlock;
+    QMap<int, QString> bgImageBySection;
+    QMap<QString, QByteArray> bgImages; // zip path -> bytes
     {
         QSet<QString> used;
         for (int i = 0; i < effSections.size(); ++i)
@@ -760,6 +762,13 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
             masterNames.append(name);
             if (i > 0)
                 masterByStartBlock.insert(effSections.at(i).startBlock, name);
+            if (!effSections.at(i).backgroundImage.isEmpty())
+            {
+                const QString bgName = QStringLiteral("Pictures/pagebg%1.png")
+                                           .arg(bgImages.size() + 1, 4, 10, QLatin1Char('0'));
+                bgImageBySection.insert(i, bgName);
+                bgImages.insert(bgName, effSections.at(i).backgroundImage);
+            }
         }
     }
     QByteArray zipBuffer;
@@ -963,6 +972,8 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
         w.writeNamespace(NS_STYLE, QLatin1String("style"));
         w.writeNamespace(NS_FO, QLatin1String("fo"));
         w.writeNamespace(NS_TEXT, QLatin1String("text"));
+        w.writeNamespace(NS_DRAW, QLatin1String("draw"));
+        w.writeNamespace(NS_XLINK, QLatin1String("xlink"));
 
         w.writeStartElement(NS_OFFICE, QLatin1String("styles"));
         w.writeStartElement(NS_STYLE, QLatin1String("default-style"));
@@ -987,10 +998,28 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
             w.writeAttribute(NS_FO, QLatin1String("margin-bottom"), pxToCm(sec.margins.bottom()));
             w.writeAttribute(NS_FO, QLatin1String("margin-left"), pxToCm(sec.margins.left()));
             w.writeAttribute(NS_FO, QLatin1String("margin-right"), pxToCm(sec.margins.right()));
-            if (pageBackground.isValid() && pageBackground != QColor(Qt::white) &&
-                i == effSections.size() - 1)
-                w.writeAttribute(NS_FO, QLatin1String("background-color"), pageBackground.name());
+            const QColor secBg = sec.background.isValid()
+                ? sec.background
+                : ((pageBackground.isValid() && i == effSections.size() - 1) ? pageBackground
+                                                                             : QColor());
+            if (secBg.isValid() && secBg != QColor(Qt::white))
+                w.writeAttribute(NS_FO, QLatin1String("background-color"), secBg.name());
+            if (bgImageBySection.contains(i))
+            {
+                w.writeAttribute(NS_DRAW, QLatin1String("fill"), QLatin1String("bitmap"));
+                if (secBg.isValid())
+                    w.writeAttribute(NS_DRAW, QLatin1String("fill-color"), secBg.name());
+            }
             w.writeEndElement();
+            if (bgImageBySection.contains(i))
+            {
+                w.writeStartElement(NS_STYLE, QLatin1String("background-image"));
+                w.writeAttribute(NS_XLINK, QLatin1String("href"), bgImageBySection.value(i));
+                w.writeAttribute(NS_XLINK, QLatin1String("type"), QLatin1String("simple"));
+                w.writeAttribute(
+                    NS_STYLE, QLatin1String("repeat"), QLatin1String("stretch"));
+                w.writeEndElement();
+            }
             w.writeEndElement();
         }
         w.writeEndElement(); // automatic-styles
@@ -1098,6 +1127,8 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
         entry(QStringLiteral("/") + SETTINGS_XML, QLatin1String("text/xml"));
         for (auto it = ctx.embeddedImages.constBegin(); it != ctx.embeddedImages.constEnd(); ++it)
             entry(QStringLiteral("/") + it.key(), QLatin1String("image/png"));
+        for (auto it = bgImages.constBegin(); it != bgImages.constEnd(); ++it)
+            entry(QStringLiteral("/") + it.key(), QLatin1String("image/png"));
         w.writeEndElement();
         w.writeEndDocument();
         if (!addZipFile(&zip, MANIFEST_XML, xml.toUtf8()))
@@ -1108,6 +1139,14 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
     }
 
     for (auto it = ctx.embeddedImages.constBegin(); it != ctx.embeddedImages.constEnd(); ++it)
+    {
+        if (!addZipFile(&zip, it.key(), it.value()))
+        {
+            mz_zip_writer_end(&zip);
+            return {};
+        }
+    }
+    for (auto it = bgImages.constBegin(); it != bgImages.constEnd(); ++it)
     {
         if (!addZipFile(&zip, it.key(), it.value()))
         {

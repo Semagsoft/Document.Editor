@@ -615,6 +615,14 @@ static void writeSectPr(QXmlStreamWriter& w,
         QLatin1String("w:footer"), QString::number(pxToTwip(sec.margins.bottom() / 2)));
     w.writeAttribute(QLatin1String("w:gutter"), QLatin1String("0"));
     w.writeEndElement();
+    if (sec.background.isValid())
+    {
+        w.writeStartElement(QLatin1String("w:shd"));
+        w.writeAttribute(QLatin1String("w:val"), QLatin1String("clear"));
+        w.writeAttribute(QLatin1String("w:color"), QLatin1String("auto"));
+        w.writeAttribute(QLatin1String("w:fill"), sec.background.name().mid(1));
+        w.writeEndElement();
+    }
     if (sec.columns > 1)
     {
         w.writeStartElement(QLatin1String("w:cols"));
@@ -697,6 +705,7 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument* doc,
         PageSection single;
         single.pageSize = doc->pageSize();
         single.margins = margins;
+        single.background = pageBackground;
         effSections.append(single);
     }
     QMap<QString, HfPart> hfByKey;

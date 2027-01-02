@@ -53,6 +53,7 @@ struct SectProps
     QString type; // w:type val: nextPage/continuous/evenPage/oddPage
     int cols = 0;
     bool titlePage = false;
+    QColor background; // from sectPr w:shd
     bool hasPgNumStart = false;
     int pgNumStart = 0;
     QString pgNumFmt;
@@ -125,6 +126,17 @@ static SectProps parseSectPrStream(QXmlStreamReader& r)
                 sp.hasPgNumStart = true;
             }
             sp.pgNumFmt = aval("w:fmt");
+        }
+        else if (n == QLatin1String("shd"))
+        {
+            const QString fill = aval("w:fill");
+            if (fill.size() == 6)
+            {
+                bool ok = false;
+                const int rgb = fill.toInt(&ok, 16);
+                if (ok)
+                    sp.background = QColor((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+            }
         }
         else if (n == QLatin1String("headerReference") || n == QLatin1String("footerReference"))
         {
@@ -396,6 +408,7 @@ bool DocxConverter::loadFromDocx(const QByteArray& zipData,
     }
 
     QXmlStreamReader xml(docXmlRaw);
+    QColor docBackground; // w:background at document level
 
     // Section tracking: curProps accumulates the sectPr that ends the
     // current section (from a paragraph's pPr or the body-level sectPr).
@@ -421,6 +434,8 @@ bool DocxConverter::loadFromDocx(const QByteArray& zipData,
         if (curProps.hasMargins)
             curSection.margins = curProps.margins;
         curSection.titlePage = curProps.titlePage;
+        if (curProps.background.isValid())
+            curSection.background = curProps.background;
         if (curProps.cols > 0)
             curSection.columns = curProps.cols;
         if (curProps.hasPgNumStart)
@@ -548,6 +563,19 @@ bool DocxConverter::loadFromDocx(const QByteArray& zipData,
             continue;
         }
 
+        if (n == QLatin1String("background"))
+        {
+            const QString c = xml.attributes().value(QLatin1String("w:color")).toString();
+            if (c.size() == 6)
+            {
+                bool ok = false;
+                const int rgb = c.toInt(&ok, 16);
+                if (ok)
+                    docBackground = QColor((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+            }
+            continue;
+        }
+
         if (n == QLatin1String("sectPr"))
         {
             curProps = parseSectPrStream(xml);
@@ -570,6 +598,9 @@ bool DocxConverter::loadFromDocx(const QByteArray& zipData,
     {
         finalizeSection();
     }
+    for (PageSection& sec : sectionAccum)
+        if (!sec.background.isValid() && docBackground.isValid())
+            sec.background = docBackground;
     if (!sectionAccum.isEmpty())
     {
         // Legacy single-geometry outs follow the first section; the full
@@ -583,7 +614,9 @@ bool DocxConverter::loadFromDocx(const QByteArray& zipData,
 
     doc->setPageSize(QSizeF(pgW, pgH));
     outMargins = margins;
-    outPageBackground = QColor(Qt::white);
+    outPageBackground = (!sectionAccum.isEmpty() && sectionAccum.first().background.isValid())
+        ? sectionAccum.first().background
+        : (docBackground.isValid() ? docBackground : QColor(Qt::white));
 
     return true;
 }

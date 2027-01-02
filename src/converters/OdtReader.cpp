@@ -272,6 +272,8 @@ struct OdtPageLayout
 {
     QSizeF size;
     QMarginsF margins;
+    QColor background;
+    QString backgroundImageHref;
 };
 
 struct OdtStyleStore
@@ -425,6 +427,25 @@ static void parseStyleDocument(const QDomDocument& doc, OdtStyleStore& store)
             apply(QStringLiteral("margin-bottom"), [&](qreal px) { layout.margins.setBottom(px); });
             apply(QStringLiteral("margin-left"), [&](qreal px) { layout.margins.setLeft(px); });
             apply(QStringLiteral("margin-right"), [&](qreal px) { layout.margins.setRight(px); });
+            if (auto bg = attrNs(c, NS_FO, QStringLiteral("background-color")); !bg.isEmpty() &&
+                bg.compare(QStringLiteral("transparent"), Qt::CaseInsensitive) != 0)
+            {
+                const QColor col(bg);
+                if (col.isValid())
+                    layout.background = col;
+            }
+        }
+        // background-image lives inside page-layout-properties; only
+        // stretch-repeat ones are full-page backgrounds.
+        for (const QDomElement& c : descendants(e, NS_STYLE, QStringLiteral("background-image")))
+        {
+            if (attrNs(c, NS_STYLE, QStringLiteral("repeat"))
+                    .compare(QStringLiteral("stretch"), Qt::CaseInsensitive) != 0)
+                continue;
+            QString href = attrNs(c, NS_XLINK, QStringLiteral("href"));
+            if (href.isEmpty())
+                href = c.attribute(QStringLiteral("xlink:href"));
+            layout.backgroundImageHref = href;
         }
         store.layouts.insert(name, layout);
     }
@@ -1538,6 +1559,20 @@ static void finalizeOdtSection(ReaderCtx& ctx)
         {
             sec.pageSize = lit.value().size;
             sec.margins = lit.value().margins;
+            sec.background = lit.value().background;
+            const QString href = lit.value().backgroundImageHref;
+            if (!href.isEmpty() && ctx.zip)
+            {
+                QString key = href;
+                if (key.startsWith(QLatin1String("./")))
+                    key = key.mid(2);
+                key = QDir::cleanPath(key);
+                if (hasOdtEntry(*ctx.zip, key))
+                {
+                    sec.backgroundImage = extractOdtEntry(*ctx.zip, key);
+                    sec.backgroundImageName = key;
+                }
+            }
         }
         sec.header = buildOdtHeaderFooterDoc(mp.header.isNull() ? mp.headerRight : mp.header, ctx);
         sec.footer = buildOdtHeaderFooterDoc(mp.footer.isNull() ? mp.footerRight : mp.footer, ctx);

@@ -335,6 +335,26 @@ QPixmap ExportService::renderDocumentImage(DocumentEditor* editor)
     (void)zoom;
 
     QPainter painter(&pixmap);
+    for (const PageGeometry& g : geos)
+    {
+        const auto eff = editor->sections();
+        if (g.sectionIndex < 0 || g.sectionIndex >= eff.size())
+            continue;
+        const PageSection& sec = eff.at(g.sectionIndex);
+        const QRectF sheetRect(0, g.top / zoom, g.size.width(), g.size.height());
+        if (!sec.backgroundImage.isEmpty())
+        {
+            const QImage img = QImage::fromData(sec.backgroundImage);
+            if (!img.isNull())
+                painter.drawImage(sheetRect, img);
+            else if (sec.background.isValid())
+                painter.fillRect(sheetRect, sec.background);
+        }
+        else if (sec.background.isValid())
+        {
+            painter.fillRect(sheetRect, sec.background);
+        }
+    }
     const QMarginsF margins = editor->pageMargins();
     const QTextFrameFormat frameFmt = doc->rootFrame()->frameFormat();
     painter.translate(margins.left() - frameFmt.leftMargin(), margins.top() - frameFmt.topMargin());
