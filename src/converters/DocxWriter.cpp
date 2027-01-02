@@ -40,22 +40,48 @@
 #include <QVector>
 #include <QXmlStreamWriter>
 
-// Streams zip output into a QByteArray (the write target for the DOCX writer).
-static size_t zipAppendCallback(void* pOpaque, mz_uint64 fileOfs, const void* pBuf, size_t n)
+// Entry writer with sizes/CRC in the local header (no data descriptor).
+// LibreOffice's ODF type detection rejects a mimetype entry carrying a
+// data descriptor, which the streaming add_mem path always emits.
+struct MemEntrySource
 {
-    QByteArray* buffer = static_cast<QByteArray*>(pOpaque);
-    if (fileOfs > static_cast<mz_uint64>(buffer->size()))
+    const char* data = nullptr;
+    size_t size = 0;
+};
+
+static size_t memEntryRead(void* opaque, mz_uint64 fileOfs, void* pBuf, size_t n)
+{
+    auto* src = static_cast<MemEntrySource*>(opaque);
+    if (fileOfs >= src->size)
         return 0;
-    if (fileOfs < static_cast<mz_uint64>(buffer->size()))
-        buffer->truncate(static_cast<int>(fileOfs));
-    buffer->append(static_cast<const char*>(pBuf), static_cast<int>(n));
-    return n;
+    const size_t avail = src->size - static_cast<size_t>(fileOfs);
+    const size_t take = n < avail ? n : avail;
+    memcpy(pBuf, src->data + fileOfs, take);
+    return take;
+}
+
+static bool addZipEntry(
+    mz_zip_archive* zip, const QString& name, const QByteArray& data, mz_uint levelAndFlags)
+{
+    MemEntrySource src {data.constData(), static_cast<size_t>(data.size())};
+    return mz_zip_writer_add_read_buf_callback(zip,
+        name.toUtf8().constData(),
+        memEntryRead,
+        &src,
+        static_cast<mz_uint64>(data.size()),
+        nullptr,
+        nullptr,
+        0,
+        levelAndFlags | MZ_ZIP_FLAG_WRITE_HEADER_SET_SIZE,
+        nullptr,
+        0,
+        nullptr,
+        0);
 }
 
 static bool addZipFile(mz_zip_archive* zip, const QString& name, const QByteArray& data)
 {
-    return mz_zip_writer_add_mem(
-        zip, name.toUtf8().constData(), data.constData(), data.size(), MZ_BEST_COMPRESSION);
+    return addZipEntry(zip, name, data, MZ_BEST_COMPRESSION);
 }
 
 // Writes a run's text, splitting on soft line separators (U+2028) so that each
@@ -748,12 +774,12 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument* doc,
         }
     }
 
-    QByteArray zipBuffer;
+    // Seekable heap writer: local headers carry real sizes/CRC (no data
+    // descriptors). LibreOffice's ODF type detection rejects a mimetype
+    // entry written with a data descriptor by the streaming writer.
     mz_zip_archive zip;
     mz_zip_zero_struct(&zip);
-    zip.m_pWrite = zipAppendCallback;
-    zip.m_pIO_opaque = &zipBuffer;
-    if (!mz_zip_writer_init_v2(&zip, 0, 0))
+    if (!mz_zip_writer_init_heap(&zip, 0, 1 << 20))
         return {};
 
     {
@@ -1271,7 +1297,7 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument* doc,
         w.setAutoFormatting(true);
         w.writeStartDocument();
         w.writeStartElement(QLatin1String("w:styles"));
-        w.writeDefaultNamespace(NS_W);
+        w.writeNamespace(NS_W, QLatin1String("w"));
         w.writeStartElement(QLatin1String("w:style"));
         w.writeAttribute(QLatin1String("w:type"), QLatin1String("paragraph"));
         w.writeAttribute(QLatin1String("w:default"), QLatin1String("1"));
@@ -1355,11 +1381,15 @@ QByteArray DocxConverter::saveToDocx(const QTextDocument* doc,
         }
     }
 
-    if (!mz_zip_writer_finalize_archive(&zip))
+    void* heapBuf = nullptr;
+    size_t heapSize = 0;
+    if (!mz_zip_writer_finalize_heap_archive(&zip, &heapBuf, &heapSize))
     {
         mz_zip_writer_end(&zip);
         return {};
     }
+    QByteArray result(static_cast<const char*>(heapBuf), static_cast<qsizetype>(heapSize));
+    free(heapBuf);
     mz_zip_writer_end(&zip);
-    return zipBuffer;
+    return result;
 }

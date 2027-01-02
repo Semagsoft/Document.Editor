@@ -351,6 +351,31 @@ private slots:
         QVERIFY(got.fontFamilies().toStringList().contains(QStringLiteral("Calibri")));
     }
 
+    void testLibreOfficeFixtureLoads()
+    {
+        // Genuine LibreOffice-saved ODT (see test/generate_lo_fixtures.py).
+        QFile file(QStringLiteral(ODT_FIXTURE_DIR) + QStringLiteral("/lo/feature.odt"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QTextDocument doc;
+        QMarginsF margins;
+        QColor bg;
+        QVector<PageSection> sections;
+        QVERIFY(OdtConverter::loadFromOdt(file.readAll(), &doc, margins, bg, &sections));
+        QVERIFY(doc.toPlainText().contains(QStringLiteral("LO Feature Heading")));
+        int listBlocks = 0;
+        for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
+            if (b.textList())
+                ++listBlocks;
+        QVERIFY(listBlocks >= 2);
+        QCOMPARE(countImageFragments(&doc), 1);
+        QVERIFY(findFirstTableHasCellText(&doc, QStringLiteral("WideHead")));
+        QCOMPARE(sections.size(), 2);
+        QCOMPARE(sections.at(0).background.name(), QStringLiteral("#ffffcc"));
+        QVERIFY(sections.at(1).pageSize.width() > sections.at(1).pageSize.height());
+        QVERIFY(sections.at(0).header != nullptr);
+        QVERIFY(sections.at(0).header->toPlainText().contains(QStringLiteral("LO Header")));
+    }
+
     void testMultiSectionFixture()
     {
         QFile file(QStringLiteral(ODT_FIXTURE_DIR) + QStringLiteral("/sections.odt"));

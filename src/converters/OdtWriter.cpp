@@ -53,6 +53,8 @@ static const QString NS_SVG =
     QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0");
 static const QString NS_XLINK = QStringLiteral("http://www.w3.org/1999/xlink");
 static const QString NS_META = QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:meta:1.0");
+static const QString NS_MANIFEST =
+    QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:manifest:1.0");
 
 static const QString MIMETYPE = QStringLiteral("mimetype");
 static const QString MIMETYPE_VALUE = QStringLiteral("application/vnd.oasis.opendocument.text");
@@ -69,22 +71,48 @@ static inline QString pxToCm(qreal px)
     return QString::number(px / PX_PER_CM, 'f', 3) + QLatin1String("cm");
 }
 
-// Streams zip output into a QByteArray (the write target for the ODT writer).
-static size_t zipAppendCallback(void* pOpaque, mz_uint64 fileOfs, const void* pBuf, size_t n)
+// Entry writer with sizes/CRC in the local header (no data descriptor).
+// LibreOffice's ODF type detection rejects a mimetype entry carrying a
+// data descriptor, which the streaming add_mem path always emits.
+struct MemEntrySource
 {
-    QByteArray* buffer = static_cast<QByteArray*>(pOpaque);
-    if (fileOfs > static_cast<mz_uint64>(buffer->size()))
+    const char* data = nullptr;
+    size_t size = 0;
+};
+
+static size_t memEntryRead(void* opaque, mz_uint64 fileOfs, void* pBuf, size_t n)
+{
+    auto* src = static_cast<MemEntrySource*>(opaque);
+    if (fileOfs >= src->size)
         return 0;
-    if (fileOfs < static_cast<mz_uint64>(buffer->size()))
-        buffer->truncate(static_cast<int>(fileOfs));
-    buffer->append(static_cast<const char*>(pBuf), static_cast<int>(n));
-    return n;
+    const size_t avail = src->size - static_cast<size_t>(fileOfs);
+    const size_t take = n < avail ? n : avail;
+    memcpy(pBuf, src->data + fileOfs, take);
+    return take;
+}
+
+static bool addZipEntry(
+    mz_zip_archive* zip, const QString& name, const QByteArray& data, mz_uint levelAndFlags)
+{
+    MemEntrySource src {data.constData(), static_cast<size_t>(data.size())};
+    return mz_zip_writer_add_read_buf_callback(zip,
+        name.toUtf8().constData(),
+        memEntryRead,
+        &src,
+        static_cast<mz_uint64>(data.size()),
+        nullptr,
+        nullptr,
+        0,
+        levelAndFlags | MZ_ZIP_FLAG_WRITE_HEADER_SET_SIZE,
+        nullptr,
+        0,
+        nullptr,
+        0);
 }
 
 static bool addZipFile(mz_zip_archive* zip, const QString& name, const QByteArray& data)
 {
-    return mz_zip_writer_add_mem(
-        zip, name.toUtf8().constData(), data.constData(), data.size(), MZ_BEST_COMPRESSION);
+    return addZipEntry(zip, name, data, MZ_BEST_COMPRESSION);
 }
 
 // ---------------------------------------------------------------------------
@@ -771,18 +799,17 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
             }
         }
     }
-    QByteArray zipBuffer;
+    // Seekable heap writer: local headers carry real sizes/CRC (no data
+    // descriptors). LibreOffice's ODF type detection rejects a mimetype
+    // entry written with a data descriptor by the streaming writer.
     mz_zip_archive zip;
     mz_zip_zero_struct(&zip);
-    zip.m_pWrite = zipAppendCallback;
-    zip.m_pIO_opaque = &zipBuffer;
-    if (!mz_zip_writer_init_v2(&zip, 0, 0))
+    if (!mz_zip_writer_init_heap(&zip, 0, 1 << 20))
         return {};
 
     // 1. mimetype MUST be the first entry and MUST be stored uncompressed.
     const QByteArray mimeValue = MIMETYPE_VALUE.toUtf8();
-    if (!mz_zip_writer_add_mem(
-            &zip, MIMETYPE.toUtf8().constData(), mimeValue.constData(), mimeValue.size(), 0))
+    if (!addZipEntry(&zip, MIMETYPE, mimeValue, 0))
     {
         mz_zip_writer_end(&zip);
         return {};
@@ -878,8 +905,10 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
         QXmlStreamWriter w(&xml);
         w.setAutoFormatting(false);
         w.writeStartDocument();
+        // No office:version here: LibreOffice >= 26 rejects files declaring
+        // 1.2/1.3 in its type detection (absent is accepted, as LO itself
+        // omits it in content.xml).
         w.writeStartElement(NS_OFFICE, QLatin1String("document-content"));
-        w.writeAttribute(NS_OFFICE, QLatin1String("version"), QLatin1String("1.2"));
         w.writeNamespace(NS_TEXT, QLatin1String("text"));
         w.writeNamespace(NS_TABLE, QLatin1String("table"));
         w.writeNamespace(NS_DRAW, QLatin1String("draw"));
@@ -968,7 +997,6 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
         w.setAutoFormatting(false);
         w.writeStartDocument();
         w.writeStartElement(NS_OFFICE, QLatin1String("document-styles"));
-        w.writeAttribute(NS_OFFICE, QLatin1String("version"), QLatin1String("1.2"));
         w.writeNamespace(NS_STYLE, QLatin1String("style"));
         w.writeNamespace(NS_FO, QLatin1String("fo"));
         w.writeNamespace(NS_TEXT, QLatin1String("text"));
@@ -1016,8 +1044,7 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
                 w.writeStartElement(NS_STYLE, QLatin1String("background-image"));
                 w.writeAttribute(NS_XLINK, QLatin1String("href"), bgImageBySection.value(i));
                 w.writeAttribute(NS_XLINK, QLatin1String("type"), QLatin1String("simple"));
-                w.writeAttribute(
-                    NS_STYLE, QLatin1String("repeat"), QLatin1String("stretch"));
+                w.writeAttribute(NS_STYLE, QLatin1String("repeat"), QLatin1String("stretch"));
                 w.writeEndElement();
             }
             w.writeEndElement();
@@ -1111,16 +1138,18 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
         QXmlStreamWriter w(&xml);
         w.setAutoFormatting(false);
         w.writeStartDocument();
-        w.writeStartElement(NS_OFFICE, QLatin1String("manifest"));
-        w.writeAttribute(NS_OFFICE, QLatin1String("version"), QLatin1String("1.2"));
+        // No manifest:version either: LO >= 26's type detection rejects
+        // 1.2 there (absent is accepted).
+        w.writeStartElement(NS_MANIFEST, QLatin1String("manifest"));
         auto entry = [&](const QString& path, const QString& mediaType) {
-            w.writeStartElement(NS_OFFICE, QLatin1String("file-entry"));
-            w.writeAttribute(NS_OFFICE, QLatin1String("full-path"), path);
-            w.writeAttribute(NS_OFFICE, QLatin1String("media-type"), mediaType);
+            w.writeStartElement(NS_MANIFEST, QLatin1String("file-entry"));
+            w.writeAttribute(NS_MANIFEST, QLatin1String("full-path"), path);
+            w.writeAttribute(NS_MANIFEST, QLatin1String("media-type"), mediaType);
             w.writeEndElement();
         };
+        // The "/" entry carries the document mime type; the mimetype
+        // file itself is not listed (matching LibreOffice output).
         entry(QStringLiteral("/"), MIMETYPE_VALUE);
-        entry(QStringLiteral("/") + MIMETYPE, MIMETYPE_VALUE);
         entry(QStringLiteral("/") + CONTENT_XML, QLatin1String("text/xml"));
         entry(QStringLiteral("/") + STYLES_XML, QLatin1String("text/xml"));
         entry(QStringLiteral("/") + META_XML, QLatin1String("text/xml"));
@@ -1155,12 +1184,15 @@ QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
         }
     }
 
-    if (!mz_zip_writer_finalize_archive(&zip))
+    void* heapBuf = nullptr;
+    size_t heapSize = 0;
+    if (!mz_zip_writer_finalize_heap_archive(&zip, &heapBuf, &heapSize))
     {
         mz_zip_writer_end(&zip);
         return {};
     }
-    if (!mz_zip_writer_end(&zip))
-        return {};
-    return zipBuffer;
+    QByteArray result(static_cast<const char*>(heapBuf), static_cast<qsizetype>(heapSize));
+    free(heapBuf);
+    mz_zip_writer_end(&zip);
+    return result;
 }

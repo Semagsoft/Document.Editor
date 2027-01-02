@@ -89,7 +89,10 @@ QMap<int, NumDef> parseNumbering(const QByteArray& xml)
                     }
                     else if (ln == QLatin1String("ind"))
                     {
+                        // OOXML uses w:left; newer writers may use w:start.
                         QString left = r.attributes().value(QLatin1String("w:left")).toString();
+                        if (left.isEmpty())
+                            left = r.attributes().value(QLatin1String("w:start")).toString();
                         if (!left.isEmpty())
                             lv.indent = qMax(1, left.toInt() / 360);
                     }
@@ -110,7 +113,10 @@ QMap<int, NumDef> parseNumbering(const QByteArray& xml)
                 if (r.isEndElement() && r.name().toString() == QLatin1String("num"))
                     break;
                 if (r.isStartElement() && r.name().toString() == QLatin1String("abstractNumId"))
-                    absId = r.readElementText().toInt();
+                {
+                    QString v = r.attributes().value(QLatin1String("w:val")).toString();
+                    absId = (v.isEmpty() ? r.readElementText() : v).toInt();
+                }
             }
             if (abstractDefs.contains(absId))
                 result[numId] = abstractDefs[absId];

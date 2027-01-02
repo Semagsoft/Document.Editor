@@ -877,6 +877,51 @@ private slots:
         QCOMPARE(link.anchorHref(), QStringLiteral("https://example.com/"));
     }
 
+    void testLibreOfficeFixtureLoads()
+    {
+        // Genuine LibreOffice-saved DOCX (see test/generate_lo_fixtures.py).
+        QFile file(QStringLiteral(DOCX_FIXTURE_DIR) + QStringLiteral("/lo/feature.docx"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QTextDocument doc2;
+        QMarginsF margins;
+        QColor bg;
+        QVector<PageSection> sections;
+        QVERIFY(DocxConverter::loadFromDocx(file.readAll(), &doc2, margins, bg, &sections));
+        const QString text = doc2.toPlainText();
+        QVERIFY(text.contains(QStringLiteral("LO Feature Heading")));
+        QVERIFY(text.contains(QStringLiteral("bullet one")));
+        QVERIFY(text.contains(QStringLiteral("nested bullet")));
+        // Lists written by LO use w:val attributes on numPr children.
+        int listBlocks = 0;
+        int images = 0;
+        bool sawLink = false;
+        for (QTextBlock b = doc2.begin(); b.isValid(); b = b.next())
+        {
+            if (b.textList())
+                ++listBlocks;
+            for (auto it = b.begin(); !it.atEnd(); ++it)
+            {
+                if (it.fragment().charFormat().isImageFormat())
+                    ++images;
+                if (it.fragment().charFormat().anchorHref() ==
+                    QStringLiteral("https://example.com/"))
+                    sawLink = true;
+            }
+        }
+        QVERIFY(listBlocks >= 3);
+        QCOMPARE(images, 1);
+        QVERIFY(sawLink);
+        QCOMPARE(sections.size(), 2);
+        QVERIFY(sections.at(0).pageSize.width() > sections.at(0).pageSize.height());
+        QCOMPARE(sections.at(1).pageNumberStart, 7);
+        QVERIFY(sections.at(1).footer != nullptr);
+        QVERIFY(sections.at(1).footer->toPlainText().contains(QStringLiteral("LO Footer")));
+        QTextTable* table = findFirstTable(&doc2);
+        QVERIFY(table != nullptr);
+        QCOMPARE(table->cellAt(0, 0).columnSpan(), 2);
+        QVERIFY(text.contains(QStringLiteral("WideHead")));
+    }
+
     void testMultiSectionFixture()
     {
         QFile file(QStringLiteral(DOCX_FIXTURE_DIR) + QStringLiteral("/sections.docx"));

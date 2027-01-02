@@ -281,13 +281,20 @@ static PPrResult readPPr(QXmlStreamReader& r)
                 if (!r.isStartElement())
                     continue;
                 QString sn = r.name().toString();
+                // Standard OOXML writes empty elements with w:val
+                // (<w:numId w:val="1"/>); our writer historically wrote
+                // text content. Accept both.
+                auto numVal = [&]() {
+                    QString v = r.attributes().value(QLatin1String("w:val")).toString();
+                    return v.isEmpty() ? r.readElementText() : v;
+                };
                 if (sn == QLatin1String("numId"))
                 {
-                    res.numId = r.readElementText().toInt();
+                    res.numId = numVal().toInt();
                     res.hasNumPr = true;
                 }
                 else if (sn == QLatin1String("ilvl"))
-                    res.ilvl = r.readElementText().toInt();
+                    res.ilvl = numVal().toInt();
             }
         }
         else
