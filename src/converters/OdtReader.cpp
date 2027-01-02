@@ -54,6 +54,9 @@ static const QString NS_TABLE = QStringLiteral("urn:oasis:names:tc:opendocument:
 static const QString NS_DRAW = QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:drawing:1.0");
 static const QString NS_STYLE = QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:style:1.0");
 static const QString NS_FO = QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:fo:1.0");
+// LibreOffice writes the legacy ODF 1.0 FO namespace URI; normalize it.
+static const QString NS_FO_LEGACY =
+    QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0");
 static const QString NS_SVG =
     QStringLiteral("urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0");
 static const QString NS_XLINK = QStringLiteral("http://www.w3.org/1999/xlink");
@@ -151,7 +154,9 @@ static QString attrNs(const QDomElement& e, const QString& ns, const QString& lo
     for (int i = 0; i < attrs.count(); ++i)
     {
         const QDomAttr a = attrs.item(i).toAttr();
-        if (a.localName() == local && (a.namespaceURI() == ns || a.namespaceURI().isEmpty()))
+        if (a.localName() == local &&
+            (a.namespaceURI() == ns || a.namespaceURI().isEmpty() ||
+                (ns == NS_FO && a.namespaceURI() == NS_FO_LEGACY)))
             return a.value();
     }
     return {};
@@ -237,6 +242,8 @@ struct OdtStyleDef
     QString name;
     QString family;
     QString parent;
+    QString masterName; // style:master-page-name on the style element
+    bool hasMasterName = false;
     OdtProps textProps;
     OdtProps paraProps;
     OdtProps cellProps;
@@ -249,8 +256,29 @@ struct OdtListLevel
     QString bulletChar;
 };
 
+struct OdtMasterPage
+{
+    QString name;
+    QString layoutName;
+    QDomElement header;
+    QDomElement footer;
+    QDomElement headerLeft;
+    QDomElement headerRight;
+    QDomElement footerLeft;
+    QDomElement footerRight;
+};
+
+struct OdtPageLayout
+{
+    QSizeF size;
+    QMarginsF margins;
+};
+
 struct OdtStyleStore
 {
+    QMap<QString, OdtMasterPage> masters;
+    QStringList masterOrder; // document order (first = default master)
+    QMap<QString, OdtPageLayout> layouts;
     QMap<QString, OdtStyleDef> byName;
     QMap<QString, OdtProps> defaultTextByFamily; // style:default-style text-properties
     QMap<QString, QString> fontFaceFamily; // style:font-name -> svg:font-family
@@ -264,7 +292,8 @@ static OdtProps readPropsElement(const QDomElement& e)
     for (int i = 0; i < attrs.count(); ++i)
     {
         const QDomAttr a = attrs.item(i).toAttr();
-        const QString key = a.namespaceURI() + QLatin1Char('|') + a.localName();
+        const QString uri = a.namespaceURI() == NS_FO_LEGACY ? NS_FO : a.namespaceURI();
+        const QString key = uri + QLatin1Char('|') + a.localName();
         p.v.insert(key, a.value());
     }
     return p;
@@ -274,8 +303,26 @@ static void parseStyleDocument(const QDomDocument& doc, OdtStyleStore& store)
 {
     if (doc.isNull() || doc.documentElement().isNull())
         return;
+    // Scope the searches to the style containers instead of traversing the
+    // whole document four times (content.xml can be tens of MB).
+    QVector<QDomElement> roots;
+    for (const QDomElement& c : childElements(doc.documentElement()))
+    {
+        const QString ln = c.localName();
+        if (ln == QLatin1String("automatic-styles") || ln == QLatin1String("styles") ||
+            ln == QLatin1String("font-face-decls") || ln == QLatin1String("master-styles"))
+            roots.append(c);
+    }
+    if (roots.isEmpty())
+        roots.append(doc.documentElement());
+    auto collectWithin = [&roots](const QString& ns, const QString& local) {
+        QVector<QDomElement> out;
+        for (const QDomElement& r : roots)
+            collectDescendants(r, ns, local, out);
+        return out;
+    };
     // Font faces.
-    for (const QDomElement& e : descendants(doc, NS_STYLE, QStringLiteral("font-face")))
+    for (const QDomElement& e : collectWithin(NS_STYLE, QStringLiteral("font-face")))
     {
         const QString name = attrNs(e, NS_STYLE, QStringLiteral("name"));
         QString fam = attrNs(e, NS_SVG, QStringLiteral("font-family"));
@@ -285,7 +332,7 @@ static void parseStyleDocument(const QDomDocument& doc, OdtStyleStore& store)
             store.fontFaceFamily.insert(name, fam);
     }
     // Default styles.
-    for (const QDomElement& e : descendants(doc, NS_STYLE, QStringLiteral("default-style")))
+    for (const QDomElement& e : collectWithin(NS_STYLE, QStringLiteral("default-style")))
     {
         const QString family = attrNs(e, NS_STYLE, QStringLiteral("family"));
         for (const QDomElement& c : childElements(e))
@@ -293,12 +340,24 @@ static void parseStyleDocument(const QDomDocument& doc, OdtStyleStore& store)
                 store.defaultTextByFamily[family].mergeFrom(readPropsElement(c));
     }
     // Named styles.
-    for (const QDomElement& e : descendants(doc, NS_STYLE, QStringLiteral("style")))
+    for (const QDomElement& e : collectWithin(NS_STYLE, QStringLiteral("style")))
     {
         OdtStyleDef def;
         def.name = attrNs(e, NS_STYLE, QStringLiteral("name"));
         def.family = attrNs(e, NS_STYLE, QStringLiteral("family"));
         def.parent = attrNs(e, NS_STYLE, QStringLiteral("parent-style-name"));
+        {
+            const QDomNamedNodeMap attrs = e.attributes();
+            for (int i = 0; i < attrs.count(); ++i)
+            {
+                const QDomAttr a = attrs.item(i).toAttr();
+                if (a.localName() == QLatin1String("master-page-name"))
+                {
+                    def.hasMasterName = true;
+                    def.masterName = a.value();
+                }
+            }
+        }
         if (def.name.isEmpty())
             continue;
         for (const QDomElement& c : childElements(e))
@@ -313,7 +372,7 @@ static void parseStyleDocument(const QDomDocument& doc, OdtStyleStore& store)
         store.byName.insert(def.name, def);
     }
     // List styles.
-    for (const QDomElement& e : descendants(doc, NS_STYLE, QStringLiteral("list-style")))
+    for (const QDomElement& e : collectWithin(NS_STYLE, QStringLiteral("list-style")))
     {
         const QString name = attrNs(e, NS_STYLE, QStringLiteral("name"));
         if (name.isEmpty())
@@ -336,6 +395,65 @@ static void parseStyleDocument(const QDomDocument& doc, OdtStyleStore& store)
         }
         if (!levels.isEmpty())
             store.listStyles.insert(name, levels);
+    }
+    // Page layouts.
+    for (const QDomElement& e : collectWithin(NS_STYLE, QStringLiteral("page-layout")))
+    {
+        const QString name = attrNs(e, NS_STYLE, QStringLiteral("name"));
+        if (name.isEmpty())
+            continue;
+        OdtPageLayout layout;
+        layout.size = QSizeF(816, 1056);
+        layout.margins = QMarginsF(96, 96, 96, 96);
+        for (const QDomElement& c : childElements(e))
+        {
+            if (!isElem(c, NS_STYLE, QStringLiteral("page-layout-properties")))
+                continue;
+            auto apply = [&](const QString& local, auto&& setter) {
+                const QString v = attrNs(c, NS_FO, local);
+                if (!v.isEmpty())
+                {
+                    if (const qreal px = odtLengthToPx(v); px > 0)
+                        setter(px);
+                }
+            };
+            apply(QStringLiteral("page-width"), [&](qreal px) { layout.size.setWidth(px); });
+            apply(QStringLiteral("page-height"), [&](qreal px) { layout.size.setHeight(px); });
+            apply(QStringLiteral("margin"),
+                [&](qreal px) { layout.margins = QMarginsF(px, px, px, px); });
+            apply(QStringLiteral("margin-top"), [&](qreal px) { layout.margins.setTop(px); });
+            apply(QStringLiteral("margin-bottom"), [&](qreal px) { layout.margins.setBottom(px); });
+            apply(QStringLiteral("margin-left"), [&](qreal px) { layout.margins.setLeft(px); });
+            apply(QStringLiteral("margin-right"), [&](qreal px) { layout.margins.setRight(px); });
+        }
+        store.layouts.insert(name, layout);
+    }
+    // Master pages.
+    for (const QDomElement& e : collectWithin(NS_STYLE, QStringLiteral("master-page")))
+    {
+        OdtMasterPage mp;
+        mp.name = attrNs(e, NS_STYLE, QStringLiteral("name"));
+        mp.layoutName = attrNs(e, NS_STYLE, QStringLiteral("page-layout-name"));
+        if (mp.name.isEmpty())
+            continue;
+        for (const QDomElement& c : childElements(e))
+        {
+            if (isElem(c, NS_STYLE, QStringLiteral("header")))
+                mp.header = c;
+            else if (isElem(c, NS_STYLE, QStringLiteral("footer")))
+                mp.footer = c;
+            else if (isElem(c, NS_STYLE, QStringLiteral("header-left")))
+                mp.headerLeft = c;
+            else if (isElem(c, NS_STYLE, QStringLiteral("header-right")))
+                mp.headerRight = c;
+            else if (isElem(c, NS_STYLE, QStringLiteral("footer-left")))
+                mp.footerLeft = c;
+            else if (isElem(c, NS_STYLE, QStringLiteral("footer-right")))
+                mp.footerRight = c;
+        }
+        if (!store.masters.contains(mp.name))
+            store.masterOrder.append(mp.name);
+        store.masters.insert(mp.name, mp);
     }
 }
 
@@ -371,6 +489,18 @@ static OdtProps resolvedParaProps(const OdtStyleStore& store, const QString& nam
     for (const OdtStyleDef& d : styleChain(store, name))
         out.mergeFrom(d.paraProps);
     return out;
+}
+
+// Effective master page for a paragraph style: nearest non-empty
+// style:master-page-name up the parent chain (LibreOffice writes the
+// attribute on the style element and "" (unset) on most others).
+static QString resolvedMasterName(const OdtStyleStore& store, const QString& name)
+{
+    const QList<OdtStyleDef> chain = styleChain(store, name); // root -> leaf
+    for (int i = chain.size() - 1; i >= 0; --i)
+        if (chain.at(i).hasMasterName && !chain.at(i).masterName.isEmpty())
+            return chain.at(i).masterName;
+    return {};
 }
 
 static OdtProps resolvedCellProps(const OdtStyleStore& store, const QString& name)
@@ -540,11 +670,23 @@ static Qt::Alignment applyParaProps(const OdtProps& p, QTextBlockFormat& bf)
     return align;
 }
 
-// ---------------------------------------------------------------------------
-// Zip extraction (bounded, mirrors the DOCX reader).
-// ---------------------------------------------------------------------------
-static bool extractOdtFiles(
-    const QByteArray& zipData, QMap<QString, QByteArray>& files, QString* errorDetail = nullptr)
+// Lazy zip access: index entries up front (applying the size caps from
+// central-directory metadata), but only decompress entries the document
+// actually references -- content.xml/styles.xml first, images on demand.
+struct OdtZipAccess
+{
+    mz_zip_archive zip {};
+    bool opened = false;
+    QMap<QString, int> index; // entry name -> zip index (within caps)
+    QMap<QString, QByteArray> cache; // extracted entries
+    ~OdtZipAccess()
+    {
+        if (opened)
+            mz_zip_reader_end(&zip);
+    }
+};
+
+static bool openOdtZip(const QByteArray& zipData, OdtZipAccess& z, QString* errorDetail = nullptr)
 {
     if (zipData.isEmpty())
     {
@@ -552,58 +694,35 @@ static bool extractOdtFiles(
             *errorDetail = QStringLiteral("ODT data is empty");
         return false;
     }
-    mz_zip_archive zip;
-    mz_zip_zero_struct(&zip);
-    if (!mz_zip_reader_init_mem(&zip, zipData.constData(), zipData.size(), 0))
+    mz_zip_zero_struct(&z.zip);
+    if (!mz_zip_reader_init_mem(&z.zip, zipData.constData(), zipData.size(), 0))
     {
         if (errorDetail)
             *errorDetail = QStringLiteral("Failed to open ODT ZIP archive");
         return false;
     }
+    z.opened = true;
     constexpr mz_uint64 kMaxEntrySize = 256ull * 1024 * 1024;
     constexpr mz_uint64 kMaxTotalSize = 512ull * 1024 * 1024;
     mz_uint64 totalSize = 0;
-    const mz_uint numFiles = mz_zip_reader_get_num_files(&zip);
+    const mz_uint numFiles = mz_zip_reader_get_num_files(&z.zip);
     for (mz_uint i = 0; i < numFiles; ++i)
     {
         mz_zip_archive_file_stat st;
-        if (!mz_zip_reader_file_stat(&zip, i, &st))
+        if (!mz_zip_reader_file_stat(&z.zip, i, &st))
             continue;
         if (st.m_is_directory)
             continue;
-        if (st.m_uncomp_size > kMaxEntrySize || st.m_uncomp_size > kMaxTotalSize - totalSize)
+        if (st.m_uncomp_size > kMaxEntrySize || st.m_uncomp_size > kMaxTotalSize - totalSize ||
+            st.m_uncomp_size > static_cast<mz_uint64>(INT_MAX))
         {
             qWarning() << "Skipping oversized ODT ZIP entry:" << st.m_filename;
             continue;
         }
-        if (st.m_uncomp_size > static_cast<mz_uint64>(INT_MAX))
-            continue;
-        const mz_uint size = static_cast<mz_uint>(st.m_uncomp_size);
-        QByteArray data;
-        try
-        {
-            data.resize(static_cast<int>(size));
-        }
-        catch (const std::bad_alloc&)
-        {
-            qWarning() << "Out of memory extracting ODT ZIP entry:" << st.m_filename;
-            mz_zip_reader_end(&zip);
-            if (errorDetail)
-                *errorDetail = QStringLiteral("Out of memory extracting ODT entry");
-            return false;
-        }
-        if (!mz_zip_reader_extract_to_mem(&zip, i, data.data(), size, 0))
-        {
-            mz_zip_reader_end(&zip);
-            if (errorDetail)
-                *errorDetail = QStringLiteral("Failed to extract ODT ZIP entry");
-            return false;
-        }
         totalSize += st.m_uncomp_size;
-        files[QString::fromUtf8(st.m_filename)] = data;
+        z.index.insert(QString::fromUtf8(st.m_filename), static_cast<int>(i));
     }
-    mz_zip_reader_end(&zip);
-    if (!files.contains(CONTENT_XML))
+    if (!z.index.contains(CONTENT_XML))
     {
         if (errorDetail)
             *errorDetail = QStringLiteral("ODT archive is missing content.xml");
@@ -612,86 +731,87 @@ static bool extractOdtFiles(
     return true;
 }
 
-// Page geometry from styles.xml (or content.xml) page-layout-properties.
-static void parseOdtPageGeometry(
-    const QByteArray& stylesXml, qreal& outPageW, qreal& outPageH, QMarginsF& outMargins)
+static bool hasOdtEntry(OdtZipAccess& z, const QString& name)
 {
-    QXmlStreamReader r(stylesXml);
+    return z.index.contains(name) || z.cache.contains(name);
+}
+
+// Extracts (and caches) one entry on demand. Returns a reference into the
+// cache; callers must not hold it across further extractions of other names
+// that could rehash -- QMap node references stay valid, so this is safe.
+static const QByteArray& extractOdtEntry(OdtZipAccess& z, const QString& name)
+{
+    auto it = z.cache.find(name);
+    if (it != z.cache.end())
+        return it.value();
+    QByteArray data;
+    const auto idxIt = z.index.find(name);
+    if (idxIt != z.index.end())
+    {
+        mz_zip_archive_file_stat st;
+        if (mz_zip_reader_file_stat(&z.zip, static_cast<mz_uint>(idxIt.value()), &st))
+        {
+            const mz_uint size = static_cast<mz_uint>(st.m_uncomp_size);
+            try
+            {
+                data.resize(static_cast<int>(size));
+                if (!mz_zip_reader_extract_to_mem(
+                        &z.zip, static_cast<mz_uint>(idxIt.value()), data.data(), size, 0))
+                    data.clear();
+            }
+            catch (const std::bad_alloc&)
+            {
+                qWarning() << "Out of memory extracting ODT ZIP entry:" << name;
+                data.clear();
+            }
+        }
+    }
+    return z.cache.insert(name, data).value();
+}
+
+// Page geometry from the first matching page-layout-properties in the given
+// DOM document (styles.xml preferred by the caller).
+static void parseOdtPageGeometryDom(
+    const QDomDocument& doc, qreal& outPageW, qreal& outPageH, QMarginsF& outMargins)
+{
     outPageW = 816;
     outPageH = 1056;
     outMargins = QMarginsF(96, 96, 96, 96);
-    while (!r.atEnd())
+    for (const QDomElement& e :
+        descendants(doc, NS_STYLE, QStringLiteral("page-layout-properties")))
     {
-        r.readNext();
-        if (!r.isStartElement())
-            continue;
-        if (r.namespaceUri() == NS_STYLE &&
-            r.name().toString() == QLatin1String("page-layout-properties"))
-        {
-            auto a = r.attributes();
-            if (auto v = a.value(NS_FO, QLatin1String("page-width")); !v.isEmpty())
+        auto apply = [&](const QString& local, auto&& setter) {
+            const QString v = attrNs(e, NS_FO, local);
+            if (!v.isEmpty())
             {
-                if (qreal px = odtLengthToPx(v); px > 0)
-                    outPageW = px;
+                if (const qreal px = odtLengthToPx(v); px > 0)
+                    setter(px);
             }
-            if (auto v = a.value(NS_FO, QLatin1String("page-height")); !v.isEmpty())
-            {
-                if (qreal px = odtLengthToPx(v); px > 0)
-                    outPageH = px;
-            }
-            if (auto v = a.value(NS_FO, QLatin1String("margin")); !v.isEmpty())
-            {
-                if (qreal px = odtLengthToPx(v); px > 0)
-                    outMargins = QMarginsF(px, px, px, px);
-            }
-            if (auto v = a.value(NS_FO, QLatin1String("margin-top")); !v.isEmpty())
-            {
-                if (qreal px = odtLengthToPx(v); px > 0)
-                    outMargins.setTop(px);
-            }
-            if (auto v = a.value(NS_FO, QLatin1String("margin-bottom")); !v.isEmpty())
-            {
-                if (qreal px = odtLengthToPx(v); px > 0)
-                    outMargins.setBottom(px);
-            }
-            if (auto v = a.value(NS_FO, QLatin1String("margin-left")); !v.isEmpty())
-            {
-                if (qreal px = odtLengthToPx(v); px > 0)
-                    outMargins.setLeft(px);
-            }
-            if (auto v = a.value(NS_FO, QLatin1String("margin-right")); !v.isEmpty())
-            {
-                if (qreal px = odtLengthToPx(v); px > 0)
-                    outMargins.setRight(px);
-            }
-        }
+        };
+        apply(QStringLiteral("page-width"), [&](qreal px) { outPageW = px; });
+        apply(QStringLiteral("page-height"), [&](qreal px) { outPageH = px; });
+        apply(QStringLiteral("margin"), [&](qreal px) { outMargins = QMarginsF(px, px, px, px); });
+        apply(QStringLiteral("margin-top"), [&](qreal px) { outMargins.setTop(px); });
+        apply(QStringLiteral("margin-bottom"), [&](qreal px) { outMargins.setBottom(px); });
+        apply(QStringLiteral("margin-left"), [&](qreal px) { outMargins.setLeft(px); });
+        apply(QStringLiteral("margin-right"), [&](qreal px) { outMargins.setRight(px); });
     }
 }
 
 struct OdtImageRel
 {
     QByteArray data;
+    QString key; // zip entry name (dedup key)
     qreal width = -1;
     qreal height = -1;
 };
 
-static void insertOdtImage(QTextCursor& cursor, QTextDocument* doc, const OdtImageRel& rel)
-{
-    const QString resourceName =
-        QStringLiteral("odt_image_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
-    QTextImageFormat imgFmt;
-    imgFmt.setName(resourceName);
-    if (rel.width > 0)
-        imgFmt.setWidth(rel.width);
-    if (rel.height > 0)
-        imgFmt.setHeight(rel.height);
-    doc->addResource(QTextDocument::ImageResource, QUrl(resourceName), rel.data);
-    cursor.insertImage(imgFmt);
-}
+struct ReaderCtx;
+static void insertOdtImage(
+    QTextCursor& cursor, QTextDocument* doc, const OdtImageRel& rel, ReaderCtx& ctx);
 
-static OdtImageRel resolveImageElem(const QDomElement& imgElem,
-    const QDomElement& frameElem,
-    const QMap<QString, QByteArray>& files)
+static OdtImageRel resolveImageElem(
+    const QDomElement& imgElem, const QDomElement& frameElem, OdtZipAccess& zip)
 {
     OdtImageRel rel;
     QString href = attrNs(imgElem, NS_XLINK, QStringLiteral("href"));
@@ -701,10 +821,16 @@ static OdtImageRel resolveImageElem(const QDomElement& imgElem,
     if (key.startsWith(QLatin1String("./")))
         key = key.mid(2);
     key = QDir::cleanPath(key);
-    if (!key.isEmpty() && files.contains(key))
-        rel.data = files[key];
-    else if (!key.isEmpty() && files.contains(PICTURES_DIR + key))
-        rel.data = files[PICTURES_DIR + key];
+    if (!key.isEmpty() && hasOdtEntry(zip, key))
+    {
+        rel.data = extractOdtEntry(zip, key);
+        rel.key = key;
+    }
+    else if (!key.isEmpty() && hasOdtEntry(zip, PICTURES_DIR + key))
+    {
+        rel.data = extractOdtEntry(zip, PICTURES_DIR + key);
+        rel.key = PICTURES_DIR + key;
+    }
     // Display size: prefer the frame's svg:width/height, fall back to image.
     auto sizeOf = [&](const QDomElement& e, const QString& local) {
         QString v = attrNs(e, NS_SVG, local);
@@ -740,10 +866,42 @@ static bool isSafeHref(const QString& href)
 struct ReaderCtx
 {
     const OdtStyleStore* styles = nullptr;
-    const QMap<QString, QByteArray>* files = nullptr;
+    OdtZipAccess* zip = nullptr;
     QTextDocument* doc = nullptr;
     bool firstBlock = true;
+    QMap<QString, QString> imageNameByKey; // entry name -> shared resource name
+    // Section tracking (nullptr disables: headers/footers, nested parses).
+    QVector<PageSection>* sectionsAccum = nullptr;
+    QString currentMaster;
+    int currentSectionStart = 0;
+    QMap<QString, PageSection> masterSectionCache;
 };
+
+static void finalizeOdtSection(ReaderCtx& ctx);
+
+static void insertOdtImage(
+    QTextCursor& cursor, QTextDocument* doc, const OdtImageRel& rel, ReaderCtx& ctx)
+{
+    // One resource per distinct picture: repeated references share it
+    // instead of re-registering (and re-decoding) identical bytes.
+    QString resourceName = ctx.imageNameByKey.value(rel.key);
+    if (resourceName.isEmpty())
+    {
+        resourceName = QStringLiteral("odt_image_%1").arg(ctx.imageNameByKey.size() + 1);
+        ctx.imageNameByKey.insert(rel.key.isEmpty()
+                ? QStringLiteral("%1@%2").arg(rel.data.size()).arg(resourceName)
+                : rel.key,
+            resourceName);
+        doc->addResource(QTextDocument::ImageResource, QUrl(resourceName), rel.data);
+    }
+    QTextImageFormat imgFmt;
+    imgFmt.setName(resourceName);
+    if (rel.width > 0)
+        imgFmt.setWidth(rel.width);
+    if (rel.height > 0)
+        imgFmt.setHeight(rel.height);
+    cursor.insertImage(imgFmt);
+}
 
 static void insertInlineChildren(
     const QDomElement& parent, QTextCursor& cursor, const QTextCharFormat& fmt, ReaderCtx& ctx);
@@ -784,6 +942,15 @@ static void insertInlineNode(
     {
         cursor.insertText(QString(QChar::LineSeparator), fmt);
     }
+    else if (ns == NS_TEXT &&
+        (ln == QLatin1String("page-number") || ln == QLatin1String("page-count")))
+    {
+        QTextCharFormat f = fmt;
+        f.setProperty(kPageFieldProperty,
+            ln == QLatin1String("page-number") ? QStringLiteral("PAGE")
+                                               : QStringLiteral("NUMPAGES"));
+        cursor.insertText(QStringLiteral("1"), f);
+    }
     else if (ns == NS_TEXT && ln == QLatin1String("tab"))
     {
         cursor.insertText(QStringLiteral("\t"), fmt);
@@ -800,9 +967,9 @@ static void insertInlineNode(
         const QVector<QDomElement> imgs = descendants(e, NS_DRAW, QStringLiteral("image"));
         if (!imgs.isEmpty())
         {
-            const OdtImageRel rel = resolveImageElem(imgs.first(), e, *ctx.files);
+            const OdtImageRel rel = resolveImageElem(imgs.first(), e, *ctx.zip);
             if (!rel.data.isEmpty())
-                insertOdtImage(cursor, ctx.doc, rel);
+                insertOdtImage(cursor, ctx.doc, rel, ctx);
         }
         else
         {
@@ -811,9 +978,9 @@ static void insertInlineNode(
     }
     else if (ns == NS_DRAW && ln == QLatin1String("image"))
     {
-        const OdtImageRel rel = resolveImageElem(e, QDomElement(), *ctx.files);
+        const OdtImageRel rel = resolveImageElem(e, QDomElement(), *ctx.zip);
         if (!rel.data.isEmpty())
-            insertOdtImage(cursor, ctx.doc, rel);
+            insertOdtImage(cursor, ctx.doc, rel, ctx);
     }
     else if (ns == NS_TEXT && ln == QLatin1String("note"))
     {
@@ -849,8 +1016,32 @@ static QTextCharFormat beginParagraph(
     const QString styleName = attrNs(pElem, NS_TEXT, QStringLiteral("style-name"));
     QTextBlockFormat bf;
     Qt::Alignment align = Qt::AlignLeft;
+    OdtProps paraProps;
     if (!styleName.isEmpty())
-        align = applyParaProps(resolvedParaProps(*ctx.styles, styleName), bf);
+    {
+        paraProps = resolvedParaProps(*ctx.styles, styleName);
+        align = applyParaProps(paraProps, bf);
+    }
+    // Master-page change starts a new section at this paragraph.
+    if (ctx.sectionsAccum)
+    {
+        QString masterName = paraProps.get(NS_STYLE, QStringLiteral("master-page-name"));
+        if (masterName.isEmpty())
+            masterName = resolvedMasterName(*ctx.styles, styleName);
+        if (ctx.currentMaster.isEmpty())
+        {
+            // First paragraph decides the opening section (no finalize).
+            ctx.currentMaster = masterName;
+        }
+        else if (!masterName.isEmpty() && masterName != ctx.currentMaster &&
+            ctx.styles->masters.contains(masterName))
+        {
+            const int startBlock = ctx.firstBlock ? 0 : cursor.block().blockNumber() + 1;
+            finalizeOdtSection(ctx);
+            ctx.currentMaster = masterName;
+            ctx.currentSectionStart = startBlock;
+        }
+    }
     // Direct attributes used by some generators (kept for compatibility).
     if (auto a = attrNs(pElem, NS_FO, QStringLiteral("text-align")); !a.isEmpty())
     {
@@ -1301,37 +1492,83 @@ static void processBlockChildren(const QDomElement& container, QTextCursor& curs
     }
 }
 
-bool OdtConverter::loadFromOdt(
-    const QByteArray& zipData, QTextDocument* doc, QMarginsF& outMargins, QColor& outPageBackground)
+static std::shared_ptr<QTextDocument> buildOdtHeaderFooterDoc(
+    const QDomElement& elem, ReaderCtx& ctx)
 {
-    QMap<QString, QByteArray> files;
+    if (elem.isNull())
+        return nullptr;
+    auto doc = std::make_shared<QTextDocument>();
+    QTextCursor cursor(doc.get());
+    ReaderCtx sub = ctx;
+    sub.doc = doc.get();
+    sub.firstBlock = true;
+    sub.sectionsAccum = nullptr;
+    processBlockChildren(elem, cursor, sub);
+    return doc;
+}
+
+static void finalizeOdtSection(ReaderCtx& ctx)
+{
+    if (!ctx.sectionsAccum)
+        return;
+    if (ctx.currentMaster.isEmpty())
+    {
+        if (ctx.styles->masterOrder.isEmpty())
+            return;
+        ctx.currentMaster = ctx.styles->masterOrder.first();
+    }
+    auto cached = ctx.masterSectionCache.find(ctx.currentMaster);
+    if (cached != ctx.masterSectionCache.end())
+    {
+        PageSection sec = cached.value();
+        sec.startBlock = ctx.currentSectionStart;
+        ctx.sectionsAccum->append(sec);
+        return;
+    }
+    PageSection sec;
+    sec.startBlock = ctx.currentSectionStart;
+    sec.masterName = ctx.currentMaster;
+    const OdtStyleStore& store = *ctx.styles;
+    const auto mit = store.masters.find(ctx.currentMaster);
+    if (mit != store.masters.end())
+    {
+        const OdtMasterPage& mp = mit.value();
+        const auto lit = store.layouts.find(mp.layoutName);
+        if (lit != store.layouts.end())
+        {
+            sec.pageSize = lit.value().size;
+            sec.margins = lit.value().margins;
+        }
+        sec.header = buildOdtHeaderFooterDoc(mp.header.isNull() ? mp.headerRight : mp.header, ctx);
+        sec.footer = buildOdtHeaderFooterDoc(mp.footer.isNull() ? mp.footerRight : mp.footer, ctx);
+        sec.evenHeader = buildOdtHeaderFooterDoc(mp.headerLeft, ctx);
+        sec.evenFooter = buildOdtHeaderFooterDoc(mp.footerLeft, ctx);
+    }
+    ctx.masterSectionCache.insert(ctx.currentMaster, sec);
+    ctx.sectionsAccum->append(sec);
+}
+
+bool OdtConverter::loadFromOdt(const QByteArray& zipData,
+    QTextDocument* doc,
+    QMarginsF& outMargins,
+    QColor& outPageBackground,
+    QVector<PageSection>* outSections)
+{
+    OdtZipAccess zip;
     QString errorDetail;
-    if (!extractOdtFiles(zipData, files, &errorDetail))
+    if (!openOdtZip(zipData, zip, &errorDetail))
     {
         qWarning() << "ODT load failed:" << errorDetail;
         return false;
     }
 
-    const QByteArray contentXml = files[CONTENT_XML];
-    const QByteArray stylesXml = files.contains(STYLES_XML) ? files[STYLES_XML] : QByteArray();
+    const QByteArray contentXml = extractOdtEntry(zip, CONTENT_XML);
+    const bool hasStyles = hasOdtEntry(zip, STYLES_XML);
+    const QByteArray stylesXml = hasStyles ? extractOdtEntry(zip, STYLES_XML) : QByteArray();
 
-    qreal pgW = 816, pgH = 1056;
-    QMarginsF margins(96, 96, 96, 96);
-    parseOdtPageGeometry(stylesXml.isEmpty() ? contentXml : stylesXml, pgW, pgH, margins);
-
-    // Fail-safe: validate content.xml before mutating the live document.
-    {
-        QXmlStreamReader validator(contentXml);
-        while (!validator.atEnd())
-            validator.readNext();
-        if (validator.hasError())
-        {
-            qDebug() << "XML validation error in content.xml at line" << validator.lineNumber()
-                     << "column" << validator.columnNumber() << ":" << validator.errorString();
-            return false;
-        }
-    }
-
+    // Single DOM parse each. The DOM parser itself rejects malformed XML
+    // before we touch the target document, so no separate validation pass
+    // is needed (the previous stream-validation pass just doubled cost).
     QDomDocument contentDoc;
     {
         QString err;
@@ -1341,22 +1578,30 @@ bool OdtConverter::loadFromOdt(
             return false;
         }
     }
+    QDomDocument stylesDoc;
+    const bool haveStylesDoc = hasStyles && loadDomDocument(stylesDoc, stylesXml);
 
     OdtStyleStore store;
     parseStyleDocument(contentDoc, store);
-    if (!stylesXml.isEmpty())
+    if (haveStylesDoc)
+        parseStyleDocument(stylesDoc, store);
+
+    qreal pgW = 816, pgH = 1056;
+    QMarginsF margins(96, 96, 96, 96);
+    parseOdtPageGeometryDom(haveStylesDoc ? stylesDoc : contentDoc, pgW, pgH, margins);
+
+    // office:text via the direct body/text path (no full-document search).
+    QDomElement officeText;
+    for (const QDomElement& c : childElements(contentDoc.documentElement()))
     {
-        QDomDocument stylesDoc;
-        if (loadDomDocument(stylesDoc, stylesXml))
-            parseStyleDocument(stylesDoc, store);
-        else
+        if (isElem(c, NS_OFFICE, QStringLiteral("body")))
         {
-            // styles.xml may be absent in minimal files; page geometry was
-            // already extracted via the streaming path above.
+            for (const QDomElement& tc : childElements(c))
+                if (isElem(tc, NS_OFFICE, QStringLiteral("text")))
+                    officeText = tc;
         }
     }
-
-    QDomElement officeText;
+    if (officeText.isNull())
     {
         const QVector<QDomElement> texts =
             descendants(contentDoc, NS_OFFICE, QStringLiteral("text"));
@@ -1368,11 +1613,40 @@ bool OdtConverter::loadFromOdt(
 
     doc->clear();
     QTextCursor cursor(doc);
+    QVector<PageSection> sectionAccum;
     ReaderCtx ctx;
     ctx.styles = &store;
-    ctx.files = &files;
+    ctx.zip = &zip;
     ctx.doc = doc;
+    ctx.sectionsAccum = &sectionAccum;
+    ctx.currentMaster = store.masters.contains(QStringLiteral("Default"))
+        ? QStringLiteral("Default")
+        : (store.masters.isEmpty() ? QString {} : store.masters.firstKey());
+    ctx.currentSectionStart = 0;
+    cursor.beginEditBlock();
     processBlockChildren(officeText, cursor, ctx);
+    finalizeOdtSection(ctx);
+    cursor.endEditBlock();
+
+    {
+        QVector<PageSection> deduped;
+        for (const PageSection& sec : sectionAccum)
+        {
+            if (!deduped.isEmpty() && deduped.last().startBlock == sec.startBlock)
+                deduped.last() = sec;
+            else
+                deduped.append(sec);
+        }
+        sectionAccum = deduped;
+    }
+    if (outSections)
+        *outSections = sectionAccum;
+    if (!sectionAccum.isEmpty())
+    {
+        pgW = sectionAccum.first().pageSize.width();
+        pgH = sectionAccum.first().pageSize.height();
+        margins = sectionAccum.first().margins;
+    }
 
     doc->setPageSize(QSizeF(pgW, pgH));
     outMargins = margins;

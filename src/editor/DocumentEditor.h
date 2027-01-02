@@ -35,9 +35,12 @@
 #include <QTimer>
 #include <memory>
 
+#include "converters/PageSetup.h"
+
 class SpellChecker;
 class SpellCheckHighlighter;
 class QPaintEvent;
+class QPainter;
 class QPrinter;
 
 class DocumentEditor : public QTextEdit
@@ -159,6 +162,14 @@ public:
     // Page orientation
     void togglePageOrientation();
 
+    // Multi-section page setup. When empty (the common case) the document
+    // behaves as a single section using pageWidth()/pageHeight()/
+    // pageMargins(). Sections are populated by the DOCX/ODT loaders.
+    QVector<PageSection> sections() const;
+    void setSections(const QVector<PageSection>& sections);
+    QVector<PageGeometry> pagesGeometry() const { return m_pages; }
+    int sectionIndexAtCursor() const;
+
     // Multipage pagination. The editor is a single tall widget holding every
     // page (sheets are ruled at each page-height boundary); page count and
     // the cursor's page are computed from block layout heights + margins +
@@ -258,6 +269,18 @@ private:
     void scheduleStatsUpdate();
     bool isLikelyBinary(const QByteArray& data) const;
     void restoreDocument(const QTextDocument* source);
+    QVector<PageSection> effectiveSections() const;
+    void ensureSections();
+    int sectionIndexForBlockNumber(int blockNumber) const;
+    PageSection sectionAtCursor() const;
+    void updatePageFields();
+    std::shared_ptr<QTextDocument> substitutedHeaderFooterDoc(
+        const std::shared_ptr<QTextDocument>& src,
+        int pageNumber,
+        int totalPages,
+        const QString& numberFormat) const;
+    void drawHeaderFooterText(
+        QPainter& painter, const PageGeometry& geo, int totalPages, qreal zoom) const;
 
     QString m_documentName;
     bool m_fileChanged = false;
@@ -284,9 +307,14 @@ private:
     // to manual-break blocks (block number -> extra top margin), keyed by
     // block number and rebuilt on every adjust pass.
     QVector<int> m_pageStartBlocks;
+    QVector<PageSection> m_sections;
+    QVector<PageGeometry> m_pages;
+    bool m_hasPageFields = false;
+    bool m_updatingFields = false;
     int m_cachedPageCount = 1;
     QMap<int, qreal> m_breakPadding;
     bool m_applyingPadding = false;
+    bool m_suppressPagePadding = false; // true while padding is stripped for export
     bool m_applyingTextColor = false;
 
     std::shared_ptr<SpellChecker> m_spellChecker;

@@ -350,6 +350,47 @@ private slots:
         QCOMPARE(got.verticalAlignment(), QTextCharFormat::AlignSuperScript);
         QVERIFY(got.fontFamilies().toStringList().contains(QStringLiteral("Calibri")));
     }
+
+    void testMultiSectionFixture()
+    {
+        QFile file(QStringLiteral(ODT_FIXTURE_DIR) + QStringLiteral("/sections.odt"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QTextDocument doc;
+        QMarginsF margins;
+        QColor bg;
+        QVector<PageSection> sections;
+        QVERIFY(OdtConverter::loadFromOdt(file.readAll(), &doc, margins, bg, &sections));
+        QCOMPARE(sections.size(), 2);
+        QCOMPARE(sections.at(0).masterName, QStringLiteral("Default"));
+        QVERIFY(sections.at(0).pageSize.height() > sections.at(0).pageSize.width());
+        QVERIFY(sections.at(0).header != nullptr);
+        QVERIFY(sections.at(0).header->toPlainText().contains(QStringLiteral("DefaultHeader")));
+        QCOMPARE(sections.at(1).masterName, QStringLiteral("Master2"));
+        QCOMPARE(sections.at(1).startBlock, 1);
+        QVERIFY(sections.at(1).pageSize.width() > sections.at(1).pageSize.height());
+        QVERIFY(sections.at(1).header != nullptr);
+        QVERIFY(sections.at(1).header->toPlainText().contains(QStringLiteral("SecondHeader")));
+        // Body page-number field is tagged for substitution.
+        bool sawField = false;
+        for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
+            for (auto it = b.begin(); !it.atEnd(); ++it)
+                if (it.fragment().charFormat().property(kPageFieldProperty).isValid())
+                    sawField = true;
+        QVERIFY(sawField);
+
+        // Round-trip preserves sections.
+        const QByteArray saved = OdtConverter::saveToOdt(&doc, margins, bg, &sections);
+        QVERIFY(!saved.isEmpty());
+        QTextDocument doc2;
+        QMarginsF m2;
+        QColor bg2;
+        QVector<PageSection> sections2;
+        QVERIFY(OdtConverter::loadFromOdt(saved, &doc2, m2, bg2, &sections2));
+        QCOMPARE(sections2.size(), 2);
+        QVERIFY(sections2.at(1).pageSize.width() > sections2.at(1).pageSize.height());
+        QVERIFY(sections2.at(1).header != nullptr);
+        QVERIFY(sections2.at(1).header->toPlainText().contains(QStringLiteral("SecondHeader")));
+    }
 };
 
 QTEST_MAIN(TestOdtConverter)

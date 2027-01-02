@@ -43,8 +43,251 @@
 #include <climits>
 #include <new>
 
-bool DocxConverter::loadFromDocx(
-    const QByteArray& zipData, QTextDocument* doc, QMarginsF& outMargins, QColor& outPageBackground)
+// ---- section (sectPr) parsing --------------------------------------------
+struct SectProps
+{
+    bool hasSize = false;
+    QSizeF size;
+    bool hasMargins = false;
+    QMarginsF margins;
+    QString type; // w:type val: nextPage/continuous/evenPage/oddPage
+    int cols = 0;
+    bool titlePage = false;
+    bool hasPgNumStart = false;
+    int pgNumStart = 0;
+    QString pgNumFmt;
+    QMap<QString, QString> headerRelByVariant; // variant -> relId
+    QMap<QString, QString> footerRelByVariant;
+};
+
+// Parses a w:sectPr element (reader positioned at its start tag).
+static SectProps parseSectPrStream(QXmlStreamReader& r)
+{
+    SectProps sp;
+    while (r.readNext() != QXmlStreamReader::Invalid)
+    {
+        if (r.isEndElement() && r.name().toString() == QLatin1String("sectPr"))
+            break;
+        if (!r.isStartElement())
+            continue;
+        const QString n = r.name().toString();
+        auto a = r.attributes();
+        auto aval = [&](const char* local) {
+            return a.value(QLatin1String(local)).toString();
+        };
+        if (n == QLatin1String("pgSz"))
+        {
+            const QString w = aval("w:w"), h = aval("w:h");
+            if (!w.isEmpty() && !h.isEmpty())
+            {
+                qreal pw = twipToPx(w.toInt()), ph = twipToPx(h.toInt());
+                const QString orient = aval("w:orient");
+                if (orient == QLatin1String("landscape") && pw < ph)
+                    qSwap(pw, ph);
+                else if (orient == QLatin1String("portrait") && pw > ph)
+                    qSwap(pw, ph);
+                sp.size = QSizeF(pw, ph);
+                sp.hasSize = true;
+            }
+        }
+        else if (n == QLatin1String("pgMar"))
+        {
+            QMarginsF m = sp.margins;
+            if (!aval("w:top").isEmpty())
+                m.setTop(twipToPx(aval("w:top").toInt()));
+            if (!aval("w:bottom").isEmpty())
+                m.setBottom(twipToPx(aval("w:bottom").toInt()));
+            if (!aval("w:left").isEmpty())
+                m.setLeft(twipToPx(aval("w:left").toInt()));
+            if (!aval("w:right").isEmpty())
+                m.setRight(twipToPx(aval("w:right").toInt()));
+            sp.margins = m;
+            sp.hasMargins = true;
+        }
+        else if (n == QLatin1String("type"))
+        {
+            sp.type = aval("w:val");
+        }
+        else if (n == QLatin1String("cols"))
+        {
+            sp.cols = aval("w:num").toInt();
+        }
+        else if (n == QLatin1String("titlePg"))
+        {
+            const QString v = aval("w:val");
+            sp.titlePage = !(v == QLatin1String("0") || v == QLatin1String("false"));
+        }
+        else if (n == QLatin1String("pgNumType"))
+        {
+            if (!aval("w:start").isEmpty())
+            {
+                sp.pgNumStart = aval("w:start").toInt();
+                sp.hasPgNumStart = true;
+            }
+            sp.pgNumFmt = aval("w:fmt");
+        }
+        else if (n == QLatin1String("headerReference") || n == QLatin1String("footerReference"))
+        {
+            QString variant = aval("w:type");
+            if (variant.isEmpty())
+                variant = QStringLiteral("default");
+            const QString rid = aval("r:id");
+            if (!rid.isEmpty())
+            {
+                if (n == QLatin1String("headerReference"))
+                    sp.headerRelByVariant.insert(variant, rid);
+                else
+                    sp.footerRelByVariant.insert(variant, rid);
+            }
+        }
+        else
+        {
+            skipElement(r);
+        }
+    }
+    return sp;
+}
+
+static SectProps parseSectPrXml(const QString& xml)
+{
+    SectProps sp;
+    if (xml.isEmpty())
+        return sp;
+    QXmlStreamReader r(xml);
+    while (!r.atEnd())
+    {
+        r.readNext();
+        if (r.isStartElement() && r.name().toString() == QLatin1String("sectPr"))
+            return parseSectPrStream(r);
+    }
+    return sp;
+}
+
+static PageSection::BreakType breakTypeFor(const QString& type)
+{
+    if (type == QLatin1String("continuous"))
+        return PageSection::BreakType::Continuous;
+    if (type == QLatin1String("evenPage"))
+        return PageSection::BreakType::EvenPage;
+    if (type == QLatin1String("oddPage"))
+        return PageSection::BreakType::OddPage;
+    return PageSection::BreakType::NextPage;
+}
+
+static void parsePartRels(const QMap<QString, QByteArray>& files,
+    const QString& relsPath,
+    QMap<QString, ImageRel>& images,
+    QMap<QString, QString>& links,
+    QMap<QString, QString>* headerFooterTargets)
+{
+    if (!files.contains(relsPath))
+        return;
+    QXmlStreamReader relR(files[relsPath]);
+    while (!relR.atEnd())
+    {
+        relR.readNext();
+        if (!relR.isStartElement() || relR.name().toString() != QLatin1String("Relationship"))
+            continue;
+        auto a = relR.attributes();
+        const QString id = a.value(QLatin1String("Id")).toString();
+        const QString target = a.value(QLatin1String("Target")).toString();
+        const QString type = a.value(QLatin1String("Type")).toString();
+        if (id.isEmpty() || target.isEmpty())
+            continue;
+        if (type.contains(QLatin1String("image")))
+        {
+            const QString mediaPath = QDir::cleanPath(QLatin1String("word/") + target);
+            if (mediaPath.startsWith(QStringLiteral("word/")) && files.contains(mediaPath))
+            {
+                ImageRel ir;
+                ir.data = files[mediaPath];
+                ir.target = target;
+                images[id] = ir;
+            }
+        }
+        else if (type.contains(QLatin1String("hyperlink")))
+        {
+            const QString scheme = QUrl(target).scheme().toLower();
+            static const QStringList allowed = {QStringLiteral("http"),
+                QStringLiteral("https"),
+                QStringLiteral("ftp"),
+                QStringLiteral("ftps"),
+                QStringLiteral("mailto")};
+            if (allowed.contains(scheme))
+                links[id] = target;
+        }
+        else if (headerFooterTargets &&
+            (type.endsWith(QLatin1String("/header")) || type.endsWith(QLatin1String("/footer"))))
+        {
+            const QString path = QDir::cleanPath(QLatin1String("word/") + target);
+            if (path.startsWith(QStringLiteral("word/")))
+                headerFooterTargets->insert(id, path);
+        }
+    }
+}
+
+// Parses a header/footer part into its own small document.
+static std::shared_ptr<QTextDocument> buildHeaderFooterDoc(const QString& partPath,
+    const QMap<QString, QByteArray>& files,
+    const DocxStyles& styles,
+    const QMap<int, NumDef>& numbering)
+{
+    if (!files.contains(partPath))
+        return nullptr;
+    const QString base = QFileInfo(partPath).fileName();
+    QMap<QString, ImageRel> images;
+    QMap<QString, QString> links;
+    parsePartRels(files, QStringLiteral("word/_rels/%1.rels").arg(base), images, links, nullptr);
+
+    auto doc = std::make_shared<QTextDocument>();
+    doc->setPageSize(QSizeF(816, 200));
+    QTextCursor cursor(doc.get());
+    QMap<QPair<int, int>, QTextList*> activeLists;
+    bool first = true;
+    QXmlStreamReader xml(files[partPath]);
+    while (!xml.atEnd())
+    {
+        xml.readNext();
+        if (!xml.isStartElement())
+            continue;
+        const QString n = xml.name().toString();
+        if (n == QLatin1String("p"))
+        {
+            ParaBuffer pb = parseParagraph(xml, images, links, styles);
+            if (first)
+            {
+                cursor.setBlockFormat(pb.blockFmt);
+                first = false;
+            }
+            else
+            {
+                cursor.insertBlock(pb.blockFmt);
+            }
+            insertRunsIntoCursor(cursor, pb.runs, doc.get());
+        }
+        else if (n == QLatin1String("tbl"))
+        {
+            parseTable(xml, cursor, images, links, doc.get(), activeLists, numbering, styles);
+            first = false;
+        }
+        else if (n == QLatin1String("hdr") || n == QLatin1String("ftr") ||
+            n == QLatin1String("sdt") || n == QLatin1String("sdtContent"))
+        {
+            continue;
+        }
+        else
+        {
+            skipElement(xml);
+        }
+    }
+    return doc;
+}
+
+bool DocxConverter::loadFromDocx(const QByteArray& zipData,
+    QTextDocument* doc,
+    QMarginsF& outMargins,
+    QColor& outPageBackground,
+    QVector<PageSection>* outSections)
 {
     if (zipData.isEmpty())
     {
@@ -119,49 +362,12 @@ bool DocxConverter::loadFromDocx(
 
     QMap<QString, ImageRel> imageDataByRelId;
     QMap<QString, QString> hyperlinkTargets;
-    if (files.contains(QLatin1String("word/_rels/document.xml.rels")))
-    {
-        QXmlStreamReader relR(files[QLatin1String("word/_rels/document.xml.rels")]);
-        while (!relR.atEnd())
-        {
-            relR.readNext();
-            if (!relR.isStartElement() || relR.name().toString() != QLatin1String("Relationship"))
-                continue;
-            auto a = relR.attributes();
-            QString id = a.value(QLatin1String("Id")).toString();
-            QString target = a.value(QLatin1String("Target")).toString();
-            QString type = a.value(QLatin1String("Type")).toString();
-            if (!id.isEmpty() && !target.isEmpty())
-            {
-                if (type.contains(QLatin1String("image")))
-                {
-                    // Keep the media rel target inside word/ — a "../word/document.xml"
-                    // target must not alias another entry as an "image".
-                    const QString mediaPath = QDir::cleanPath(QLatin1String("word/") + target);
-                    if (mediaPath.startsWith(QStringLiteral("word/")) && files.contains(mediaPath))
-                    {
-                        ImageRel ir;
-                        ir.data = files[mediaPath];
-                        ir.target = target;
-                        imageDataByRelId[id] = ir;
-                    }
-                }
-                else if (type.contains(QLatin1String("hyperlink")))
-                {
-                    // Only allow safe external schemes; a crafted document
-                    // could otherwise smuggle javascript:/file: into anchors.
-                    const QString scheme = QUrl(target).scheme().toLower();
-                    static const QStringList allowed = {QStringLiteral("http"),
-                        QStringLiteral("https"),
-                        QStringLiteral("ftp"),
-                        QStringLiteral("ftps"),
-                        QStringLiteral("mailto")};
-                    if (allowed.contains(scheme))
-                        hyperlinkTargets[id] = target;
-                }
-            }
-        }
-    }
+    QMap<QString, QString> headerFooterTargets; // relId -> word/headerN.xml part
+    parsePartRels(files,
+        QLatin1String("word/_rels/document.xml.rels"),
+        imageDataByRelId,
+        hyperlinkTargets,
+        &headerFooterTargets);
 
     doc->clear();
     QTextCursor cursor(doc);
@@ -190,6 +396,63 @@ bool DocxConverter::loadFromDocx(
     }
 
     QXmlStreamReader xml(docXmlRaw);
+
+    // Section tracking: curProps accumulates the sectPr that ends the
+    // current section (from a paragraph's pPr or the body-level sectPr).
+    QVector<PageSection> sectionAccum;
+    PageSection curSection;
+    SectProps curProps;
+    bool finalizedFinal = false;
+    QMap<QString, std::shared_ptr<QTextDocument>> headerDocCache;
+    auto resolveHeaderDoc = [&](const QString& relId) -> std::shared_ptr<QTextDocument> {
+        const QString part = headerFooterTargets.value(relId);
+        if (part.isEmpty())
+            return nullptr;
+        auto it = headerDocCache.find(part);
+        if (it != headerDocCache.end())
+            return it.value();
+        auto built = buildHeaderFooterDoc(part, files, docxStyles, numbering);
+        headerDocCache.insert(part, built);
+        return built;
+    };
+    auto finalizeSection = [&]() {
+        if (curProps.hasSize)
+            curSection.pageSize = curProps.size;
+        if (curProps.hasMargins)
+            curSection.margins = curProps.margins;
+        curSection.titlePage = curProps.titlePage;
+        if (curProps.cols > 0)
+            curSection.columns = curProps.cols;
+        if (curProps.hasPgNumStart)
+            curSection.pageNumberStart = curProps.pgNumStart;
+        if (!curProps.pgNumFmt.isEmpty())
+            curSection.pageNumberFormat = curProps.pgNumFmt;
+        for (auto it = curProps.headerRelByVariant.constBegin();
+            it != curProps.headerRelByVariant.constEnd();
+            ++it)
+        {
+            auto h = resolveHeaderDoc(it.value());
+            if (it.key() == QLatin1String("first"))
+                curSection.firstHeader = h;
+            else if (it.key() == QLatin1String("even"))
+                curSection.evenHeader = h;
+            else
+                curSection.header = h;
+        }
+        for (auto it = curProps.footerRelByVariant.constBegin();
+            it != curProps.footerRelByVariant.constEnd();
+            ++it)
+        {
+            auto f = resolveHeaderDoc(it.value());
+            if (it.key() == QLatin1String("first"))
+                curSection.firstFooter = f;
+            else if (it.key() == QLatin1String("even"))
+                curSection.evenFooter = f;
+            else
+                curSection.footer = f;
+        }
+        sectionAccum.append(curSection);
+    };
 
     while (!xml.atEnd())
     {
@@ -254,6 +517,20 @@ bool DocxConverter::loadFromDocx(
             }
 
             insertRunsIntoCursor(cursor, pb.runs, doc);
+
+            if (!pb.sectionPrXml.isEmpty())
+            {
+                curProps = parseSectPrXml(pb.sectionPrXml);
+                const QString nextType = curProps.type;
+                finalizeSection();
+                const PageSection prev = sectionAccum.last();
+                curSection = PageSection();
+                curSection.startBlock = cursor.block().blockNumber() + 1;
+                curSection.breakType = breakTypeFor(nextType);
+                curSection.pageSize = prev.pageSize;
+                curSection.margins = prev.margins;
+                curProps = SectProps();
+            }
             continue;
         }
 
@@ -273,44 +550,9 @@ bool DocxConverter::loadFromDocx(
 
         if (n == QLatin1String("sectPr"))
         {
-            while (xml.readNext() != QXmlStreamReader::Invalid)
-            {
-                if (xml.isEndElement() && xml.name().toString() == QLatin1String("sectPr"))
-                    break;
-                if (!xml.isStartElement())
-                    continue;
-                QString sn = xml.name().toString();
-                if (sn == QLatin1String("pgSz"))
-                {
-                    auto a = xml.attributes();
-                    QString w = a.value(QLatin1String("w:w")).toString();
-                    QString h = a.value(QLatin1String("w:h")).toString();
-                    if (!w.isEmpty())
-                        pgW = twipToPx(w.toInt());
-                    if (!h.isEmpty())
-                        pgH = twipToPx(h.toInt());
-                }
-                else if (sn == QLatin1String("pgMar"))
-                {
-                    auto a = xml.attributes();
-                    QString top = a.value(QLatin1String("w:top")).toString();
-                    QString bottom = a.value(QLatin1String("w:bottom")).toString();
-                    QString left = a.value(QLatin1String("w:left")).toString();
-                    QString right = a.value(QLatin1String("w:right")).toString();
-                    if (!top.isEmpty())
-                        margins.setTop(twipToPx(top.toInt()));
-                    if (!bottom.isEmpty())
-                        margins.setBottom(twipToPx(bottom.toInt()));
-                    if (!left.isEmpty())
-                        margins.setLeft(twipToPx(left.toInt()));
-                    if (!right.isEmpty())
-                        margins.setRight(twipToPx(right.toInt()));
-                }
-                else
-                {
-                    skipElement(xml);
-                }
-            }
+            curProps = parseSectPrStream(xml);
+            finalizeSection();
+            finalizedFinal = true;
             continue;
         }
 
@@ -322,6 +564,21 @@ bool DocxConverter::loadFromDocx(
         qDebug() << "XML error:" << xml.errorString() << "at line" << xml.lineNumber();
         doc->clear();
         return false;
+    }
+
+    if (sectionAccum.isEmpty() && !finalizedFinal)
+    {
+        finalizeSection();
+    }
+    if (!sectionAccum.isEmpty())
+    {
+        // Legacy single-geometry outs follow the first section; the full
+        // section list goes to outSections when requested.
+        pgW = sectionAccum.first().pageSize.width();
+        pgH = sectionAccum.first().pageSize.height();
+        margins = sectionAccum.first().margins;
+        if (outSections)
+            *outSections = sectionAccum;
     }
 
     doc->setPageSize(QSizeF(pgW, pgH));

@@ -39,6 +39,7 @@
 #include <QTextImageFormat>
 
 #include "converters/DocxConverter.h"
+#include "converters/PageSetup.h"
 #include "converters/XamlConverter.h"
 #include "editor/DocumentEditor.h"
 
@@ -294,6 +295,30 @@ private slots:
         QCOMPARE(fmt.bottomMargin(), 60.0);
 
         QFile::remove(path);
+    }
+
+    void multiSectionDocxPaginatesPerSection()
+    {
+        DocumentEditor editor;
+        QVERIFY(editor.loadFromFile(
+            QStringLiteral(DOCX_FIXTURE_DIR) + QStringLiteral("/sections.docx")));
+        QCOMPARE(editor.sections().size(), 2);
+        QVERIFY(editor.pageCount() >= 2);
+        const auto geos = editor.pagesGeometry();
+        QVERIFY(geos.size() >= 2);
+        // First page landscape (section 1), a later page portrait (section 2).
+        QVERIFY(geos.first().size.width() > geos.first().size.height());
+        bool sawPortrait = false;
+        for (const PageGeometry& g : geos)
+            if (g.size.height() > g.size.width())
+                sawPortrait = true;
+        QVERIFY(sawPortrait);
+        // Section 2 restarts numbering at 5.
+        bool sawFive = false;
+        for (const PageGeometry& g : geos)
+            if (g.sectionIndex == 1 && g.pageNumber == 5)
+                sawFive = true;
+        QVERIFY(sawFive);
     }
 
     void isSafeFilePathBasics()

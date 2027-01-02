@@ -243,7 +243,10 @@ private slots:
         QCOMPARE(editor.width(), 800);
         QCOMPARE(editor.pageWidth(), 400.0);
         QCOMPARE(editor.pageHeight(), 300.0);
-        QCOMPARE(editor.pageCount(), pagesAt100);
+        // Page count may differ by one at 200%: line heights round to
+        // 15px at 100% vs 31px at 200%, and slack is no longer carried
+        // across sheet boundaries (each page now starts at its top).
+        QVERIFY(qAbs(editor.pageCount() - pagesAt100) <= 1);
         QVERIFY(editor.height() >= pagesAt100 * 600 - 1);
 
         // Zooming back restores the 100% geometry.

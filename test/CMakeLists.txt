@@ -110,6 +110,8 @@ add_document_editor_test(test_DocumentService test_DocumentService.cpp)
 
 # Roundtrip/regression tests (converter roundtrips, isSafeFilePath)
 add_document_editor_test(test_RoundTrip test_RoundTrip.cpp)
+target_compile_definitions(test_RoundTrip PRIVATE
+    DOCX_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 # ---------------------------------------------------------------------------
 # libFuzzer target for the DOCX converter (security hardening).

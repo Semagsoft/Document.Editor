@@ -30,6 +30,7 @@
 #include <QXmlStreamReader>
 
 #include "DocxCommon.h"
+#include "PageSetup.h"
 
 // Relates a relationship ID to the image data and target path for a DOCX image.
 struct ImageRel
@@ -63,6 +64,7 @@ struct PPrResult
     Qt::Alignment align = Qt::AlignLeft;
     bool hasAlign = false;
     bool hasNumPr = false;
+    QString sectionPrXml; // serialized w:sectPr nested in this pPr, if any
 };
 
 // One named style from word/styles.xml, with its rPr/pPr subtrees kept as
@@ -91,6 +93,7 @@ struct DocxStyles
 // insert at the cursor.
 struct ParaBuffer
 {
+    QString sectionPrXml;
     int numId = -1;
     int ilvl = 0;
     QTextBlockFormat blockFmt;

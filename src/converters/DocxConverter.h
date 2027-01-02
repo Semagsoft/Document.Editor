@@ -24,6 +24,9 @@
 #include <QColor>
 #include <QMarginsF>
 #include <QString>
+#include <QVector>
+
+#include "PageSetup.h"
 #include <QTextDocument>
 
 class DocxConverter
@@ -32,8 +35,10 @@ public:
     static bool loadFromDocx(const QByteArray& zipData,
         QTextDocument* doc,
         QMarginsF& outMargins,
-        QColor& outPageBackground);
+        QColor& outPageBackground,
+        QVector<PageSection>* outSections = nullptr);
     static QByteArray saveToDocx(const QTextDocument* doc,
         const QMarginsF& margins,
-        const QColor& pageBackground = QColor());
+        const QColor& pageBackground = QColor(),
+        const QVector<PageSection>* sections = nullptr);
 };

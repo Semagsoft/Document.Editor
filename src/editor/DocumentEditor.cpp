@@ -227,27 +227,215 @@ void DocumentEditor::paintEvent(QPaintEvent* event)
 {
     QTextEdit::paintEvent(event);
 
-    // Rule each sheet: a border at every page-height boundary so the tall
-    // widget reads as stacked pages. Drawn after the base paint so the
-    // horizontal rules stay visible over the page background.
-    if (m_pageSize.height() <= 0)
+    if (m_pages.isEmpty() && m_pageSize.height() <= 0)
         return;
     QPainter p(viewport());
     p.setRenderHint(QPainter::Antialiasing, false);
-    // In dark theme, draw page rules in a lighter gray so they remain
-    // visible against the dark page background.
     p.setPen(m_darkMode ? QColor(80, 80, 80) : QColor(190, 190, 190));
     const QRect visible = event->rect();
-    const int pageH = qRound(displayPageHeight());
-    const int firstPage = qMax(0, visible.top() / pageH);
-    const int lastPage = qMin(m_cachedPageCount - 1, visible.bottom() / pageH);
-    for (int page = firstPage; page <= lastPage; ++page)
+    const int totalPages = m_pages.isEmpty() ? 1 : m_pages.last().pageNumber;
+    if (m_pages.isEmpty())
     {
-        const int y = page * pageH;
-        p.drawLine(0, y, width() - 1, y);
+        const int pageH = qRound(displayPageHeight());
+        if (pageH > 0)
+        {
+            const int firstPage = qMax(0, visible.top() / pageH);
+            const int lastPage = qMin(m_cachedPageCount - 1, visible.bottom() / pageH);
+            for (int page = firstPage; page <= lastPage; ++page)
+                p.drawLine(0, page * pageH, width() - 1, page * pageH);
+        }
+    }
+    else
+    {
+        // Gap bands between sheets (desk color) so pages read as separate
+        // sheets even though the underlying layout flow is continuous.
+        p.fillRect(0, 0, 0, 0, Qt::transparent);
+        const QColor desk = m_darkMode ? QColor(18, 18, 20) : QColor(120, 120, 125);
+        for (int i = 1; i < m_pages.size(); ++i)
+        {
+            const PageGeometry& prev = m_pages.at(i - 1);
+            const PageGeometry& geo = m_pages.at(i);
+            const int bandTop = qRound(prev.top + prev.size.height() * m_zoomLevel);
+            const int bandBottom = qRound(geo.top);
+            if (bandBottom > bandTop && bandBottom >= visible.top() && bandTop <= visible.bottom())
+                p.fillRect(0, bandTop, width(), bandBottom - bandTop, desk);
+        }
+        for (const PageGeometry& geo : m_pages)
+        {
+            const int top = qRound(geo.top);
+            const int h = qRound(geo.size.height() * m_zoomLevel);
+            if (top + h < visible.top() || top > visible.bottom())
+                continue;
+            const int sheetW = qMin(width() - 1, qRound(geo.size.width() * m_zoomLevel) - 1);
+            p.drawLine(0, top, sheetW, top);
+            p.drawLine(0, top + h - 1, sheetW, top + h - 1);
+            drawHeaderFooterText(p, geo, totalPages, m_zoomLevel);
+        }
     }
     const QRect r = viewport()->rect();
     p.drawRect(r.adjusted(0, 0, -1, -1));
+}
+
+std::shared_ptr<QTextDocument> DocumentEditor::substitutedHeaderFooterDoc(
+    const std::shared_ptr<QTextDocument>& src,
+    int pageNumber,
+    int totalPages,
+    const QString& numberFormat) const
+{
+    if (!src)
+        return nullptr;
+    auto copy = std::make_shared<QTextDocument>();
+    copy->setPageSize(src->pageSize());
+    copy->setDocumentMargin(0);
+    copyImageResourcesFromFrame(src->rootFrame(), src.get(), copy.get());
+    QTextCursor cursor(copy.get());
+    cursor.insertFragment(QTextDocumentFragment(src.get()));
+
+    struct FieldRef
+    {
+        int position;
+        int length;
+        QString kind;
+        QTextCharFormat fmt;
+    };
+    QVector<FieldRef> fields;
+    for (QTextBlock b = copy->begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it)
+        {
+            const QTextFragment f = it.fragment();
+            const QVariant v = f.charFormat().property(kPageFieldProperty);
+            if (v.isValid())
+                fields.append({f.position(), f.length(), v.toString(), f.charFormat()});
+        }
+    for (int i = fields.size() - 1; i >= 0; --i)
+    {
+        const FieldRef& fr = fields.at(i);
+        QTextCharFormat fmt = fr.fmt;
+        fmt.clearProperty(kPageFieldProperty);
+        QTextCursor c(copy.get());
+        c.setPosition(fr.position);
+        c.setPosition(fr.position + fr.length, QTextCursor::KeepAnchor);
+        c.insertText(formatPageNumber(
+                         fr.kind == QLatin1String("PAGE") ? pageNumber : totalPages, numberFormat),
+            fmt);
+    }
+    return copy;
+}
+
+void DocumentEditor::drawHeaderFooterText(
+    QPainter& painter, const PageGeometry& geo, int totalPages, qreal zoom) const
+{
+    const auto eff = effectiveSections();
+    if (geo.sectionIndex < 0 || geo.sectionIndex >= eff.size())
+        return;
+    const PageSection& sec = eff.at(geo.sectionIndex);
+    const bool firstOfSection = geo.startBlock == sec.startBlock;
+    const bool even = (geo.pageNumber % 2 == 0);
+
+    auto pick = [&](bool header) -> std::shared_ptr<QTextDocument> {
+        std::shared_ptr<QTextDocument> src = header ? sec.header : sec.footer;
+        if (sec.titlePage && firstOfSection)
+        {
+            auto f = header ? sec.firstHeader : sec.firstFooter;
+            if (f)
+                src = f;
+        }
+        else if (even)
+        {
+            auto e = header ? sec.evenHeader : sec.evenFooter;
+            if (e)
+                src = e;
+        }
+        return src;
+    };
+
+    const qreal textW = (geo.size.width() - geo.margins.left() - geo.margins.right()) * zoom;
+    if (textW <= 0)
+        return;
+    auto drawOne = [&](bool header) {
+        auto copy = substitutedHeaderFooterDoc(
+            pick(header), geo.pageNumber, totalPages, sec.pageNumberFormat);
+        if (!copy)
+            return;
+        const qreal bandH = (header ? geo.margins.top() : geo.margins.bottom()) * zoom;
+        if (bandH <= 2)
+            return;
+        copy->setPageSize(QSizeF(textW, bandH));
+        const qreal x = geo.margins.left() * zoom;
+        const qreal y = header ? geo.top : geo.top + geo.size.height() * zoom - bandH;
+        painter.save();
+        painter.translate(x, y);
+        const QRectF clip(0, 0, textW, bandH);
+        painter.setClipRect(clip);
+        copy->drawContents(&painter, clip);
+        painter.restore();
+    };
+    drawOne(true);
+    drawOne(false);
+}
+
+void DocumentEditor::updatePageFields()
+{
+    if (m_updatingFields || !m_hasPageFields || m_pages.isEmpty())
+        return;
+    QTextDocument* doc = document();
+    struct FieldRef
+    {
+        int position;
+        int length;
+        int blockNumber;
+        QString kind;
+        QString text;
+        QTextCharFormat fmt;
+    };
+    QVector<FieldRef> fields;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it)
+        {
+            const QTextFragment f = it.fragment();
+            const QVariant v = f.charFormat().property(kPageFieldProperty);
+            if (v.isValid())
+                fields.append({f.position(),
+                    f.length(),
+                    b.blockNumber(),
+                    v.toString(),
+                    f.text(),
+                    f.charFormat()});
+        }
+    if (fields.isEmpty())
+    {
+        m_hasPageFields = false;
+        return;
+    }
+    const int totalPages = m_pages.last().pageNumber;
+    const auto eff = effectiveSections();
+    m_updatingFields = true;
+    for (int i = fields.size() - 1; i >= 0; --i)
+    {
+        const FieldRef& fr = fields.at(i);
+        int pageIdx = 0;
+        for (int p = 0; p < m_pageStartBlocks.size(); ++p)
+        {
+            if (m_pageStartBlocks.at(p) <= fr.blockNumber)
+                pageIdx = p;
+            else
+                break;
+        }
+        const PageGeometry& geo = m_pages.at(qMin(pageIdx, m_pages.size() - 1));
+        const QString fmtStr = (geo.sectionIndex >= 0 && geo.sectionIndex < eff.size())
+            ? eff.at(geo.sectionIndex).pageNumberFormat
+            : QString {};
+        const QString replacement = formatPageNumber(
+            fr.kind == QLatin1String("PAGE") ? geo.pageNumber : totalPages, fmtStr);
+        if (replacement == fr.text)
+            continue;
+        QTextCharFormat fmt = fr.fmt;
+        QTextCursor c(doc);
+        c.setPosition(fr.position);
+        c.setPosition(fr.position + fr.length, QTextCursor::KeepAnchor);
+        c.insertText(replacement, fmt);
+    }
+    m_updatingFields = false;
 }
 
 void DocumentEditor::changeEvent(QEvent* event)
@@ -402,14 +590,74 @@ bool DocumentEditor::isReadOnlyFile() const
 // Page Setup
 // ============================================================
 
+QVector<PageSection> DocumentEditor::effectiveSections() const
+{
+    if (!m_sections.isEmpty())
+        return m_sections;
+    PageSection single;
+    single.pageSize = m_pageSize;
+    single.margins = m_pageMargins;
+    return {single};
+}
+
+void DocumentEditor::ensureSections()
+{
+    if (m_sections.isEmpty())
+        m_sections = effectiveSections();
+}
+
+int DocumentEditor::sectionIndexForBlockNumber(int blockNumber) const
+{
+    return sectionIndexForBlock(effectiveSections(), blockNumber);
+}
+
+PageSection DocumentEditor::sectionAtCursor() const
+{
+    if (m_sections.isEmpty())
+    {
+        PageSection single;
+        single.pageSize = m_pageSize;
+        single.margins = m_pageMargins;
+        return single;
+    }
+    return m_sections.at(sectionIndexForBlock(m_sections, textCursor().block().blockNumber()));
+}
+
+int DocumentEditor::sectionIndexAtCursor() const
+{
+    return sectionIndexForBlockNumber(textCursor().block().blockNumber());
+}
+
+QVector<PageSection> DocumentEditor::sections() const
+{
+    return effectiveSections();
+}
+
+void DocumentEditor::setSections(const QVector<PageSection>& sections)
+{
+    m_sections = sections;
+    if (!m_sections.isEmpty())
+    {
+        m_pageSize = m_sections.first().pageSize;
+        m_pageMargins = m_sections.first().margins;
+    }
+    applyPageSize();
+}
+
 QMarginsF DocumentEditor::pageMargins() const
 {
+    if (m_sections.size() > 1)
+        return sectionAtCursor().margins;
     return m_pageMargins;
 }
 
 void DocumentEditor::setPageMargins(const QMarginsF& margins)
 {
-    m_pageMargins = margins;
+    ensureSections();
+    const int idx = sectionIndexAtCursor();
+    m_sections[idx].margins = margins;
+    if (idx == 0)
+        m_pageMargins = margins;
     // Root-frame margins live in on-screen layout coordinates, so they
     // are written scaled by zoom; m_pageMargins remains the logical
     // source of truth for print/export.
@@ -426,23 +674,35 @@ void DocumentEditor::setPageMargins(const QMarginsF& margins)
 
 qreal DocumentEditor::pageWidth() const
 {
+    if (m_sections.size() > 1)
+        return sectionAtCursor().pageSize.width();
     return m_pageSize.width();
 }
 
 void DocumentEditor::setPageWidth(qreal width)
 {
-    m_pageSize.setWidth(width);
+    ensureSections();
+    const int idx = sectionIndexAtCursor();
+    m_sections[idx].pageSize.setWidth(width);
+    if (idx == 0)
+        m_pageSize.setWidth(width);
     applyPageSize();
 }
 
 qreal DocumentEditor::pageHeight() const
 {
+    if (m_sections.size() > 1)
+        return sectionAtCursor().pageSize.height();
     return m_pageSize.height();
 }
 
 void DocumentEditor::setPageHeight(qreal height)
 {
-    m_pageSize.setHeight(height);
+    ensureSections();
+    const int idx = sectionIndexAtCursor();
+    m_sections[idx].pageSize.setHeight(height);
+    if (idx == 0)
+        m_pageSize.setHeight(height);
     applyPageSize();
 }
 
@@ -472,8 +732,10 @@ qreal DocumentEditor::displayPageHeight() const
 
 QMarginsF DocumentEditor::displayPageMargins() const
 {
-    return QMarginsF(m_pageMargins.left() * m_zoomLevel, m_pageMargins.top() * m_zoomLevel,
-        m_pageMargins.right() * m_zoomLevel, m_pageMargins.bottom() * m_zoomLevel);
+    return QMarginsF(m_pageMargins.left() * m_zoomLevel,
+        m_pageMargins.top() * m_zoomLevel,
+        m_pageMargins.right() * m_zoomLevel,
+        m_pageMargins.bottom() * m_zoomLevel);
 }
 
 void DocumentEditor::applyPageSize()
@@ -490,11 +752,13 @@ void DocumentEditor::applyPageSize()
     // Only rewrite the frame format when the scaled margins actually
     // differ: setting it emits textChanged, which would mark a freshly
     // constructed (or loaded) document as modified.
-    const auto differs = [](qreal a, qreal b) { return qAbs(a - b) > 1e-9; };
-    if (differs(frameFmt.leftMargin(), scaledMargins.left())
-        || differs(frameFmt.rightMargin(), scaledMargins.right())
-        || differs(frameFmt.topMargin(), scaledMargins.top())
-        || differs(frameFmt.bottomMargin(), scaledMargins.bottom()))
+    const auto differs = [](qreal a, qreal b) {
+        return qAbs(a - b) > 1e-9;
+    };
+    if (differs(frameFmt.leftMargin(), scaledMargins.left()) ||
+        differs(frameFmt.rightMargin(), scaledMargins.right()) ||
+        differs(frameFmt.topMargin(), scaledMargins.top()) ||
+        differs(frameFmt.bottomMargin(), scaledMargins.bottom()))
     {
         frameFmt.setLeftMargin(scaledMargins.left());
         frameFmt.setRightMargin(scaledMargins.right());
@@ -503,8 +767,14 @@ void DocumentEditor::applyPageSize()
         document()->rootFrame()->setFrameFormat(frameFmt);
     }
     setLineWrapMode(QTextEdit::FixedPixelWidth);
-    setLineWrapColumnOrWidth(qRound(displayPageWidth()));
-    setFixedWidth(qRound(displayPageWidth()));
+    // QTextDocument has a single wrap width: use the widest section so no
+    // section's text is wrapped narrower than its page allows. Per-section
+    // sheet geometry still drives pagination/paint/print below.
+    qreal wrapW = displayPageWidth();
+    for (const PageSection& sec : effectiveSections())
+        wrapW = qMax(wrapW, sec.pageSize.width() * m_zoomLevel);
+    setLineWrapColumnOrWidth(qRound(wrapW));
+    setFixedWidth(qRound(wrapW));
     updatePagination();
 }
 
@@ -820,8 +1090,7 @@ void DocumentEditor::setShapeFill(const QColor& color)
     QTextCursor cursor = textCursor();
     if (!cursor.charFormat().isImageFormat())
         return;
-    const QString userProp =
-        cursor.charFormat().property(QTextFormat::UserProperty).toString();
+    const QString userProp = cursor.charFormat().property(QTextFormat::UserProperty).toString();
     if (userProp != QStringLiteral("shape"))
         return;
     QTextImageFormat fmt = cursor.charFormat().toImageFormat();
@@ -834,8 +1103,7 @@ void DocumentEditor::setShapeOutline(const QColor& color)
     QTextCursor cursor = textCursor();
     if (!cursor.charFormat().isImageFormat())
         return;
-    const QString userProp =
-        cursor.charFormat().property(QTextFormat::UserProperty).toString();
+    const QString userProp = cursor.charFormat().property(QTextFormat::UserProperty).toString();
     if (userProp != QStringLiteral("shape"))
         return;
     QTextImageFormat fmt = cursor.charFormat().toImageFormat();
@@ -1029,8 +1297,8 @@ void DocumentEditor::clearFormatting()
 // Builds the character and block format for the named paragraph style. These
 // definitions mirror StyleGallery::styleDefs(); keep them in sync when styles
 // are added or changed.
-static void styleFormats(const QString& styleName, QTextCharFormat& charFmt,
-                         QTextBlockFormat& blockFmt)
+static void styleFormats(
+    const QString& styleName, QTextCharFormat& charFmt, QTextBlockFormat& blockFmt)
 {
     const auto pointSizePx = [](qreal points) {
         return qRound(points * 96.0 / 72.0);
@@ -1282,9 +1550,14 @@ void DocumentEditor::setLineSpacing(qreal spacing)
 
 void DocumentEditor::togglePageOrientation()
 {
-    const qreal temp = m_pageSize.width();
-    m_pageSize.setWidth(m_pageSize.height());
-    m_pageSize.setHeight(temp);
+    ensureSections();
+    const int idx = sectionIndexAtCursor();
+    QSizeF& sz = m_sections[idx].pageSize;
+    const qreal temp = sz.width();
+    sz.setWidth(sz.height());
+    sz.setHeight(temp);
+    if (idx == 0)
+        m_pageSize = sz;
     applyPageSize();
 }
 
@@ -1359,97 +1632,352 @@ void DocumentEditor::updatePagination()
     if (!doc || m_pageSize.height() <= 0)
         return;
 
-    const qreal pageH = displayPageHeight();
-    const QMarginsF scaledMargins = displayPageMargins();
-    const qreal top = scaledMargins.top();
-    const qreal bottom = scaledMargins.bottom();
     auto* layout = doc->documentLayout();
     if (!layout)
         return;
 
-    QVector<int> starts;
-    int page = 0;
-    qreal y = top;
-    bool firstUnit = true;
-    const auto pageContentBottom = [pageH, bottom](int p) {
-        return (p + 1) * pageH - bottom;
-    };
-    const auto pageOfY = [pageH, top](qreal yy) {
-        return yy < top ? 0 : static_cast<int>((yy - top) / pageH);
-    };
-
-    QTextFrame* root = doc->rootFrame();
-    bool prevFlagged = false;
-    for (QTextFrame::iterator it = root->begin(); !it.atEnd(); ++it)
+    if (!m_suppressPagePadding)
     {
-        qreal unitHeight = 0;
-        int unitBlock = -1;
-        bool manualBreak = false;
-        if (QTextFrame* child = it.currentFrame())
-        {
-            // Table (or other frame): treated as one unit.
-            unitHeight = layout->frameBoundingRect(child).height() +
-                child->frameFormat().topMargin() + child->frameFormat().bottomMargin();
-            const QTextBlock first = child->firstCursorPosition().block();
-            unitBlock = first.isValid() ? first.blockNumber() : -1;
-            prevFlagged = false;
-        }
-        else
-        {
-            const QTextBlock block = it.currentBlock();
-            if (!block.isValid())
-                continue;
-            const QTextBlockFormat bf = block.blockFormat();
-            unitHeight =
-                bf.topMargin() + layout->blockBoundingRect(block).height() + bf.bottomMargin();
-            unitBlock = block.blockNumber();
-            // Only the first of consecutive flagged blocks is a break: Qt
-            // copies block formats on paragraph splits, so programmatically
-            // created blocks after a break inherit the flag.
-            const bool flagged = bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore;
-            manualBreak = flagged && !prevFlagged;
-            prevFlagged = flagged;
-        }
-        if (unitBlock < 0)
-            continue;
+        // Padded pagination (the normal on-screen/print path): every
+        // page-start block is padded to the top of its sheet (with a gap
+        // between sheets), so pages read as separate sheets. Natural unit
+        // heights are recovered arithmetically from recorded padding, so
+        // an unchanged result leaves the document untouched (no
+        // contentsChanged loop via the pagination timer).
+        const auto eff = effectiveSections();
+        const qreal gap = 16 * m_zoomLevel;
+        auto dispH = [&](int si) {
+            return eff.at(si).pageSize.height() * m_zoomLevel;
+        };
+        auto mTop = [&](int si) {
+            return eff.at(si).margins.top() * m_zoomLevel;
+        };
 
-        if (firstUnit)
+        struct PUnit
         {
-            starts.append(unitBlock);
-            firstUnit = false;
-        }
-        else
+            int block;
+            qreal height; // natural (padding subtracted)
+            bool manual;
+            bool isFrame;
+        };
+        QVector<PUnit> punits;
         {
-            const bool overflow = y + unitHeight > pageContentBottom(page);
-            if (manualBreak || overflow)
+            bool prevFlagged = false;
+            for (QTextFrame::iterator it = doc->rootFrame()->begin(); !it.atEnd(); ++it)
             {
-                page = qMax(page + 1, pageOfY(y));
-                // A unit pushed past its page by a straddling predecessor
-                // may already be below this page's bottom; advance until
-                // the page containing y.
-                while (y > pageContentBottom(page))
-                    ++page;
-                starts.append(unitBlock);
+                if (QTextFrame* child = it.currentFrame())
+                {
+                    const qreal h = layout->frameBoundingRect(child).height() +
+                        child->frameFormat().topMargin() + child->frameFormat().bottomMargin();
+                    const QTextBlock first = child->firstCursorPosition().block();
+                    if (first.isValid())
+                        punits.append({first.blockNumber(), h, false, true});
+                    prevFlagged = false;
+                }
+                else
+                {
+                    const QTextBlock block = it.currentBlock();
+                    if (!block.isValid())
+                        continue;
+                    const QTextBlockFormat bf = block.blockFormat();
+                    qreal h = bf.topMargin() + layout->blockBoundingRect(block).height() +
+                        bf.bottomMargin() - m_breakPadding.value(block.blockNumber(), 0);
+                    const bool flagged = bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore;
+                    punits.append({block.blockNumber(), h, flagged && !prevFlagged, false});
+                    prevFlagged = flagged;
+                }
             }
         }
-        y += unitHeight;
+        if (punits.isEmpty())
+            punits.append({0, 0, false, false});
+
+        QVector<PageGeometry> pages;
+        QVector<int> starts;
+        QSet<int> countedSections;
+        int nextLogical = 1;
+        auto appendPage = [&](int secIdx, int firstBlock, bool blank) {
+            PageGeometry g;
+            g.size = eff.at(secIdx).pageSize;
+            g.margins = eff.at(secIdx).margins;
+            g.top = pages.isEmpty() ? 0 : pages.last().top + dispH(pages.last().sectionIndex) + gap;
+            g.startBlock = firstBlock;
+            g.sectionIndex = secIdx;
+            g.blank = blank;
+            if (!blank && !countedSections.contains(secIdx) && eff.at(secIdx).pageNumberStart > 0)
+                nextLogical = eff.at(secIdx).pageNumberStart;
+            countedSections.insert(secIdx);
+            g.pageNumber = nextLogical++;
+            pages.append(g);
+            starts.append(firstBlock);
+        };
+        auto contentBottom = [&](int pi) {
+            return pages.at(pi).top + dispH(pages.at(pi).sectionIndex) -
+                pages.at(pi).margins.bottom() * m_zoomLevel;
+        };
+
+        QMap<int, qreal> targets;
+        int pendingSec = sectionIndexForBlock(eff, punits.first().block);
+        appendPage(pendingSec, punits.first().block, false);
+        int curSec = pendingSec;
+        qreal y = mTop(curSec);
+        for (int i = 0; i < punits.size(); ++i)
+        {
+            const PUnit& u = punits.at(i);
+            if (i > 0)
+            {
+                const int uSec = sectionIndexForBlock(eff, u.block);
+                bool sectionBreak = false;
+                bool parity = false;
+                if (uSec != curSec && uSec != pendingSec)
+                {
+                    if (eff.at(uSec).breakType == PageSection::BreakType::Continuous)
+                        pendingSec = uSec;
+                    else
+                    {
+                        sectionBreak = true;
+                        parity = true;
+                    }
+                }
+                const bool overflow = y + u.height > contentBottom(pages.size() - 1);
+                if (u.manual || overflow || sectionBreak)
+                {
+                    const int targetSec =
+                        sectionBreak ? uSec : (uSec != curSec ? uSec : pendingSec);
+                    if (parity)
+                    {
+                        const auto bt = eff.at(uSec).breakType;
+                        const int physNext = pages.size() + 1;
+                        if ((bt == PageSection::BreakType::EvenPage && physNext % 2 == 1) ||
+                            (bt == PageSection::BreakType::OddPage && physNext % 2 == 0))
+                            appendPage(targetSec, u.block, true);
+                    }
+                    appendPage(targetSec, u.block, false);
+                    curSec = targetSec;
+                    pendingSec = curSec;
+                    if (!u.isFrame)
+                    {
+                        const qreal extra = (pages.last().top + mTop(targetSec)) - y;
+                        if (extra > 0.5)
+                        {
+                            targets.insert(u.block, extra);
+                            y += extra;
+                        }
+                    }
+                    while (y > contentBottom(pages.size() - 1))
+                    {
+                        appendPage(pendingSec, u.block, false);
+                        curSec = pendingSec;
+                    }
+                }
+                else
+                {
+                    while (y > contentBottom(pages.size() - 1))
+                    {
+                        const int tsec = (uSec != curSec ? uSec : pendingSec);
+                        appendPage(tsec, u.block, false);
+                        curSec = tsec;
+                        pendingSec = tsec;
+                    }
+                }
+            }
+            y += u.height;
+        }
+
+        if (targets != m_breakPadding)
+        {
+            m_applyingPadding = true;
+            QTextCursor editCursor(doc);
+            editCursor.beginEditBlock();
+            for (auto it = m_breakPadding.constBegin(); it != m_breakPadding.constEnd(); ++it)
+            {
+                const QTextBlock block = doc->findBlockByNumber(it.key());
+                if (!block.isValid())
+                    continue;
+                QTextBlockFormat fmt = block.blockFormat();
+                fmt.setTopMargin(qMax<qreal>(0, fmt.topMargin() - it.value()));
+                QTextCursor c(block);
+                c.setBlockFormat(fmt);
+            }
+            for (auto it = targets.constBegin(); it != targets.constEnd(); ++it)
+            {
+                const QTextBlock block = doc->findBlockByNumber(it.key());
+                if (!block.isValid())
+                    continue;
+                QTextBlockFormat fmt = block.blockFormat();
+                fmt.setTopMargin(fmt.topMargin() + it.value());
+                QTextCursor c(block);
+                c.setBlockFormat(fmt);
+            }
+            editCursor.endEditBlock();
+            m_applyingPadding = false;
+            m_breakPadding = targets;
+        }
+
+        m_pages = pages;
+        m_pageStartBlocks = starts;
+        const int newCount = qMax(1, static_cast<int>(pages.size()));
+        const bool countChanged = newCount != m_cachedPageCount;
+        m_cachedPageCount = newCount;
+        const qreal contentBottomPx =
+            qMax(doc->size().height(), pages.last().top + dispH(pages.last().sectionIndex));
+        const int totalHeight = qRound(contentBottomPx);
+        if (height() != totalHeight)
+            setFixedHeight(totalHeight);
+        if (countChanged)
+        {
+            emit pageLayoutChanged(m_cachedPageCount);
+            emit cursorPositionUpdated();
+        }
+        updatePageFields();
+        return;
     }
 
-    if (starts.isEmpty())
+    // Collect root-level units (blocks and tables) with layout heights.
+    struct Unit
     {
-        const QTextBlock first = doc->begin();
-        starts.append(first.isValid() ? first.blockNumber() : 0);
+        int block;
+        qreal height;
+        bool manual;
+    };
+    QVector<Unit> units;
+    {
+        bool prevFlagged = false;
+        for (QTextFrame::iterator it = doc->rootFrame()->begin(); !it.atEnd(); ++it)
+        {
+            if (QTextFrame* child = it.currentFrame())
+            {
+                const qreal h = layout->frameBoundingRect(child).height() +
+                    child->frameFormat().topMargin() + child->frameFormat().bottomMargin();
+                const QTextBlock first = child->firstCursorPosition().block();
+                if (first.isValid())
+                    units.append({first.blockNumber(), h, false});
+                prevFlagged = false;
+            }
+            else
+            {
+                const QTextBlock block = it.currentBlock();
+                if (!block.isValid())
+                    continue;
+                const QTextBlockFormat bf = block.blockFormat();
+                const qreal h =
+                    bf.topMargin() + layout->blockBoundingRect(block).height() + bf.bottomMargin();
+                const bool flagged = bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore;
+                units.append({block.blockNumber(), h, flagged && !prevFlagged});
+                prevFlagged = flagged;
+            }
+        }
+    }
+    if (units.isEmpty())
+        units.append({0, 0, false});
+
+    const auto eff = effectiveSections();
+    const auto dispH = [&](int si) {
+        return eff.at(si).pageSize.height() * m_zoomLevel;
+    };
+
+    QVector<PageGeometry> pages;
+    QVector<int> starts;
+    QSet<int> countedSections;
+    int nextLogical = 1;
+    auto appendPage = [&](int secIdx, int firstBlock, bool blank) {
+        PageGeometry g;
+        g.size = eff.at(secIdx).pageSize;
+        g.margins = eff.at(secIdx).margins;
+        g.top = pages.isEmpty()
+            ? 0
+            : pages.last().top + dispH(pages.last().sectionIndex) + 16 * m_zoomLevel;
+        g.startBlock = firstBlock;
+        g.sectionIndex = secIdx;
+        g.blank = blank;
+        if (!blank && !countedSections.contains(secIdx) && eff.at(secIdx).pageNumberStart > 0)
+            nextLogical = eff.at(secIdx).pageNumberStart;
+        countedSections.insert(secIdx);
+        g.pageNumber = nextLogical++;
+        pages.append(g);
+        starts.append(firstBlock);
+    };
+    auto contentTop = [&](int pi) {
+        return pages.at(pi).top + pages.at(pi).margins.top() * m_zoomLevel;
+    };
+    auto contentBottom = [&](int pi) {
+        const PageGeometry& g = pages.at(pi);
+        return g.top + dispH(g.sectionIndex) - g.margins.bottom() * m_zoomLevel;
+    };
+
+    int pendingSec = sectionIndexForBlock(eff, units.first().block);
+    appendPage(pendingSec, units.first().block, false);
+    int curSec = pendingSec;
+    qreal y = contentTop(0);
+
+    for (int i = 0; i < units.size(); ++i)
+    {
+        const Unit& u = units.at(i);
+        if (i > 0)
+        {
+            const int uSec = sectionIndexForBlock(eff, u.block);
+            bool sectionBreak = false;
+            bool parity = false;
+            if (uSec != curSec && uSec != pendingSec)
+            {
+                if (eff.at(uSec).breakType == PageSection::BreakType::Continuous)
+                {
+                    pendingSec = uSec;
+                }
+                else
+                {
+                    sectionBreak = true;
+                    parity = true;
+                }
+            }
+            const bool overflow = y + u.height > contentBottom(pages.size() - 1);
+            if (u.manual || overflow || sectionBreak)
+            {
+                const int targetSec = sectionBreak ? uSec : (uSec != curSec ? uSec : pendingSec);
+                appendPage(targetSec, u.block, false);
+                if (parity)
+                {
+                    const auto bt = eff.at(uSec).breakType;
+                    const int phys = pages.size();
+                    if ((bt == PageSection::BreakType::EvenPage && phys % 2 == 1) ||
+                        (bt == PageSection::BreakType::OddPage && phys % 2 == 0))
+                        appendPage(targetSec, u.block, true);
+                }
+                curSec = pages.last().sectionIndex;
+                pendingSec = curSec;
+                // Y is NOT reset to the new page's top: layout positions are
+                // continuous across sheets (sheet rules overlay the flow),
+                // matching the historical pagination this generalizes. The
+                // slack on the previous page therefore carries over instead
+                // of being wasted, which keeps zoom-invariant page counts.
+                while (y > contentBottom(pages.size() - 1))
+                {
+                    appendPage(pendingSec, u.block, false);
+                    curSec = pendingSec;
+                }
+            }
+            else
+            {
+                while (y > contentBottom(pages.size() - 1))
+                {
+                    const int tsec = (uSec != curSec ? uSec : pendingSec);
+                    appendPage(tsec, u.block, false);
+                    curSec = tsec;
+                    pendingSec = tsec;
+                }
+            }
+        }
+        y += u.height;
     }
 
-    const int newCount = qMax(1, static_cast<int>(starts.size()));
+    m_pages = pages;
     m_pageStartBlocks = starts;
+    const int newCount = qMax(1, static_cast<int>(pages.size()));
     const bool countChanged = newCount != m_cachedPageCount;
     m_cachedPageCount = newCount;
 
-    // Grow (never shrink below the last sheet) so every page is visible and
-    // scrollable in the enclosing QScrollArea.
-    const qreal contentBottom = qMax(doc->size().height(), newCount * pageH);
-    const int totalHeight = qRound(contentBottom);
+    const qreal contentBottomPx =
+        qMax(doc->size().height(), pages.last().top + dispH(pages.last().sectionIndex));
+    const int totalHeight = qRound(contentBottomPx);
     if (height() != totalHeight)
         setFixedHeight(totalHeight);
 
@@ -1458,11 +1986,15 @@ void DocumentEditor::updatePagination()
         emit pageLayoutChanged(m_cachedPageCount);
         emit cursorPositionUpdated();
     }
+    updatePageFields();
 }
 
 void DocumentEditor::stripPageBreakPadding()
 {
-    if (m_breakPadding.isEmpty() || m_applyingPadding)
+    if (m_applyingPadding)
+        return;
+    m_suppressPagePadding = true;
+    if (m_breakPadding.isEmpty())
         return;
     m_applyingPadding = true;
     QTextDocument* doc = document();
@@ -1483,6 +2015,7 @@ void DocumentEditor::stripPageBreakPadding()
 
 void DocumentEditor::applyPageBreakPadding()
 {
+    m_suppressPagePadding = false;
     adjustManualBreakPadding();
     updatePagination();
 }
@@ -1493,7 +2026,6 @@ void DocumentEditor::printDocument(QPrinter* printer)
         return;
     // Print at 100% zoom: the layout is modeled in logical 96-DPI
     // pixels and the per-page clips below use logical page geometry.
-    // Rendering at any other zoom would clip/scale the output.
     const qreal savedZoom = m_zoomLevel;
     if (!qFuzzyCompare(savedZoom, 1.0))
         setZoomLevel(1.0);
@@ -1505,16 +2037,45 @@ void DocumentEditor::printDocument(QPrinter* printer)
     // points (1/72").
     const qreal scale = 72.0 / 96.0;
     painter.scale(scale, scale);
-    const int pages = pageCount();
-    for (int i = 0; i < pages; ++i)
+    if (m_pages.isEmpty())
     {
+        PageGeometry g;
+        g.size = m_pageSize;
+        g.margins = m_pageMargins;
+        g.top = 0;
+        g.sectionIndex = 0;
+        g.pageNumber = 1;
+        m_pages.append(g);
+    }
+    const int totalPages = m_pages.last().pageNumber;
+    for (int i = 0; i < m_pages.size(); ++i)
+    {
+        const PageGeometry& geo = m_pages.at(i);
         if (i > 0)
             printer->newPage();
+        // Per-page layout so mixed-size/orientation sections print correctly.
+        {
+            const QSizeF ptSize(geo.size.width() * scale, geo.size.height() * scale);
+            const QMarginsF ptMargins(geo.margins.left() * scale,
+                geo.margins.top() * scale,
+                geo.margins.right() * scale,
+                geo.margins.bottom() * scale);
+            QPageLayout pl(QPageSize(ptSize, QPageSize::Point),
+                geo.size.width() > geo.size.height() ? QPageLayout::Landscape
+                                                     : QPageLayout::Portrait,
+                ptMargins,
+                QPageLayout::Point);
+            printer->setPageLayout(pl);
+        }
         painter.save();
-        painter.translate(0, -i * m_pageSize.height());
-        const QRectF clip(0, i * m_pageSize.height(), m_pageSize.width(), m_pageSize.height());
+        painter.translate(0, -geo.top);
+        const QRectF clip(0, geo.top, geo.size.width(), geo.size.height());
         document()->drawContents(&painter, clip);
         painter.restore();
+        if (!geo.blank)
+            drawHeaderFooterText(painter, geo, totalPages, 1.0);
+        else
+            drawHeaderFooterText(painter, geo, totalPages, 1.0);
     }
     painter.end();
     if (!qFuzzyCompare(savedZoom, 1.0))
@@ -1523,111 +2084,11 @@ void DocumentEditor::printDocument(QPrinter* printer)
 
 void DocumentEditor::adjustManualBreakPadding()
 {
-    if (m_applyingPadding)
+    // Padding is computed and applied by the padded pagination walk in
+    // updatePagination(); this entry point is kept for existing callers.
+    if (m_applyingPadding || m_suppressPagePadding)
         return;
-    QTextDocument* doc = document();
-    if (!doc || m_pageSize.height() <= 0)
-        return;
-
-    // Start from unpadded metrics so user top margins are recovered exactly.
-    stripPageBreakPadding();
-
-    const qreal pageH = displayPageHeight();
-    const QMarginsF scaledMargins = displayPageMargins();
-    const qreal top = scaledMargins.top();
-    const qreal bottom = scaledMargins.bottom();
-    auto* layout = doc->documentLayout();
-    if (!layout)
-        return;
-
-    // Compute the page each manual-break block belongs to and the natural
-    // (unpadded) Y of its unit start.
-    struct BreakTarget
-    {
-        int blockNumber;
-        qreal naturalY;
-        int assignedPage;
-    };
-    QVector<BreakTarget> targets;
-    int page = 0;
-    qreal y = top;
-    bool firstUnit = true;
-
-    QTextFrame* root = doc->rootFrame();
-    bool prevFlagged = false;
-    for (QTextFrame::iterator it = root->begin(); !it.atEnd(); ++it)
-    {
-        qreal unitHeight = 0;
-        int unitBlock = -1;
-        bool manualBreak = false;
-        if (QTextFrame* child = it.currentFrame())
-        {
-            unitHeight = layout->frameBoundingRect(child).height() +
-                child->frameFormat().topMargin() + child->frameFormat().bottomMargin();
-            const QTextBlock first = child->firstCursorPosition().block();
-            unitBlock = first.isValid() ? first.blockNumber() : -1;
-            prevFlagged = false;
-        }
-        else
-        {
-            const QTextBlock block = it.currentBlock();
-            if (!block.isValid())
-                continue;
-            const QTextBlockFormat bf = block.blockFormat();
-            unitHeight =
-                bf.topMargin() + layout->blockBoundingRect(block).height() + bf.bottomMargin();
-            unitBlock = block.blockNumber();
-            const bool flagged = bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore;
-            manualBreak = flagged && !prevFlagged;
-            prevFlagged = flagged;
-        }
-        if (unitBlock < 0)
-            continue;
-
-        if (!firstUnit)
-        {
-            const qreal bottomOfPage = (page + 1) * pageH - bottom;
-            const bool overflow = y + unitHeight > bottomOfPage;
-            if (manualBreak || overflow)
-            {
-                ++page;
-                while (y > (page + 1) * pageH - bottom)
-                    ++page;
-            }
-        }
-        firstUnit = false;
-
-        if (manualBreak)
-            targets.append({unitBlock, y, page});
-        y += unitHeight;
-    }
-
-    if (targets.isEmpty())
-        return;
-
-    // Apply all needed padding as one coalesced change.
-    m_applyingPadding = true;
-    QTextCursor editCursor(doc);
-    editCursor.beginEditBlock();
-    QMap<int, qreal> applied;
-    for (const BreakTarget& t : targets)
-    {
-        const qreal targetY = t.assignedPage * pageH + top;
-        const qreal extra = targetY - t.naturalY;
-        if (extra <= 0.5)
-            continue;
-        const QTextBlock block = doc->findBlockByNumber(t.blockNumber);
-        if (!block.isValid())
-            continue;
-        QTextBlockFormat fmt = block.blockFormat();
-        fmt.setTopMargin(fmt.topMargin() + extra);
-        QTextCursor cursor(block);
-        cursor.setBlockFormat(fmt);
-        applied.insert(t.blockNumber, extra);
-    }
-    editCursor.endEditBlock();
-    m_applyingPadding = false;
-    m_breakPadding = applied;
+    updatePagination();
 }
 
 // ============================================================
@@ -1676,7 +2137,11 @@ void DocumentEditor::applyPageBackground()
 // light/colored formatting is preserved.
 void DocumentEditor::ensureDefaultTextColor(const QColor& text)
 {
-    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next())
+    QTextDocument* doc = document();
+    const QColor defaultFg = textColor(); // widget default for unformatted runs
+    QTextCursor cursor(doc);
+    cursor.beginEditBlock();
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next())
     {
         for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
         {
@@ -1684,14 +2149,16 @@ void DocumentEditor::ensureDefaultTextColor(const QColor& text)
             if (!fragment.isValid())
                 continue;
             QTextCharFormat fmt = fragment.charFormat();
-            const QBrush brush = fmt.foreground();
-            const QColor color = brush.color();
             const bool hasExplicit = fmt.hasProperty(QTextFormat::ForegroundBrush);
+            const QColor color = fmt.foreground().color();
             const bool isDark = color.isValid() && color.lightness() < 128;
+            if (!hasExplicit && text == defaultFg)
+                continue; // already renders in the default color
             if (!hasExplicit || isDark)
             {
+                if (hasExplicit && color == text)
+                    continue;
                 fmt.setForeground(text);
-                QTextCursor cursor(document());
                 cursor.setPosition(fragment.position());
                 cursor.setPosition(
                     fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
@@ -1699,6 +2166,7 @@ void DocumentEditor::ensureDefaultTextColor(const QColor& text)
             }
         }
     }
+    cursor.endEditBlock();
 }
 
 // ============================================================
@@ -1773,8 +2241,8 @@ bool DocumentEditor::insertMergedHtml(const QString& html)
                 fmt.setFontPointSize(destFmt.fontPointSize());
                 fmt.setForeground(destFmt.foreground());
                 tempCursor.setPosition(fragment.position());
-                tempCursor.setPosition(fragment.position() + fragment.length(),
-                    QTextCursor::KeepAnchor);
+                tempCursor.setPosition(
+                    fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
                 tempCursor.setCharFormat(fmt);
             }
         }
@@ -1945,6 +2413,9 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
     QString ext = fi.suffix().toLower();
 
     bool ok = false;
+    QVector<PageSection> loadedSections;
+    m_sections.clear();
+    m_hasPageFields = false;
     if (ext == QStringLiteral("xaml") || ext == QStringLiteral("dexml"))
     {
         QString xml = QString::fromUtf8(data);
@@ -1955,7 +2426,8 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
     }
     else if (ext == QStringLiteral("odt"))
     {
-        ok = OdtConverter::loadFromOdt(data, &tempDoc, m_pageMargins, m_pageBackground);
+        ok = OdtConverter::loadFromOdt(
+            data, &tempDoc, m_pageMargins, m_pageBackground, &loadedSections);
         if (!ok && errorDetail)
             *errorDetail = tr("The file could not be opened as an OpenDocument (.odt) document.");
     }
@@ -1967,7 +2439,8 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
     }
     else if (ext == QStringLiteral("docx"))
     {
-        ok = DocxConverter::loadFromDocx(data, &tempDoc, m_pageMargins, m_pageBackground);
+        ok = DocxConverter::loadFromDocx(
+            data, &tempDoc, m_pageMargins, m_pageBackground, &loadedSections);
         if (!ok && errorDetail)
             *errorDetail = tr("The file could not be opened as a Word (.docx) document.");
     }
@@ -2028,6 +2501,20 @@ bool DocumentEditor::loadFromFile(const QString& filename, QString* errorDetail)
 
     // Success: apply the fully-loaded temporary document to the live document.
     restoreDocument(&tempDoc);
+    if (!loadedSections.isEmpty())
+        setSections(loadedSections);
+    {
+        // Detect page-number fields once (updatePageFields maintains them).
+        for (QTextBlock b = document()->begin(); b.isValid() && !m_hasPageFields; b = b.next())
+            for (auto it = b.begin(); !it.atEnd(); ++it)
+                if (it.fragment().charFormat().property(kPageFieldProperty).isValid())
+                {
+                    m_hasPageFields = true;
+                    break;
+                }
+        if (m_hasPageFields)
+            updatePagination();
+    }
 
     setDocumentName(filename);
     m_fileChanged = false;
@@ -2048,7 +2535,25 @@ void DocumentEditor::restoreDocument(const QTextDocument* source)
     cursor.select(QTextCursor::Document);
     cursor.removeSelectedText();
     copyImageResourcesFromFrame(source->rootFrame(), source, doc);
+    // Suppress the textChanged handler (ensureDefaultTextColor walks every
+    // fragment; running it mid-insert on a widget-attached document is
+    // quadratic in layout invalidation). Applied once after the insert.
+    const bool wasApplying = m_applyingTextColor;
+    m_applyingTextColor = true;
     cursor.insertFragment(QTextDocumentFragment(source));
+    m_applyingTextColor = wasApplying;
+    if (!m_darkMode)
+    {
+        // Light theme: fragments without an explicit foreground already
+        // render in the document default color (black), so the walk in
+        // ensureDefaultTextColor is a no-op -- skip it entirely.
+    }
+    else
+    {
+        m_applyingTextColor = true;
+        ensureDefaultTextColor(QColor(230, 230, 230));
+        m_applyingTextColor = wasApplying;
+    }
 
     // Page margins live on the root frame's format; page size and document
     // margin alone don't round-trip them, so copy the root frame too.
@@ -2057,8 +2562,10 @@ void DocumentEditor::restoreDocument(const QTextDocument* source)
     // below rewrites the root-frame margins from m_pageMargins (scaled by
     // zoom), so without this it would clobber the loaded margins.
     const QTextFrameFormat sourceFmt = source->rootFrame()->frameFormat();
-    m_pageMargins = QMarginsF(sourceFmt.leftMargin(), sourceFmt.topMargin(),
-        sourceFmt.rightMargin(), sourceFmt.bottomMargin());
+    m_pageMargins = QMarginsF(sourceFmt.leftMargin(),
+        sourceFmt.topMargin(),
+        sourceFmt.rightMargin(),
+        sourceFmt.bottomMargin());
     if (pageSize.width() > 0 && pageSize.height() > 0)
         m_pageSize = pageSize;
     doc->setPageSize(m_pageSize);
@@ -2136,7 +2643,10 @@ bool DocumentEditor::saveToFile(
     }
     else if (ext == QStringLiteral("odt"))
     {
-        payload = OdtConverter::saveToOdt(document(), m_pageMargins, m_pageBackground);
+        {
+            const QVector<PageSection> eff = effectiveSections();
+            payload = OdtConverter::saveToOdt(document(), m_pageMargins, m_pageBackground, &eff);
+        }
     }
     else if (ext == QStringLiteral("html") || ext == QStringLiteral("htm"))
     {
@@ -2149,7 +2659,10 @@ bool DocumentEditor::saveToFile(
     }
     else if (ext == QStringLiteral("docx"))
     {
-        payload = DocxConverter::saveToDocx(document(), m_pageMargins, m_pageBackground);
+        {
+            const QVector<PageSection> eff = effectiveSections();
+            payload = DocxConverter::saveToDocx(document(), m_pageMargins, m_pageBackground, &eff);
+        }
     }
     else if (ext == QStringLiteral("rtf"))
     {

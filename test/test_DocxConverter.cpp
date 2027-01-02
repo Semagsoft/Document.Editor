@@ -876,6 +876,44 @@ private slots:
         const QTextCharFormat link = fmtOf(&doc2, QStringLiteral("LinkText"));
         QCOMPARE(link.anchorHref(), QStringLiteral("https://example.com/"));
     }
+
+    void testMultiSectionFixture()
+    {
+        QFile file(QStringLiteral(DOCX_FIXTURE_DIR) + QStringLiteral("/sections.docx"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QTextDocument doc2;
+        QMarginsF margins;
+        QColor bg;
+        QVector<PageSection> sections;
+        QVERIFY(DocxConverter::loadFromDocx(file.readAll(), &doc2, margins, bg, &sections));
+        QCOMPARE(sections.size(), 2);
+        // Section 1: landscape, 0.5in margins (720 twips = 48px).
+        QVERIFY(sections.at(0).pageSize.width() > sections.at(0).pageSize.height());
+        QCOMPARE(sections.at(0).margins.top(), 48.0);
+        QVERIFY(sections.at(0).header != nullptr);
+        QVERIFY(sections.at(0).header->toPlainText().contains(QStringLiteral("MyHeader")));
+        // Section 2 starts at block 1, portrait, numbering restart.
+        QCOMPARE(sections.at(1).startBlock, 1);
+        QVERIFY(sections.at(1).pageSize.height() > sections.at(1).pageSize.width());
+        QCOMPARE(sections.at(1).pageNumberStart, 5);
+        QCOMPARE(sections.at(1).pageNumberFormat, QStringLiteral("lowerRoman"));
+        QVERIFY(sections.at(1).footer != nullptr);
+        QVERIFY(sections.at(1).footer->toPlainText().contains(QStringLiteral("MyFooter")));
+
+        // Round-trip through the writer preserves sections + headers.
+        const QByteArray saved = DocxConverter::saveToDocx(&doc2, margins, bg, &sections);
+        QVERIFY(!saved.isEmpty());
+        QTextDocument doc3;
+        QMarginsF m3;
+        QColor bg3;
+        QVector<PageSection> sections3;
+        QVERIFY(DocxConverter::loadFromDocx(saved, &doc3, m3, bg3, &sections3));
+        QCOMPARE(sections3.size(), 2);
+        QVERIFY(sections3.at(0).pageSize.width() > sections3.at(0).pageSize.height());
+        QVERIFY(sections3.at(0).header != nullptr);
+        QVERIFY(sections3.at(0).header->toPlainText().contains(QStringLiteral("MyHeader")));
+        QVERIFY(doc3.toPlainText().contains(QStringLiteral("SectionTwo")));
+    }
 };
 
 QTEST_MAIN(TestDocxConverter)

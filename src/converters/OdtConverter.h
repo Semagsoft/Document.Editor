@@ -25,6 +25,9 @@
 #include <QColor>
 #include <QMarginsF>
 #include <QString>
+#include <QVector>
+
+#include "PageSetup.h"
 #include <QTextDocument>
 
 class OdtConverter
@@ -33,8 +36,10 @@ public:
     static bool loadFromOdt(const QByteArray& zipData,
         QTextDocument* doc,
         QMarginsF& outMargins,
-        QColor& outPageBackground);
+        QColor& outPageBackground,
+        QVector<PageSection>* outSections = nullptr);
     static QByteArray saveToOdt(const QTextDocument* doc,
         const QMarginsF& margins,
-        const QColor& pageBackground = QColor());
+        const QColor& pageBackground = QColor(),
+        const QVector<PageSection>* sections = nullptr);
 };

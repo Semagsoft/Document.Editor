@@ -120,6 +120,7 @@ set(HEADERS
     converters/DocxTableParser.h
     converters/DocxXmlUtils.h
     converters/OdtConverter.h
+    converters/PageSetup.h
     plugins/IPlugin.h
     plugins/PluginManager.h
     plugins/PluginContext.h

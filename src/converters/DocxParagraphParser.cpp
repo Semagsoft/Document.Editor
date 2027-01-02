@@ -22,9 +22,12 @@
 
 #include "DocxXmlUtils.h"
 
+#include <QBuffer>
+#include <QCryptographicHash>
 #include <QFileInfo>
 #include <QFont>
 #include <QImage>
+#include <QImageReader>
 #include <QSet>
 #include <QTextFormat>
 #include <QTextImageFormat>
@@ -264,6 +267,10 @@ static PPrResult readPPr(QXmlStreamReader& r)
             else if (!hanging.isEmpty())
                 res.blockFmt.setTextIndent(-twipToPx(hanging.toInt()));
         }
+        else if (n == QLatin1String("sectPr"))
+        {
+            res.sectionPrXml = serializeElementXml(r);
+        }
         else if (n == QLatin1String("numPr"))
         {
             while (r.readNext() != QXmlStreamReader::Invalid)
@@ -451,6 +458,18 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
     QVector<RunFragment> fragments;
     QTextCharFormat currentFmt = baseCharFmt;
     QString currentHref = initialHref;
+    // Field state: between fldChar begin/separate the instruction is
+    // captured; result runs until fldChar end are tagged as PAGE/NUMPAGES.
+    QString fieldKind; // "PAGE", "NUMPAGES", or empty
+    bool inFieldResult = false;
+    auto fieldKindForInstr = [](const QString& instr) {
+        const QString up = instr.toUpper();
+        if (up.contains(QStringLiteral("NUMPAGES")))
+            return QStringLiteral("NUMPAGES");
+        if (up.contains(QStringLiteral("PAGE")))
+            return QStringLiteral("PAGE");
+        return QString {};
+    };
 
     while (r.readNext() != QXmlStreamReader::Invalid)
     {
@@ -469,12 +488,47 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
             currentHref.clear();
             continue;
         }
+        if (r.isEndElement() && r.namespaceUri() == NS_W &&
+            r.name().toString() == QLatin1String("fldSimple"))
+        {
+            fieldKind.clear();
+            inFieldResult = false;
+            continue;
+        }
         if (!r.isStartElement())
             continue;
         QString ns = r.namespaceUri().toString();
         QString n = r.name().toString();
 
-        if (ns == NS_W && n == QLatin1String("hyperlink"))
+        if (ns == NS_W && n == QLatin1String("fldChar"))
+        {
+            const QString ft = r.attributes().value(QLatin1String("w:fldCharType")).toString();
+            if (ft == QLatin1String("begin"))
+            {
+                fieldKind.clear();
+                inFieldResult = false;
+            }
+            else if (ft == QLatin1String("separate"))
+            {
+                inFieldResult = true;
+            }
+            else if (ft == QLatin1String("end"))
+            {
+                fieldKind.clear();
+                inFieldResult = false;
+            }
+        }
+        else if (ns == NS_W && n == QLatin1String("instrText"))
+        {
+            fieldKind = fieldKindForInstr(r.readElementText());
+        }
+        else if (ns == NS_W && n == QLatin1String("fldSimple"))
+        {
+            fieldKind =
+                fieldKindForInstr(r.attributes().value(QLatin1String("w:instr")).toString());
+            inFieldResult = true;
+        }
+        else if (ns == NS_W && n == QLatin1String("hyperlink"))
         {
             QString relId = r.attributes().value(QLatin1String("r:id")).toString();
             currentHref = hyperlinkTargets.value(relId);
@@ -504,6 +558,8 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
             RunFragment f;
             f.text = r.readElementText();
             f.charFmt = currentFmt;
+            if (inFieldResult && !fieldKind.isEmpty())
+                f.charFmt.setProperty(kPageFieldProperty, fieldKind);
             if (!currentHref.isEmpty())
             {
                 f.charFmt.setAnchor(true);
@@ -604,7 +660,6 @@ QVector<RunFragment> collectRuns(QXmlStreamReader& r,
 
 void insertRunsIntoCursor(QTextCursor& cursor, const QVector<RunFragment>& runs, QTextDocument* doc)
 {
-    static quint64 s_embeddedImageSeq = 0;
     for (const RunFragment& rf : runs)
     {
         if (rf.isPageBreak)
@@ -627,14 +682,25 @@ void insertRunsIntoCursor(QTextCursor& cursor, const QVector<RunFragment>& runs,
         }
         else if (rf.isImage)
         {
-            QImage img;
-            if (img.loadFromData(rf.imageData))
+            // Validate cheaply from the header only, register the raw bytes
+            // (Qt decodes lazily at paint/layout), and dedup by content hash
+            // so repeated references share one resource instead of storing
+            // and decoding identical images per occurrence.
+            QByteArray probeData = rf.imageData; // COW share, no deep copy
+            QBuffer probe(&probeData);
+            QImageReader reader(&probe);
+            if (probe.open(QIODevice::ReadOnly) && reader.canRead())
             {
                 QString ext = QFileInfo(rf.imageFileName).suffix().toLower();
+                const QString hash = QString::fromLatin1(
+                    QCryptographicHash::hash(rf.imageData, QCryptographicHash::Sha1)
+                        .toHex()
+                        .left(16));
                 QString name = QStringLiteral("docx_embed_%1.%2")
-                                   .arg(++s_embeddedImageSeq)
+                                   .arg(hash)
                                    .arg(ext.isEmpty() ? QStringLiteral("png") : ext);
-                doc->addResource(QTextDocument::ImageResource, QUrl(name), img);
+                if (!doc->resource(QTextDocument::ImageResource, QUrl(name)).isValid())
+                    doc->addResource(QTextDocument::ImageResource, QUrl(name), rf.imageData);
                 QTextImageFormat imgFmt;
                 imgFmt.setName(name);
                 if (rf.imageWidth > 0)
@@ -685,6 +751,7 @@ ParaBuffer parseParagraph(QXmlStreamReader& r,
         applyPPrXml(merged, s.pPrXml);
     if (haveDirect)
         overlayPPr(merged, direct);
+    pb.sectionPrXml = direct.sectionPrXml;
     pb.numId = merged.numId;
     pb.ilvl = merged.ilvl;
     pb.blockFmt = merged.blockFmt;

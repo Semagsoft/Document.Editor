@@ -197,26 +197,8 @@ void ExportService::exportPdf()
     printer.setOutputFormat(QPrinter::PdfFormat);
     printer.setOutputFileName(path);
 
-    // Match the printer layout to the document's page size and margins so the
-    // rendered output lines up with what the user sees on screen.
-    const qreal pageW = editor->pageWidth();
-    const qreal pageH = editor->pageHeight();
-    if (pageW > 0 && pageH > 0)
-    {
-        // The on-screen document is modeled in 96-DPI pixels; QPrinter works in
-        // points (1/72"). Convert so an 8.5"x11" page exports at Letter size.
-        const qreal pxToPt = 72.0 / 96.0;
-        const QMarginsF m = editor->pageMargins();
-        const QMarginsF marginsPt(
-            m.left() * pxToPt, m.top() * pxToPt, m.right() * pxToPt, m.bottom() * pxToPt);
-        const bool landscape = pageW > pageH;
-        QPageLayout layout(QPageSize(QSizeF(pageW * pxToPt, pageH * pxToPt), QPageSize::Point),
-            landscape ? QPageLayout::Landscape : QPageLayout::Portrait,
-            marginsPt,
-            QPageLayout::Point);
-        printer.setPageLayout(layout);
-    }
-
+    // printDocument() sets the printer page layout per page (sections may
+    // have differing sizes/orientations), matching the editor pagination.
     // Per-page printing keeps the PDF pagination identical to the editor's
     // (QTextDocument::print() repaginates in printer units and disagrees).
     editor->printDocument(&printer);
@@ -325,18 +307,33 @@ QPixmap ExportService::renderDocumentImage(DocumentEditor* editor)
     if (pageCount < 1)
         pageCount = 1;
 
+    // Variable per-section page sizes: the pixmap spans the widest sheet
+    // and the full stacked height from the computed page geometries.
+    const auto geos = editor->pagesGeometry();
+    const qreal zoom = editor->zoomLevel() > 0 ? editor->zoomLevel() : 1.0;
+    int totalH = pageH * pageCount;
+    if (!geos.isEmpty())
+    {
+        int maxW = 0;
+        for (const PageGeometry& g : geos)
+            maxW = qMax(maxW, qRound(g.size.width()));
+        if (maxW > 0)
+            pageW = maxW;
+        // Layout positions include per-page padding/gaps, so the painted
+        // height is last page top (logical) + its height.
+        if (!geos.isEmpty())
+            totalH = qRound(geos.last().top / zoom + geos.last().size.height());
+    }
+
     // Render every page stacked vertically so multi-page documents export
     // completely (drawContents only paints page one when the pixmap is
     // single-page sized).
-    QPixmap pixmap(pageW, pageH * pageCount);
+    QPixmap pixmap(pageW, totalH);
     if (pixmap.isNull())
         return pixmap;
     pixmap.fill(Qt::white);
+    (void)zoom;
 
-    // Inset the content by the configured page margins so the image matches
-    // print/PDF output.
-    // Manual-break padding stays applied: it positions break blocks at the
-    // tops of their sheets in document coordinates, matching the pixmap.
     QPainter painter(&pixmap);
     const QMarginsF margins = editor->pageMargins();
     const QTextFrameFormat frameFmt = doc->rootFrame()->frameFormat();

@@ -102,6 +102,7 @@ struct OdtStyleRegistry
     {
         QTextBlockFormat fmt;
         QString userStyle; // original style name (for heading detection)
+        QString masterName; // ODT master page this paragraph starts
     };
     struct ListStyle
     {
@@ -167,7 +168,7 @@ struct OdtStyleRegistry
         return name;
     }
 
-    QString paraKey(const QTextBlockFormat& bf) const
+    QString paraKey(const QTextBlockFormat& bf, const QString& masterName) const
     {
         QString k;
         k += QString::number(static_cast<int>(bf.alignment())) + QLatin1Char('|');
@@ -184,17 +185,19 @@ struct OdtStyleRegistry
         k += bf.background().color().name();
         k += QLatin1Char('|');
         k += bf.property(QTextFormat::UserProperty).toString();
+        k += QLatin1Char('|');
+        k += masterName;
         return k;
     }
 
-    QString paraStyleName(const QTextBlockFormat& bf)
+    QString paraStyleName(const QTextBlockFormat& bf, const QString& masterName = {})
     {
-        const QString key = paraKey(bf);
+        const QString key = paraKey(bf, masterName);
         auto it = paraNameByKey.find(key);
         if (it != paraNameByKey.end())
             return it.value();
         const QString name = QStringLiteral("P%1").arg(paraStyles.size() + 1);
-        paraStyles.append({bf, bf.property(QTextFormat::UserProperty).toString()});
+        paraStyles.append({bf, bf.property(QTextFormat::UserProperty).toString(), masterName});
         paraNameByKey.insert(key, name);
         return name;
     }
@@ -348,6 +351,7 @@ static QString writeOdtImage(QXmlStreamWriter& w,
 
 struct OdtWriteCtx
 {
+    QMap<int, QString> masterByStartBlock;
     const QTextDocument* doc = nullptr;
     OdtStyleRegistry* reg = nullptr;
     int imageCounter = 0;
@@ -410,7 +414,9 @@ static void writeParagraph(QXmlStreamWriter& w, const QTextBlock& block, OdtWrit
     {
         w.writeStartElement(NS_TEXT, QLatin1String("p"));
     }
-    w.writeAttribute(NS_TEXT, QLatin1String("style-name"), ctx.reg->paraStyleName(bf));
+    w.writeAttribute(NS_TEXT,
+        QLatin1String("style-name"),
+        ctx.reg->paraStyleName(bf, ctx.masterByStartBlock.value(block.blockNumber())));
     writeBlockRuns(w, block, ctx);
     w.writeEndElement();
 }
@@ -574,6 +580,9 @@ static void writeAutomaticStyles(QXmlStreamWriter& w,
         w.writeStartElement(NS_STYLE, QLatin1String("style"));
         w.writeAttribute(NS_STYLE, QLatin1String("name"), QStringLiteral("P%1").arg(i + 1));
         w.writeAttribute(NS_STYLE, QLatin1String("family"), QLatin1String("paragraph"));
+        if (!reg.paraStyles.at(i).masterName.isEmpty())
+            w.writeAttribute(
+                NS_STYLE, QLatin1String("master-page-name"), reg.paraStyles.at(i).masterName);
         w.writeStartElement(NS_STYLE, QLatin1String("paragraph-properties"));
         switch (bf.alignment())
         {
@@ -607,8 +616,12 @@ static void writeAutomaticStyles(QXmlStreamWriter& w,
                 QString::number(bf.lineHeight(), 'f', 1) + QLatin1Char('%'));
         else if (bf.lineHeightType() == QTextBlockFormat::FixedHeight && bf.lineHeight() > 0)
             w.writeAttribute(NS_FO, QLatin1String("line-height"), pxToCm(bf.lineHeight()));
-        if (bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore)
+        if ((bf.pageBreakPolicy() & QTextFormat::PageBreak_AlwaysBefore) ||
+            !reg.paraStyles.at(i).masterName.isEmpty())
             w.writeAttribute(NS_FO, QLatin1String("break-before"), QLatin1String("page"));
+        if (!reg.paraStyles.at(i).masterName.isEmpty())
+            w.writeAttribute(
+                NS_STYLE, QLatin1String("master-page-name"), reg.paraStyles.at(i).masterName);
         const QColor bbg = bf.background().color();
         if (bbg.isValid())
             w.writeAttribute(NS_FO, QLatin1String("background-color"), bbg.name());
@@ -717,9 +730,38 @@ static void writeAutomaticStyles(QXmlStreamWriter& w,
     w.writeEndElement(); // office:automatic-styles
 }
 
-QByteArray OdtConverter::saveToOdt(
-    const QTextDocument* doc, const QMarginsF& margins, const QColor& pageBackground)
+QByteArray OdtConverter::saveToOdt(const QTextDocument* doc,
+    const QMarginsF& margins,
+    const QColor& pageBackground,
+    const QVector<PageSection>* sections)
 {
+    // Effective sections and their master-page/layout names.
+    QVector<PageSection> effSections;
+    if (sections && !sections->isEmpty())
+        effSections = *sections;
+    else
+    {
+        PageSection single;
+        single.pageSize = doc->pageSize();
+        single.margins = margins;
+        effSections.append(single);
+    }
+    QStringList masterNames;
+    QMap<int, QString> masterByStartBlock;
+    {
+        QSet<QString> used;
+        for (int i = 0; i < effSections.size(); ++i)
+        {
+            QString name = effSections.at(i).masterName;
+            name.remove(QLatin1Char(' '));
+            if (name.isEmpty() || used.contains(name))
+                name = QStringLiteral("Master%1").arg(i + 1);
+            used.insert(name);
+            masterNames.append(name);
+            if (i > 0)
+                masterByStartBlock.insert(effSections.at(i).startBlock, name);
+        }
+    }
     QByteArray zipBuffer;
     mz_zip_archive zip;
     mz_zip_zero_struct(&zip);
@@ -745,6 +787,11 @@ QByteArray OdtConverter::saveToOdt(
         while (block.isValid())
         {
             reg.paraStyleName(block.blockFormat());
+            {
+                const QString mn = masterByStartBlock.value(block.blockNumber());
+                if (!mn.isEmpty())
+                    reg.paraStyleName(block.blockFormat(), mn);
+            }
             if (QTextList* list = block.textList())
                 reg.listStyleName(list);
             for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
@@ -784,7 +831,35 @@ QByteArray OdtConverter::saveToOdt(
         }
     }
 
+    // Register header/footer styles upfront (they are emitted into
+    // styles.xml, but their P/T styles live in content.xml automatic styles).
+    for (const PageSection& sec : effSections)
+    {
+        const std::shared_ptr<QTextDocument> hfs[] = {sec.header,
+            sec.footer,
+            sec.firstHeader,
+            sec.firstFooter,
+            sec.evenHeader,
+            sec.evenFooter};
+        for (const auto& hf : hfs)
+        {
+            if (!hf)
+                continue;
+            for (QTextBlock b = hf->begin(); b.isValid(); b = b.next())
+            {
+                reg.paraStyleName(b.blockFormat());
+                for (QTextBlock::iterator it = b.begin(); !it.atEnd(); ++it)
+                {
+                    const QTextCharFormat cf = it.fragment().charFormat();
+                    if (!cf.isImageFormat())
+                        reg.textStyleName(cf);
+                }
+            }
+        }
+    }
+
     OdtWriteCtx ctx;
+    ctx.masterByStartBlock = masterByStartBlock;
     ctx.doc = doc;
     ctx.reg = &reg;
 
@@ -899,26 +974,54 @@ QByteArray OdtConverter::saveToOdt(
         w.writeEndElement(); // office:styles
 
         w.writeStartElement(NS_OFFICE, QLatin1String("automatic-styles"));
-        w.writeStartElement(NS_STYLE, QLatin1String("page-layout"));
-        w.writeAttribute(NS_STYLE, QLatin1String("name"), QLatin1String("Report"));
-        w.writeStartElement(NS_STYLE, QLatin1String("page-layout-properties"));
-        w.writeAttribute(NS_FO, QLatin1String("page-width"), pxToCm(doc->pageSize().width()));
-        w.writeAttribute(NS_FO, QLatin1String("page-height"), pxToCm(doc->pageSize().height()));
-        w.writeAttribute(NS_FO, QLatin1String("margin-top"), pxToCm(margins.top()));
-        w.writeAttribute(NS_FO, QLatin1String("margin-bottom"), pxToCm(margins.bottom()));
-        w.writeAttribute(NS_FO, QLatin1String("margin-left"), pxToCm(margins.left()));
-        w.writeAttribute(NS_FO, QLatin1String("margin-right"), pxToCm(margins.right()));
-        if (pageBackground.isValid() && pageBackground != QColor(Qt::white))
-            w.writeAttribute(NS_FO, QLatin1String("background-color"), pageBackground.name());
-        w.writeEndElement();
-        w.writeEndElement();
+        for (int i = 0; i < effSections.size(); ++i)
+        {
+            const PageSection& sec = effSections.at(i);
+            w.writeStartElement(NS_STYLE, QLatin1String("page-layout"));
+            w.writeAttribute(
+                NS_STYLE, QLatin1String("name"), QStringLiteral("Layout%1").arg(i + 1));
+            w.writeStartElement(NS_STYLE, QLatin1String("page-layout-properties"));
+            w.writeAttribute(NS_FO, QLatin1String("page-width"), pxToCm(sec.pageSize.width()));
+            w.writeAttribute(NS_FO, QLatin1String("page-height"), pxToCm(sec.pageSize.height()));
+            w.writeAttribute(NS_FO, QLatin1String("margin-top"), pxToCm(sec.margins.top()));
+            w.writeAttribute(NS_FO, QLatin1String("margin-bottom"), pxToCm(sec.margins.bottom()));
+            w.writeAttribute(NS_FO, QLatin1String("margin-left"), pxToCm(sec.margins.left()));
+            w.writeAttribute(NS_FO, QLatin1String("margin-right"), pxToCm(sec.margins.right()));
+            if (pageBackground.isValid() && pageBackground != QColor(Qt::white) &&
+                i == effSections.size() - 1)
+                w.writeAttribute(NS_FO, QLatin1String("background-color"), pageBackground.name());
+            w.writeEndElement();
+            w.writeEndElement();
+        }
         w.writeEndElement(); // automatic-styles
 
         w.writeStartElement(NS_OFFICE, QLatin1String("master-styles"));
-        w.writeStartElement(NS_STYLE, QLatin1String("master-page"));
-        w.writeAttribute(NS_STYLE, QLatin1String("name"), QLatin1String("Default"));
-        w.writeAttribute(NS_STYLE, QLatin1String("page-layout-name"), QLatin1String("Report"));
-        w.writeEndElement();
+        for (int i = 0; i < effSections.size(); ++i)
+        {
+            const PageSection& sec = effSections.at(i);
+            w.writeStartElement(NS_STYLE, QLatin1String("master-page"));
+            w.writeAttribute(NS_STYLE, QLatin1String("name"), masterNames.at(i));
+            w.writeAttribute(
+                NS_STYLE, QLatin1String("page-layout-name"), QStringLiteral("Layout%1").arg(i + 1));
+            auto writeHf = [&](const std::shared_ptr<QTextDocument>& hfDoc, const char* elem) {
+                if (!hfDoc)
+                    return;
+                w.writeStartElement(NS_STYLE, QLatin1String(elem));
+                if (hfDoc->blockCount() == 0)
+                {
+                    w.writeStartElement(NS_TEXT, QLatin1String("p"));
+                    w.writeEndElement();
+                }
+                for (QTextBlock b = hfDoc->begin(); b.isValid(); b = b.next())
+                    writeParagraph(w, b, ctx);
+                w.writeEndElement();
+            };
+            writeHf(sec.header, "header");
+            writeHf(sec.footer, "footer");
+            writeHf(sec.evenHeader, "header-left");
+            writeHf(sec.evenFooter, "footer-left");
+            w.writeEndElement(); // master-page
+        }
         w.writeEndElement(); // master-styles
 
         w.writeEndElement(); // office:document-styles

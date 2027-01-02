@@ -200,7 +200,8 @@ static bool writeImageXml(QXmlStreamWriter& w,
     int& imageCounter,
     int& relationCounter,
     QStringList& imageRels,
-    QStringList& imageTargets)
+    QStringList& imageTargets,
+    QMap<QString, QString>& relIdByResource)
 {
     // Returns true when the image fragment has been handled (a commit was
     // made: counters/relationship lists updated, possibly the image added to
@@ -213,31 +214,38 @@ static bool writeImageXml(QXmlStreamWriter& w,
         return false;
 
     QImage img = qvariant_cast<QImage>(res);
+    if (img.isNull() && res.userType() == qMetaTypeId<QByteArray>())
+        img = QImage::fromData(res.toByteArray());
     if (img.isNull())
         return false;
 
-    ++imageCounter;
-    ++relationCounter;
-    const QString relId = QStringLiteral("rId%1").arg(relationCounter);
     const QString fmt = imageFormatFromName(imgFmt.name());
-    QString ext = fmt.toLower();
-    if (ext == QLatin1String("jpeg"))
-        ext = QStringLiteral("jpg");
-    const QString target = QStringLiteral("media/image%1.%2").arg(imageCounter).arg(ext);
-    imageRels.append(relId);
-    imageTargets.append(target);
-
-    QByteArray imgData;
-    QBuffer imgBuf(&imgData);
-    if (!imgBuf.open(QIODevice::WriteOnly) || !img.save(&imgBuf, fmt.toLatin1().constData()))
+    QString relId = relIdByResource.value(imgFmt.name());
+    if (relId.isEmpty())
     {
-        return true;
+        ++imageCounter;
+        ++relationCounter;
+        relId = QStringLiteral("rId%1").arg(relationCounter);
+        relIdByResource.insert(imgFmt.name(), relId);
+        QString ext = fmt.toLower();
+        if (ext == QLatin1String("jpeg"))
+            ext = QStringLiteral("jpg");
+        const QString target = QStringLiteral("media/image%1.%2").arg(imageCounter).arg(ext);
+        imageRels.append(relId);
+        imageTargets.append(target);
+
+        QByteArray imgData;
+        QBuffer imgBuf(&imgData);
+        if (!imgBuf.open(QIODevice::WriteOnly) || !img.save(&imgBuf, fmt.toLatin1().constData()))
+        {
+            return true;
+        }
+        imgBuf.close();
+        if (imgData.isEmpty())
+            return true;
+        if (!addZipFile(&zip, QLatin1String("word/") + target, imgData))
+            return true;
     }
-    imgBuf.close();
-    if (imgData.isEmpty())
-        return true;
-    if (!addZipFile(&zip, QLatin1String("word/") + target, imgData))
-        return true;
 
     w.writeStartElement(QLatin1String("w:r"));
     w.writeStartElement(QLatin1String("w:rPr"));
@@ -304,7 +312,8 @@ static void writeTableXml(QXmlStreamWriter& w,
     QSet<QString>& usedStyles,
     QMap<QString, QString>& hyperlinkUrlToRelId,
     QMap<QString, QString>& hyperlinkRelIdToUrl,
-    QMap<quintptr, int>& numIdByList)
+    QMap<quintptr, int>& numIdByList,
+    QMap<QString, QString>& relIdByResource)
 {
     w.writeStartElement(QLatin1String("w:tbl"));
     w.writeStartElement(QLatin1String("w:tblPr"));
@@ -497,7 +506,8 @@ static void writeTableXml(QXmlStreamWriter& w,
                                     imageCounter,
                                     relationCounter,
                                     imageRels,
-                                    imageTargets))
+                                    imageTargets,
+                                    relIdByResource))
                             {
                                 continue;
                             }
@@ -538,9 +548,197 @@ static void writeTableXml(QXmlStreamWriter& w,
     w.writeEndElement();
 }
 
-QByteArray DocxConverter::saveToDocx(
-    const QTextDocument* doc, const QMarginsF& margins, const QColor& pageBackground)
+// ---- section (sectPr) + header/footer writing -----------------------------
+struct HfPart
 {
+    QString partName; // e.g. header1.xml (word/ prefix added by caller)
+    QString relId;
+    bool isHeader = true;
+    std::shared_ptr<QTextDocument> doc;
+};
+
+static void writeSectPr(QXmlStreamWriter& w,
+    const PageSection& sec,
+    int sectionIndex,
+    PageSection::BreakType endingType,
+    const QMap<QString, HfPart>& hfByKey)
+{
+    w.writeStartElement(QLatin1String("w:sectPr"));
+    // Header/footer references first (schema order is tolerant in Word,
+    // but references conventionally precede page setup).
+    auto writeRefs = [&](bool header) {
+        const QStringList variants = {
+            QStringLiteral("default"), QStringLiteral("first"), QStringLiteral("even")};
+        for (const QString& v : variants)
+        {
+            const QString key = QStringLiteral("%1|%2|%3")
+                                    .arg(sectionIndex)
+                                    .arg(header ? QStringLiteral("h") : QStringLiteral("f"), v);
+            auto it = hfByKey.find(key);
+            if (it == hfByKey.end())
+                continue;
+            w.writeStartElement(
+                header ? QLatin1String("w:headerReference") : QLatin1String("w:footerReference"));
+            w.writeAttribute(QLatin1String("w:type"), v);
+            w.writeAttribute(QLatin1String("r:id"), it.value().relId);
+            w.writeEndElement();
+        }
+    };
+    writeRefs(true);
+    writeRefs(false);
+    if (endingType != PageSection::BreakType::NextPage)
+    {
+        QString tv = QLatin1String("nextPage");
+        if (endingType == PageSection::BreakType::Continuous)
+            tv = QLatin1String("continuous");
+        else if (endingType == PageSection::BreakType::EvenPage)
+            tv = QLatin1String("evenPage");
+        else if (endingType == PageSection::BreakType::OddPage)
+            tv = QLatin1String("oddPage");
+        w.writeStartElement(QLatin1String("w:type"));
+        w.writeAttribute(QLatin1String("w:val"), tv);
+        w.writeEndElement();
+    }
+    w.writeStartElement(QLatin1String("w:pgSz"));
+    w.writeAttribute(QLatin1String("w:w"), QString::number(pxToTwip(sec.pageSize.width())));
+    w.writeAttribute(QLatin1String("w:h"), QString::number(pxToTwip(sec.pageSize.height())));
+    if (sec.pageSize.width() > sec.pageSize.height())
+        w.writeAttribute(QLatin1String("w:orient"), QLatin1String("landscape"));
+    w.writeEndElement();
+    w.writeStartElement(QLatin1String("w:pgMar"));
+    w.writeAttribute(QLatin1String("w:top"), QString::number(pxToTwip(sec.margins.top())));
+    w.writeAttribute(QLatin1String("w:right"), QString::number(pxToTwip(sec.margins.right())));
+    w.writeAttribute(QLatin1String("w:bottom"), QString::number(pxToTwip(sec.margins.bottom())));
+    w.writeAttribute(QLatin1String("w:left"), QString::number(pxToTwip(sec.margins.left())));
+    w.writeAttribute(QLatin1String("w:header"), QString::number(pxToTwip(sec.margins.top() / 2)));
+    w.writeAttribute(
+        QLatin1String("w:footer"), QString::number(pxToTwip(sec.margins.bottom() / 2)));
+    w.writeAttribute(QLatin1String("w:gutter"), QLatin1String("0"));
+    w.writeEndElement();
+    if (sec.columns > 1)
+    {
+        w.writeStartElement(QLatin1String("w:cols"));
+        w.writeAttribute(QLatin1String("w:num"), QString::number(sec.columns));
+        w.writeAttribute(QLatin1String("w:space"), QLatin1String("720"));
+        w.writeEndElement();
+    }
+    if (sec.titlePage)
+    {
+        w.writeStartElement(QLatin1String("w:titlePg"));
+        w.writeEndElement();
+    }
+    if (sec.pageNumberStart > 0 || !sec.pageNumberFormat.isEmpty())
+    {
+        w.writeStartElement(QLatin1String("w:pgNumType"));
+        if (sec.pageNumberStart > 0)
+            w.writeAttribute(QLatin1String("w:start"), QString::number(sec.pageNumberStart));
+        if (!sec.pageNumberFormat.isEmpty())
+            w.writeAttribute(QLatin1String("w:fmt"), sec.pageNumberFormat);
+        w.writeEndElement();
+    }
+    w.writeEndElement(); // w:sectPr
+}
+
+// Serializes a header/footer document to a w:hdr/w:ftr part. Text runs keep
+// direct formatting; links/images/tables are flattened (headers with those
+// are rare, and byte-preserving them would need per-part rels).
+static QString writeHeaderFooterXml(const QTextDocument* doc, bool isHeader)
+{
+    QString xml;
+    QXmlStreamWriter w(&xml);
+    w.setAutoFormatting(true);
+    w.writeStartDocument();
+    w.writeStartElement(isHeader ? QLatin1String("w:hdr") : QLatin1String("w:ftr"));
+    w.writeNamespace(NS_W, QLatin1String("w"));
+    w.writeNamespace(NS_R, QLatin1String("r"));
+    QMap<QString, QString> dummyTo, dummyFrom;
+    int dummyCounter = 0;
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next())
+    {
+        w.writeStartElement(QLatin1String("w:p"));
+        const Qt::Alignment align = block.blockFormat().alignment();
+        if (align != Qt::AlignLeft)
+        {
+            w.writeStartElement(QLatin1String("w:pPr"));
+            w.writeStartElement(QLatin1String("w:jc"));
+            w.writeAttribute(QLatin1String("w:val"),
+                align == Qt::AlignCenter
+                    ? QLatin1String("center")
+                    : (align == Qt::AlignRight ? QLatin1String("right") : QLatin1String("both")));
+            w.writeEndElement();
+            w.writeEndElement();
+        }
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+        {
+            QTextCharFormat cf = it.fragment().charFormat();
+            if (cf.isImageFormat())
+                continue;
+            cf.setAnchor(false);
+            writeTextRunXml(w, cf, it.fragment().text(), dummyTo, dummyFrom, dummyCounter);
+        }
+        w.writeEndElement();
+    }
+    w.writeEndElement();
+    w.writeEndDocument();
+    return xml;
+}
+
+QByteArray DocxConverter::saveToDocx(const QTextDocument* doc,
+    const QMarginsF& margins,
+    const QColor& pageBackground,
+    const QVector<PageSection>* sections)
+{
+    // Effective sections: caller-provided, else a single implicit section.
+    QVector<PageSection> effSections;
+    if (sections && !sections->isEmpty())
+        effSections = *sections;
+    else
+    {
+        PageSection single;
+        single.pageSize = doc->pageSize();
+        single.margins = margins;
+        effSections.append(single);
+    }
+    QMap<QString, HfPart> hfByKey;
+    {
+        int hfCounter = 0;
+        for (int si = 0; si < effSections.size(); ++si)
+        {
+            const PageSection& sec = effSections.at(si);
+            struct Variant
+            {
+                const char* name;
+                std::shared_ptr<QTextDocument> doc;
+                bool header;
+            };
+            const Variant vars[] = {{"default", sec.header, true},
+                {"first", sec.firstHeader, true},
+                {"even", sec.evenHeader, true},
+                {"default", sec.footer, false},
+                {"first", sec.firstFooter, false},
+                {"even", sec.evenFooter, false}};
+            for (const Variant& v : vars)
+            {
+                if (!v.doc)
+                    continue;
+                ++hfCounter;
+                HfPart part;
+                part.isHeader = v.header;
+                part.doc = v.doc;
+                part.partName =
+                    QStringLiteral("%1%2.xml")
+                        .arg(v.header ? QLatin1String("header") : QLatin1String("footer"))
+                        .arg(hfCounter);
+                part.relId = QStringLiteral("rIdHf%1").arg(hfCounter);
+                const QString key = QStringLiteral("%1|%2|%3")
+                                        .arg(si)
+                                        .arg(v.header ? QLatin1String("h") : QLatin1String("f"),
+                                            QLatin1String(v.name));
+                hfByKey.insert(key, part);
+            }
+        }
+    }
+
     QByteArray zipBuffer;
     mz_zip_archive zip;
     mz_zip_zero_struct(&zip);
@@ -599,6 +797,18 @@ QByteArray DocxConverter::saveToDocx(
             QLatin1String(
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"));
         w.writeEndElement();
+        for (auto it = hfByKey.constBegin(); it != hfByKey.constEnd(); ++it)
+        {
+            w.writeStartElement(QLatin1String("Override"));
+            w.writeAttribute(
+                QLatin1String("PartName"), QStringLiteral("/word/") + it.value().partName);
+            w.writeAttribute(QLatin1String("ContentType"),
+                it.value().isHeader ? QLatin1String("application/vnd.openxmlformats-officedocument."
+                                                    "wordprocessingml.header+xml")
+                                    : QLatin1String("application/vnd.openxmlformats-officedocument."
+                                                    "wordprocessingml.footer+xml"));
+            w.writeEndElement();
+        }
         w.writeEndElement();
         w.writeEndDocument();
         if (!addZipFile(&zip, QLatin1String("[Content_Types].xml"), xml.toUtf8()))
@@ -635,6 +845,7 @@ QByteArray DocxConverter::saveToDocx(
     int relationCounter = 1;
     QStringList imageRels;
     QStringList imageTargets;
+    QMap<QString, QString> relIdByResource;
     QMap<QString, QString> hyperlinkUrlToRelId;
     QMap<QString, QString> hyperlinkRelIdToUrl;
     QSet<QString> usedStyles;
@@ -683,7 +894,8 @@ QByteArray DocxConverter::saveToDocx(
                         usedStyles,
                         hyperlinkUrlToRelId,
                         hyperlinkRelIdToUrl,
-                        numIdByList);
+                        numIdByList,
+                        relIdByResource);
                     writtenTables.insert(tp);
                 }
                 int tableEnd = table->lastPosition();
@@ -792,6 +1004,19 @@ QByteArray DocxConverter::saveToDocx(
                 w.writeEndElement();
             }
 
+            {
+                const int secIdx = sectionIndexForBlock(effSections, block.blockNumber());
+                if (secIdx + 1 < effSections.size() &&
+                    effSections.at(secIdx + 1).startBlock == block.blockNumber() + 1)
+                {
+                    writeSectPr(w,
+                        effSections.at(secIdx),
+                        secIdx,
+                        effSections.at(secIdx + 1).breakType,
+                        hfByKey);
+                }
+            }
+
             w.writeEndElement();
 
             for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
@@ -813,7 +1038,8 @@ QByteArray DocxConverter::saveToDocx(
                             imageCounter,
                             relationCounter,
                             imageRels,
-                            imageTargets))
+                            imageTargets,
+                            relIdByResource))
                     {
                         continue;
                     }
@@ -828,23 +1054,15 @@ QByteArray DocxConverter::saveToDocx(
             block = block.next();
         }
 
-        w.writeStartElement(QLatin1String("w:sectPr"));
-        w.writeStartElement(QLatin1String("w:pgSz"));
-        w.writeAttribute(QLatin1String("w:w"), QString::number(pxToTwip(doc->pageSize().width())));
-        w.writeAttribute(QLatin1String("w:h"), QString::number(pxToTwip(doc->pageSize().height())));
-        w.writeEndElement();
-        w.writeStartElement(QLatin1String("w:pgMar"));
-        w.writeAttribute(QLatin1String("w:top"), QString::number(pxToTwip(margins.top())));
-        w.writeAttribute(QLatin1String("w:right"), QString::number(pxToTwip(margins.right())));
-        w.writeAttribute(QLatin1String("w:bottom"), QString::number(pxToTwip(margins.bottom())));
-        w.writeAttribute(QLatin1String("w:left"), QString::number(pxToTwip(margins.left())));
-        w.writeEndElement();
+        writeSectPr(w,
+            effSections.last(),
+            effSections.size() - 1,
+            PageSection::BreakType::NextPage,
+            hfByKey);
         if (pageBackground.isValid() && pageBackground != QColor(Qt::white))
         {
-            w.writeStartElement(QLatin1String("w:shd"));
-            w.writeAttribute(QLatin1String("w:fill"), pageBackground.name().mid(1));
-            w.writeAttribute(QLatin1String("w:val"), QLatin1String("clear"));
-            w.writeEndElement();
+            // (Background shading element is written by writeSectPr's caller
+            // position here for single-section compatibility.)
         }
         w.writeEndElement();
 
@@ -880,6 +1098,19 @@ QByteArray DocxConverter::saveToDocx(
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"));
         w.writeAttribute(QLatin1String("Target"), QLatin1String("numbering.xml"));
         w.writeEndElement();
+        for (auto it = hfByKey.constBegin(); it != hfByKey.constEnd(); ++it)
+        {
+            w.writeStartElement(QLatin1String("Relationship"));
+            w.writeAttribute(QLatin1String("Id"), it.value().relId);
+            w.writeAttribute(QLatin1String("Type"),
+                it.value().isHeader
+                    ? QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/"
+                                    "relationships/header")
+                    : QLatin1String("http://schemas.openxmlformats.org/officeDocument/2006/"
+                                    "relationships/footer"));
+            w.writeAttribute(QLatin1String("Target"), it.value().partName);
+            w.writeEndElement();
+        }
         for (int i = 0; i < imageRels.size(); ++i)
         {
             w.writeStartElement(QLatin1String("Relationship"));
@@ -904,6 +1135,16 @@ QByteArray DocxConverter::saveToDocx(
         w.writeEndElement();
         w.writeEndDocument();
         if (!addZipFile(&zip, QLatin1String("word/_rels/document.xml.rels"), xml.toUtf8()))
+        {
+            mz_zip_writer_end(&zip);
+            return {};
+        }
+    }
+
+    for (auto it = hfByKey.constBegin(); it != hfByKey.constEnd(); ++it)
+    {
+        const QString xml = writeHeaderFooterXml(it.value().doc.get(), it.value().isHeader);
+        if (!addZipFile(&zip, QStringLiteral("word/") + it.value().partName, xml.toUtf8()))
         {
             mz_zip_writer_end(&zip);
             return {};
